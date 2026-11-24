@@ -1,118 +1,27 @@
 #include "HUD/HudCanvasRenderer.h"
 #include "Core/Config.h"
 #include "Core/PerfMonitor.h"
+#include "Game/CombatTracker.h"
 #include "Game/GameTelemetry.h"
+#include "HUD/BarPrimitives.h"
 #include "HUD/HudLayoutEngine.h"
+#include "HUD/IconRenderer.h"
 #include "HUD/TextureManager.h"
-#include "UI/Localization.h"
 #include "UI/Theme.h"
 
 namespace Elerium::HUD
 {
 	namespace
 	{
-		ImU32 ColWithAlpha(const ImVec4& a_col, float a_alphaMul)
-		{
-			ImVec4 c = a_col;
-			c.w = std::clamp(c.w * a_alphaMul, 0.0f, 1.0f);
-			return ImGui::GetColorU32(c);
-		}
-
-		void DrawShadowText(
-			ImDrawList* a_dl,
-			ImFont*     a_font,
-			float       a_fontSize,
-			ImVec2      a_pos,
-			ImU32       a_col,
-			bool        a_shadow,
-			const char* a_text)
-		{
-			if (!a_text || a_text[0] == '\0') return;
-			if (a_shadow) {
-				const ImU32 shCol = IM_COL32(0, 0, 0, (a_col >> 24) * 4 / 5);
-				a_dl->AddText(a_font, a_fontSize, ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), shCol, a_text);
-			}
-			a_dl->AddText(a_font, a_fontSize, a_pos, a_col, a_text);
-		}
-
-		void DrawSkewedQuad(
-			ImDrawList* a_dl,
-			ImVec2      a_min,
-			ImVec2      a_max,
-			float       a_dx,
-			ImU32       a_colLeft,
-			ImU32       a_colRight)
-		{
-			const ImVec2 tl(a_min.x + a_dx, a_min.y);
-			const ImVec2 tr(a_max.x + a_dx, a_min.y);
-			const ImVec2 br(a_max.x - a_dx, a_max.y);
-			const ImVec2 bl(a_min.x - a_dx, a_max.y);
-			const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
-			a_dl->PrimReserve(6, 4);
-			const ImDrawIdx v0 = static_cast<ImDrawIdx>(a_dl->_VtxCurrentIdx);
-			a_dl->PrimWriteVtx(tl, uv, a_colLeft);
-			a_dl->PrimWriteVtx(tr, uv, a_colRight);
-			a_dl->PrimWriteVtx(br, uv, a_colRight);
-			a_dl->PrimWriteVtx(bl, uv, a_colLeft);
-			a_dl->PrimWriteIdx(v0);
-			a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(v0 + 1));
-			a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(v0 + 2));
-			a_dl->PrimWriteIdx(v0);
-			a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(v0 + 2));
-			a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(v0 + 3));
-		}
-
-		void DrawSkewedBorder(
-			ImDrawList* a_dl,
-			ImVec2      a_min,
-			ImVec2      a_max,
-			float       a_dx,
-			ImU32       a_col,
-			float       a_thickness)
-		{
-			if (a_thickness <= 0.05f || (a_col >> 24) == 0) return;
-			const ImVec2 pts[4] = {
-				{ a_min.x + a_dx, a_min.y },
-				{ a_max.x + a_dx, a_min.y },
-				{ a_max.x - a_dx, a_max.y },
-				{ a_min.x - a_dx, a_max.y }
-			};
-			a_dl->AddPolyline(pts, 4, a_col, ImDrawFlags_Closed, a_thickness);
-		}
-
-		ImVec2 ComputeFillMinMax(ImVec2 a_min, ImVec2 a_max, FillDirection a_dir, float a_pct, ImVec2& a_outMax)
-		{
-			const float p = std::clamp(a_pct, 0.0f, 1.0f);
-			const float w = a_max.x - a_min.x;
-			const float h = a_max.y - a_min.y;
-			switch (a_dir) {
-			case FillDirection::LeftToRight:
-				a_outMax = ImVec2(a_min.x + w * p, a_max.y);
-				return a_min;
-			case FillDirection::RightToLeft:
-				a_outMax = a_max;
-				return ImVec2(a_max.x - w * p, a_min.y);
-			case FillDirection::CenterOut: {
-				const float half = w * 0.5f * p;
-				const float cx = a_min.x + w * 0.5f;
-				a_outMax = ImVec2(cx + half, a_max.y);
-				return ImVec2(cx - half, a_min.y);
-			}
-			case FillDirection::BottomToTop:
-				a_outMax = a_max;
-				return ImVec2(a_min.x, a_max.y - h * p);
-			case FillDirection::TopToBottom:
-				a_outMax = ImVec2(a_max.x, a_min.y + h * p);
-				return a_min;
-			}
-			a_outMax = ImVec2(a_min.x + w * p, a_max.y);
-			return a_min;
-		}
+		using BarPrimitives::ColWithAlpha;
+		using BarPrimitives::DrawShadowText;
 
 		bool EvaluateVisibilityCondition(
-			const HudWidgetConfig&               a_w,
-			const Game::HudTelemetrySnapshot&    a_snap,
-			float                                a_pct)
+			const HudWidgetConfig&            a_w,
+			const Game::HudTelemetrySnapshot& a_snap,
+			float                             a_pct,
+			bool                              a_hasBoss,
+			bool                              a_hasCompanions)
 		{
 			if (!a_snap.inGame) return false;
 			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return false;
@@ -129,148 +38,16 @@ namespace Elerium::HUD
 			case VisibilityMode::HasTarget: return a_snap.targetValid;
 			case VisibilityMode::HasActiveEffects: return !a_snap.activeEffects.empty();
 			case VisibilityMode::InCombatOrDamaged: return a_snap.isInCombat || (a_pct < 0.995f);
+			case VisibilityMode::OutOfCombat: return !a_snap.isInCombat;
+			case VisibilityMode::BelowThreshold: return a_pct < a_w.visibility.thresholdPct;
+			case VisibilityMode::AboveThreshold: return a_pct > a_w.visibility.thresholdPct;
+			case VisibilityMode::Swimming: return a_snap.isSwimming;
+			case VisibilityMode::Underwater: return a_snap.isUnderwater;
+			case VisibilityMode::OnMount: return a_snap.isOnMount;
+			case VisibilityMode::HasBoss: return a_hasBoss;
+			case VisibilityMode::HasCompanions: return a_hasCompanions;
 			}
 			return true;
-		}
-
-		void DrawProgressBarWidget(
-			ImDrawList*            a_dl,
-			const HudWidgetConfig& a_w,
-			ImVec2                 a_min,
-			ImVec2                 a_max,
-			float                  a_alpha,
-			float                  a_pct,
-			float                  a_phantomPct,
-			const ImVec4&          a_fillStart,
-			const ImVec4&          a_fillEnd,
-			std::string_view       a_leftText,
-			std::string_view       a_rightText)
-		{
-			const float h = a_max.y - a_min.y;
-			const float w = a_max.x - a_min.x;
-			const bool  isSkewed = (a_w.barShape == BarShape::Skewed && std::abs(a_w.style.skewDeg) > 0.5f);
-			const float skewDx = isSkewed
-			                         ? std::clamp(std::tan(a_w.style.skewDeg * 0.01745329f) * (h * 0.5f), -w * 0.25f, w * 0.25f)
-			                         : 0.0f;
-			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
-
-			// Optional custom background texture
-			auto* texMgr = TextureManager::GetSingleton();
-			if (!a_w.style.bgTexturePath.empty()) {
-				const auto tex = texMgr->GetOrLoad(a_w.style.bgTexturePath);
-				if (tex.valid) {
-					a_dl->AddImage(tex.texId, a_min, a_max, ImVec2(0, 0), ImVec2(1, 1), ColWithAlpha(ImVec4(1, 1, 1, 1), a_alpha));
-				}
-			}
-
-			// Background
-			const ImU32 bgCol = ColWithAlpha(a_w.style.bgColor, a_alpha);
-			if (isSkewed) {
-				DrawSkewedQuad(a_dl, a_min, a_max, skewDx, bgCol, bgCol);
-			} else {
-				a_dl->AddRectFilled(a_min, a_max, bgCol, round);
-			}
-
-			// Phantom lagging trail
-			if (a_w.style.enablePhantom && a_phantomPct > a_pct + 0.002f) {
-				ImVec2 pMax{};
-				const ImVec2 pMin = ComputeFillMinMax(a_min, a_max, a_w.fillDir, a_phantomPct, pMax);
-				const ImU32  phCol = ColWithAlpha(a_w.style.phantomColor, a_alpha);
-				if (isSkewed) {
-					DrawSkewedQuad(a_dl, pMin, pMax, skewDx, phCol, phCol);
-				} else {
-					a_dl->AddRectFilled(pMin, pMax, phCol, round);
-				}
-			}
-
-			// Primary gradient fill
-			ImVec4 startCol = a_fillStart;
-			ImVec4 endCol = a_fillEnd;
-			if (a_w.style.pulseWhenLow && a_pct <= a_w.style.lowThreshold && a_pct > 0.001f) {
-				const float wave = 0.72f + 0.28f * std::sin(static_cast<float>(ImGui::GetTime()) * 8.0f);
-				startCol.x = std::min(1.0f, startCol.x * wave + (1.0f - wave));
-				startCol.y *= wave;
-				startCol.z *= wave;
-			}
-			if (a_pct > 0.001f) {
-				ImVec2 fMax{};
-				const ImVec2 fMin = ComputeFillMinMax(a_min, a_max, a_w.fillDir, a_pct, fMax);
-				const ImU32  c0 = ColWithAlpha(startCol, a_alpha);
-				const ImU32  c1 = ColWithAlpha(endCol, a_alpha);
-				if (isSkewed) {
-					DrawSkewedQuad(a_dl, fMin, fMax, skewDx, c0, c1);
-				} else if (round > 0.5f && a_pct < 0.99f) {
-					a_dl->AddRectFilled(fMin, fMax, c0, round);
-				} else if (round > 0.5f) {
-					a_dl->AddRectFilled(fMin, fMax, c0, round);
-				} else {
-					a_dl->AddRectFilledMultiColor(fMin, fMax, c0, c1, c1, c0);
-				}
-			}
-
-			// Segmented dividers
-			if (a_w.barShape == BarShape::Segmented && a_w.style.segments >= 2) {
-				const ImU32 divCol = ColWithAlpha(a_w.style.bgColor, a_alpha * 0.95f);
-				for (int i = 1; i < a_w.style.segments; ++i) {
-					const float t = static_cast<float>(i) / static_cast<float>(a_w.style.segments);
-					const float x = a_min.x + w * t;
-					a_dl->AddLine(ImVec2(x, a_min.y + 1.0f), ImVec2(x, a_max.y - 1.0f), divCol, 1.5f);
-				}
-			}
-
-			// Border
-			const ImU32 brdCol = ColWithAlpha(a_w.style.borderColor, a_alpha);
-			if (isSkewed) {
-				DrawSkewedBorder(a_dl, a_min, a_max, skewDx, brdCol, a_w.style.borderThickness);
-			} else if (a_w.style.borderThickness > 0.05f) {
-				a_dl->AddRect(a_min, a_max, brdCol, round, 0, a_w.style.borderThickness);
-			}
-
-			// Optional custom frame overlay texture
-			if (!a_w.style.frameTexturePath.empty()) {
-				const auto tex = texMgr->GetOrLoad(a_w.style.frameTexturePath);
-				if (tex.valid) {
-					a_dl->AddImage(tex.texId, a_min, a_max, ImVec2(0, 0), ImVec2(1, 1), ColWithAlpha(ImVec4(1, 1, 1, 1), a_alpha));
-				}
-			}
-
-			// Typography
-			if (a_w.textLayout == TextLayout::None) return;
-			ImFont*     font = ImGui::GetFont();
-			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale, 0.55f, 2.5f);
-			const ImU32 txtCol = ColWithAlpha(a_w.style.textColor, a_alpha);
-			const std::string lStr(a_leftText);
-			const std::string rStr(a_rightText);
-
-			if (a_w.textLayout == TextLayout::InsideCenter) {
-				const std::string combined = rStr.empty() ? lStr : (lStr.empty() ? rStr : std::format("{}  {}", lStr, rStr));
-				const ImVec2 sz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, combined.c_str());
-				const ImVec2 pos(a_min.x + (w - sz.x) * 0.5f, a_min.y + (h - sz.y) * 0.5f);
-				DrawShadowText(a_dl, font, fontSize, pos, txtCol, a_w.style.showTextShadow, combined.c_str());
-			} else if (a_w.textLayout == TextLayout::InsideSplit) {
-				const float pad = 8.0f + std::abs(skewDx);
-				if (!lStr.empty()) {
-					const ImVec2 lsz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, lStr.c_str());
-					DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + pad, a_min.y + (h - lsz.y) * 0.5f),
-						txtCol, a_w.style.showTextShadow, lStr.c_str());
-				}
-				if (!rStr.empty()) {
-					const ImVec2 rsz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, rStr.c_str());
-					DrawShadowText(a_dl, font, fontSize, ImVec2(a_max.x - pad - rsz.x, a_min.y + (h - rsz.y) * 0.5f),
-						txtCol, a_w.style.showTextShadow, rStr.c_str());
-				}
-			} else {
-				const float yOff = (a_w.textLayout == TextLayout::Above) ? (-fontSize - 3.0f) : (h + 3.0f);
-				if (!lStr.empty()) {
-					DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 2.0f, a_min.y + yOff),
-						txtCol, a_w.style.showTextShadow, lStr.c_str());
-				}
-				if (!rStr.empty()) {
-					const ImVec2 rsz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, rStr.c_str());
-					DrawShadowText(a_dl, font, fontSize, ImVec2(a_max.x - 2.0f - rsz.x, a_min.y + yOff),
-						txtCol, a_w.style.showTextShadow, rStr.c_str());
-				}
-			}
 		}
 
 		void DrawCompassStripWidget(
@@ -283,7 +60,6 @@ namespace Elerium::HUD
 			std::string_view       a_location)
 		{
 			const float w = a_max.x - a_min.x;
-			const float h = a_max.y - a_min.y;
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
@@ -328,7 +104,6 @@ namespace Elerium::HUD
 			}
 			a_dl->PopClipRect();
 
-			// Center diamond indicator
 			const ImU32 ptrCol = ColWithAlpha(a_w.style.fillColorEnd, a_alpha);
 			const ImVec2 tri[3] = {
 				{ cx, a_min.y + 8.0f },
@@ -337,14 +112,17 @@ namespace Elerium::HUD
 			};
 			a_dl->AddTriangleFilled(tri[0], tri[1], tri[2], ptrCol);
 
-			// Bottom caption: degrees + location
-			const std::string caption = a_location.empty()
-			                              ? std::format("{:.0f}°", a_headingDeg)
-			                              : std::format("{:.0f}°  •  {}", a_headingDeg, a_location);
+			char capBuf[160];
+			if (a_location.empty()) {
+				std::snprintf(capBuf, sizeof(capBuf), "%.0f deg", a_headingDeg);
+			} else {
+				const std::string loc(a_location);
+				std::snprintf(capBuf, sizeof(capBuf), "%.0f deg  |  %s", a_headingDeg, loc.c_str());
+			}
 			const float smallSz = fontSize * 0.85f;
-			const ImVec2 csz = font->CalcTextSizeA(smallSz, FLT_MAX, 0.0f, caption.c_str());
+			const ImVec2 csz = font->CalcTextSizeA(smallSz, FLT_MAX, 0.0f, capBuf);
 			DrawShadowText(a_dl, font, smallSz, ImVec2(cx - csz.x * 0.5f, a_max.y - csz.y - 3.0f),
-				ColWithAlpha(a_w.style.textColor, a_alpha * 0.9f), a_w.style.showTextShadow, caption.c_str());
+				ColWithAlpha(a_w.style.textColor, a_alpha * 0.9f), a_w.style.showTextShadow, capBuf);
 		}
 
 		void DrawStealthWidget(
@@ -363,16 +141,19 @@ namespace Elerium::HUD
 				a_w.style.fillColorStart.z + (a_w.style.fillColorEnd.z - a_w.style.fillColorStart.z) * t,
 				1.0f);
 			const char* label = !a_isSneaking ? "STANDING" : (t >= 0.70f ? "DETECTED" : (t >= 0.30f ? "CAUTION" : "HIDDEN"));
-			DrawProgressBarWidget(a_dl, a_w, a_min, a_max, a_alpha, t, 0.0f, c, c, label, std::format("{:.0f}%", a_sneakLevel));
+			char rBuf[24];
+			std::snprintf(rBuf, sizeof(rBuf), "%.0f%%", a_sneakLevel);
+			BarPrimitives::DrawProgressBar(a_dl, a_w, a_min, a_max, a_alpha, t, 0.0f, c, c, label, rBuf, IconId::StealthEye);
 		}
 
 		void DrawActiveEffectsWidget(
-			ImDrawList*                             a_dl,
-			const HudWidgetConfig&                  a_w,
-			ImVec2                                  a_min,
-			ImVec2                                  a_max,
-			float                                   a_alpha,
-			const std::vector<Game::ActiveEffectInfo>& a_effects)
+			ImDrawList*                        a_dl,
+			const HudWidgetConfig&             a_w,
+			ImVec2                             a_min,
+			ImVec2                             a_max,
+			float                              a_alpha,
+			const Game::ActiveEffectInfo*      a_effs,
+			std::size_t                        a_count)
 		{
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * 0.85f), round);
@@ -383,42 +164,349 @@ namespace Elerium::HUD
 			a_dl->PushClipRect(ImVec2(a_min.x + 4.0f, a_min.y + 4.0f), ImVec2(a_max.x - 4.0f, a_max.y - 4.0f), true);
 			ImFont*     font = ImGui::GetFont();
 			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 2.0f);
-			const float rowH = fontSize + 8.0f;
-			float       y = a_min.y + 6.0f;
 
-			if (a_effects.empty()) {
-				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 8.0f, y),
+			if (a_count == 0) {
+				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 8.0f, a_min.y + 6.0f),
 					ColWithAlpha(a_w.style.textColor, a_alpha * 0.6f), a_w.style.showTextShadow, "No timed effects");
+				a_dl->PopClipRect();
+				return;
+			}
+
+			const DisplayMode dm = a_w.itemOpts.displayMode;
+			if (dm == DisplayMode::IconOnly) {
+				const float tile = std::clamp(a_w.itemOpts.iconSize * a_w.scale, 18.0f, 52.0f);
+				const float gap = 6.0f;
+				float x = a_min.x + 6.0f;
+				float y = a_min.y + 6.0f;
+				for (std::size_t i = 0; i < a_count; ++i) {
+					const auto& ef = a_effs[i];
+					if (x + tile > a_max.x - 4.0f) {
+						x = a_min.x + 6.0f;
+						y += tile + gap + 4.0f;
+					}
+					if (y + tile > a_max.y - 4.0f) break;
+
+					const float ratio = ef.totalSec > 0.05f ? std::clamp(ef.remainingSec / ef.totalSec, 0.0f, 1.0f) : 1.0f;
+					const ImVec4 c = ef.isDetrimental ? a_w.style.fillColorEnd : a_w.style.fillColorStart;
+					a_dl->AddRectFilled(ImVec2(x, y), ImVec2(x + tile, y + tile), ColWithAlpha(a_w.style.bgColor, a_alpha), 4.0f);
+					a_dl->AddRect(ImVec2(x, y), ImVec2(x + tile, y + tile), ColWithAlpha(c, a_alpha * 0.8f), 4.0f);
+					IconRenderer::GetSingleton()->DrawIcon(
+						a_dl, ef.icon,
+						ImVec2(x + 3.0f, y + 3.0f), ImVec2(x + tile - 3.0f, y + tile - 6.0f),
+						ColWithAlpha(c, a_alpha), a_alpha);
+					a_dl->AddRectFilled(ImVec2(x + 2.0f, y + tile - 4.0f),
+						ImVec2(x + 2.0f + (tile - 4.0f) * ratio, y + tile - 1.5f), ColWithAlpha(c, a_alpha), 1.0f);
+
+					char tBuf[16];
+					if (ef.remainingSec >= 60.0f) std::snprintf(tBuf, sizeof(tBuf), "%.0fm", ef.remainingSec / 60.0f);
+					else std::snprintf(tBuf, sizeof(tBuf), "%.0fs", ef.remainingSec);
+					DrawShadowText(a_dl, font, fontSize * 0.80f, ImVec2(x + 2.0f, y + 1.0f),
+						ColWithAlpha(a_w.style.textColor, a_alpha), true, tBuf);
+					x += tile + gap;
+				}
 			} else {
-				for (const auto& ef : a_effects) {
+				const bool  showIcons = (dm != DisplayMode::TextOnly);
+				const float icoSz = showIcons ? std::clamp(a_w.itemOpts.iconSize * a_w.scale, 12.0f, 26.0f) : 0.0f;
+				const float rowH = std::max(fontSize + 8.0f, icoSz + 6.0f);
+				float       y = a_min.y + 6.0f;
+				const float rowW = (a_max.x - a_min.x) - 12.0f;
+
+				for (std::size_t i = 0; i < a_count; ++i) {
+					const auto& ef = a_effs[i];
 					if (y + rowH > a_max.y - 2.0f) break;
 					const float ratio = ef.totalSec > 0.05f ? std::clamp(ef.remainingSec / ef.totalSec, 0.0f, 1.0f) : 1.0f;
 					const ImVec4 barCol = ef.isDetrimental ? a_w.style.fillColorEnd : a_w.style.fillColorStart;
-					const float rowW = (a_max.x - a_min.x) - 12.0f;
+					const float textX = a_min.x + 7.0f + (showIcons ? (icoSz + 5.0f) : 0.0f);
+
+					if (showIcons) {
+						const float iy = y + (rowH - 4.0f - icoSz) * 0.5f;
+						IconRenderer::GetSingleton()->DrawIcon(
+							a_dl, ef.icon,
+							ImVec2(a_min.x + 6.0f, iy), ImVec2(a_min.x + 6.0f + icoSz, iy + icoSz),
+							ColWithAlpha(barCol, a_alpha), a_alpha);
+					}
 					a_dl->AddRectFilled(ImVec2(a_min.x + 6.0f, y + rowH - 4.0f),
 						ImVec2(a_min.x + 6.0f + rowW * ratio, y + rowH - 1.5f), ColWithAlpha(barCol, a_alpha), 1.0f);
 
-					const std::string timeTxt = ef.remainingSec >= 60.0f
-					                              ? std::format("{:.0f}m", ef.remainingSec / 60.0f)
-					                              : std::format("{:.0f}s", ef.remainingSec);
-					const ImVec2 tsz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, timeTxt.c_str());
-					DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 7.0f, y + 1.0f),
+					char timeBuf[16];
+					if (ef.remainingSec >= 60.0f) std::snprintf(timeBuf, sizeof(timeBuf), "%.0fm", ef.remainingSec / 60.0f);
+					else std::snprintf(timeBuf, sizeof(timeBuf), "%.0fs", ef.remainingSec);
+
+					const ImVec2 tsz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, timeBuf);
+					DrawShadowText(a_dl, font, fontSize, ImVec2(textX, y + 1.0f),
 						ColWithAlpha(a_w.style.textColor, a_alpha), a_w.style.showTextShadow, ef.name.c_str());
 					DrawShadowText(a_dl, font, fontSize, ImVec2(a_max.x - 8.0f - tsz.x, y + 1.0f),
-						ColWithAlpha(barCol, a_alpha), a_w.style.showTextShadow, timeTxt.c_str());
+						ColWithAlpha(barCol, a_alpha), a_w.style.showTextShadow, timeBuf);
 					y += rowH;
 				}
 			}
 			a_dl->PopClipRect();
 		}
 
-		void DrawInfoPanelWidget(
+		void FormatSlotDetails(
+			const Game::EquippedSlotInfo& a_slot,
+			const ItemWidgetOptions&      a_opts,
+			char*                         a_outSub,
+			std::size_t                   a_cap)
+		{
+			if (!a_outSub || a_cap == 0) return;
+			a_outSub[0] = '\0';
+			if (!a_slot.valid) return;
+
+			if (a_slot.isWeapon) {
+				std::snprintf(a_outSub, a_cap, "%s%s%s",
+					(a_opts.showWeaponType && !a_slot.categoryTag.empty()) ? a_slot.categoryTag.c_str() : "",
+					(a_opts.showWeaponType && a_opts.showDamage) ? " | " : "",
+					a_opts.showDamage ? std::format("DMG {:.0f}", a_slot.damage).c_str() : "");
+				if (a_opts.showPoison && a_slot.isPoisoned) {
+					const std::size_t curLen = std::strlen(a_outSub);
+					if (curLen + 8 < a_cap) {
+						std::snprintf(a_outSub + curLen, a_cap - curLen, "%sPoison x%d",
+							curLen > 0 ? " | " : "", a_slot.poisonCount);
+					}
+				}
+			} else if (a_slot.isSpell) {
+				if (a_opts.showSchoolTag && a_opts.showMagickaCost) {
+					std::snprintf(a_outSub, a_cap, "%s | MP %.0f%s",
+						a_slot.schoolName.c_str(), a_slot.magickaCost, a_slot.isConcentration ? "/s" : "");
+				} else if (a_opts.showMagickaCost) {
+					std::snprintf(a_outSub, a_cap, "Cost %.0f MP", a_slot.magickaCost);
+				} else if (a_opts.showSchoolTag) {
+					std::snprintf(a_outSub, a_cap, "%s", a_slot.schoolName.c_str());
+				}
+			} else if (a_slot.isShield) {
+				std::snprintf(a_outSub, a_cap, "AR %.0f", a_slot.armorRating);
+			} else if (a_slot.isAmmo) {
+				if (a_opts.showAmmoCount) {
+					std::snprintf(a_outSub, a_cap, "x%d", a_slot.ammoCount);
+				}
+			} else if (a_slot.isShout) {
+				if (a_slot.cooldownRem > 0.05f) {
+					std::snprintf(a_outSub, a_cap, "%.1fs CD", a_slot.cooldownRem);
+				} else {
+					std::snprintf(a_outSub, a_cap, "Ready");
+				}
+			}
+		}
+
+		void DrawEquipSlotTile(
+			ImDrawList*                   a_dl,
+			const HudWidgetConfig&        a_w,
+			const Game::EquippedSlotInfo& a_slot,
+			const char*                   a_prefix,
+			ImVec2                        a_min,
+			ImVec2                        a_max,
+			float                         a_alpha,
+			bool                          a_tileBg)
+		{
+			const float w = a_max.x - a_min.x;
+			const float h = a_max.y - a_min.y;
+			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
+
+			if (a_tileBg) {
+				a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
+				if (a_w.style.borderThickness > 0.05f) {
+					a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);
+				}
+			}
+
+			ImFont*           font = ImGui::GetFont();
+			const float       fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 2.0f);
+			const DisplayMode dm = a_w.itemOpts.displayMode;
+			const ImVec4      tint4 = a_slot.valid ? DefaultIconTint(a_slot.icon) : a_w.style.borderColor;
+			const ImU32       tintCol = ColWithAlpha(tint4, a_alpha);
+			const ImU32       txtCol = ColWithAlpha(a_w.style.textColor, a_alpha);
+			const ImU32       mutedCol = ColWithAlpha(UI::Theme::kMuted, a_alpha);
+
+			char subBuf[96];
+			FormatSlotDetails(a_slot, a_w.itemOpts, subBuf, sizeof(subBuf));
+
+			if (dm == DisplayMode::IconOnly || dm == DisplayMode::DiamondCross) {
+				const float pad = 4.0f;
+				const float side = std::min(w - pad * 2.0f, h - pad * 2.0f);
+				const ImVec2 iMin(a_min.x + (w - side) * 0.5f, a_min.y + (h - side) * 0.5f);
+				if (a_slot.valid) {
+					IconRenderer::GetSingleton()->DrawIcon(
+						a_dl, a_slot.icon, iMin, ImVec2(iMin.x + side, iMin.y + side),
+						tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+				}
+				if (a_slot.isAmmo && a_w.itemOpts.showAmmoCount && a_slot.valid) {
+					char cBuf[24];
+					std::snprintf(cBuf, sizeof(cBuf), "%d", a_slot.ammoCount);
+					DrawShadowText(a_dl, font, fontSize * 0.82f, ImVec2(a_min.x + 4.0f, a_max.y - fontSize * 0.9f - 2.0f),
+						txtCol, true, cBuf);
+				} else if (a_slot.isWeapon && a_slot.isEnchanted && a_w.itemOpts.showChargeBar) {
+					const float cp = std::clamp(a_slot.chargeCur / std::max(1.0f, a_slot.chargeMax), 0.0f, 1.0f);
+					a_dl->AddRectFilled(ImVec2(a_min.x + 4.0f, a_max.y - 5.0f),
+						ImVec2(a_min.x + 4.0f + (w - 8.0f) * cp, a_max.y - 2.0f),
+						ColWithAlpha(a_w.style.fillColorStart, a_alpha), 1.0f);
+				}
+				return;
+			}
+
+			if (dm == DisplayMode::IconTopTextBottom) {
+				const float icoSz = std::min({ a_w.itemOpts.iconSize * a_w.scale, w - 8.0f, h * 0.52f });
+				const ImVec2 iMin(a_min.x + (w - icoSz) * 0.5f, a_min.y + 5.0f);
+				if (a_slot.valid) {
+					IconRenderer::GetSingleton()->DrawIcon(
+						a_dl, a_slot.icon, iMin, ImVec2(iMin.x + icoSz, iMin.y + icoSz),
+						tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+				}
+				const char* nm = a_slot.valid ? a_slot.name.c_str() : "-";
+				const ImVec2 nsz = font->CalcTextSizeA(fontSize * 0.9f, FLT_MAX, 0.0f, nm);
+				DrawShadowText(a_dl, font, fontSize * 0.9f, ImVec2(a_min.x + (w - nsz.x) * 0.5f, iMin.y + icoSz + 3.0f),
+					txtCol, a_w.style.showTextShadow, nm);
+				if (subBuf[0] != '\0') {
+					const ImVec2 ssz = font->CalcTextSizeA(fontSize * 0.78f, FLT_MAX, 0.0f, subBuf);
+					DrawShadowText(a_dl, font, fontSize * 0.78f, ImVec2(a_min.x + (w - ssz.x) * 0.5f, iMin.y + icoSz + fontSize + 4.0f),
+						mutedCol, a_w.style.showTextShadow, subBuf);
+				}
+				return;
+			}
+
+			// TextOnly or IconAndText
+			const bool showIcon = (dm == DisplayMode::IconAndText);
+			const float icoSz = showIcon ? std::min(a_w.itemOpts.iconSize * a_w.scale, h - 6.0f) : 0.0f;
+			float textX = a_min.x + 8.0f;
+			if (showIcon && a_slot.valid) {
+				const float iy = a_min.y + (h - icoSz) * 0.5f;
+				IconRenderer::GetSingleton()->DrawIcon(
+					a_dl, a_slot.icon,
+					ImVec2(a_min.x + 6.0f, iy), ImVec2(a_min.x + 6.0f + icoSz, iy + icoSz),
+					tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+				textX = a_min.x + 12.0f + icoSz;
+			}
+
+			char nameBuf[128];
+			std::snprintf(nameBuf, sizeof(nameBuf), "%s%s", a_prefix, a_slot.valid ? a_slot.name.c_str() : "-");
+			const float nameY = (subBuf[0] != '\0') ? (a_min.y + (h - fontSize * 1.85f) * 0.5f) : (a_min.y + (h - fontSize) * 0.5f);
+			DrawShadowText(a_dl, font, fontSize, ImVec2(textX, nameY), txtCol, a_w.style.showTextShadow, nameBuf);
+			if (subBuf[0] != '\0') {
+				DrawShadowText(a_dl, font, fontSize * 0.80f, ImVec2(textX, nameY + fontSize + 1.0f),
+					mutedCol, a_w.style.showTextShadow, subBuf);
+			}
+			if (a_slot.isWeapon && a_slot.isEnchanted && a_w.itemOpts.showChargeBar) {
+				const float cp = std::clamp(a_slot.chargeCur / std::max(1.0f, a_slot.chargeMax), 0.0f, 1.0f);
+				a_dl->AddRectFilled(ImVec2(textX, a_max.y - 4.0f),
+					ImVec2(textX + std::max(10.0f, (a_max.x - 8.0f - textX) * cp), a_max.y - 1.5f),
+					ColWithAlpha(a_w.style.fillColorStart, a_alpha), 1.0f);
+			}
+		}
+
+		void DrawEquipmentWidget(
+			ImDrawList*                       a_dl,
+			const HudWidgetConfig&            a_w,
+			ImVec2                            a_min,
+			ImVec2                            a_max,
+			float                             a_alpha,
+			const Game::HudTelemetrySnapshot& a_snap,
+			bool                              a_preview)
+		{
+			auto makePreviewSlot = [&](Game::EquippedSlotInfo real, const char* name, IconId ico, bool weap, float dmg, bool sp, const char* sch, float mp, bool ammo, int cnt) {
+				if (real.valid || !a_preview) return real;
+				real.valid = true;
+				real.name = name;
+				real.icon = ico;
+				real.isWeapon = weap;
+				real.damage = dmg;
+				real.isEnchanted = weap;
+				real.chargeCur = 640.0f;
+				real.chargeMax = 1000.0f;
+				real.isSpell = sp;
+				real.schoolName = sch;
+				real.magickaCost = mp;
+				real.isAmmo = ammo;
+				real.ammoCount = cnt;
+				return real;
+			};
+
+			const auto rSlot = makePreviewSlot(a_snap.rightHand, "Ebony Sword", IconId::Sword, true, 54.0f, false, "", 0.0f, false, 0);
+			const auto lSlot = makePreviewSlot(a_snap.leftHand, "Fast Healing", IconId::MagicRestore, false, 0.0f, true, "Restoration", 42.0f, false, 0);
+			const auto zSlot = makePreviewSlot(a_snap.shoutSlot, "Unrelenting Force", IconId::Shout, false, 0.0f, false, "", 0.0f, false, 0);
+			const auto aSlot = makePreviewSlot(a_snap.ammoSlot, "Daedric Arrow", IconId::Ammo, false, 24.0f, false, "", 0.0f, true, 48);
+
+			const bool isCross = (a_w.itemOpts.displayMode == DisplayMode::DiamondCross ||
+			                      a_w.itemOpts.slotTarget == EquipSlotTarget::LoadoutCross);
+
+			if (isCross) {
+				const float w = a_max.x - a_min.x;
+				const float h = a_max.y - a_min.y;
+				const float cell = std::clamp(std::min(w, h) * 0.34f, 24.0f, 72.0f);
+				const float cx = (a_min.x + a_max.x) * 0.5f;
+				const float cy = (a_min.y + a_max.y) * 0.5f;
+
+				auto drawDiamond = [&](const Game::EquippedSlotInfo& slot, ImVec2 center) {
+					const ImVec2 bmin(center.x - cell * 0.5f, center.y - cell * 0.5f);
+					const ImVec2 bmax(center.x + cell * 0.5f, center.y + cell * 0.5f);
+					DrawEquipSlotTile(a_dl, a_w, slot, "", bmin, bmax, a_alpha, true);
+				};
+
+				drawDiamond(zSlot, ImVec2(cx, a_min.y + cell * 0.52f));  // Top = Shout
+				drawDiamond(aSlot, ImVec2(cx, a_max.y - cell * 0.52f));  // Bottom = Ammo
+				drawDiamond(lSlot, ImVec2(a_min.x + cell * 0.52f, cy));  // Left = LeftHand
+				drawDiamond(rSlot, ImVec2(a_max.x - cell * 0.52f, cy));  // Right = RightHand
+				return;
+			}
+
+			if (a_w.itemOpts.slotTarget == EquipSlotTarget::RightHand) {
+				DrawEquipSlotTile(a_dl, a_w, rSlot, "", a_min, a_max, a_alpha, true);
+				return;
+			}
+			if (a_w.itemOpts.slotTarget == EquipSlotTarget::LeftHand) {
+				DrawEquipSlotTile(a_dl, a_w, lSlot, "", a_min, a_max, a_alpha, true);
+				return;
+			}
+			if (a_w.itemOpts.slotTarget == EquipSlotTarget::ShoutOrPower) {
+				DrawEquipSlotTile(a_dl, a_w, zSlot, "", a_min, a_max, a_alpha, true);
+				return;
+			}
+			if (a_w.itemOpts.slotTarget == EquipSlotTarget::Ammo) {
+				DrawEquipSlotTile(a_dl, a_w, aSlot, "", a_min, a_max, a_alpha, true);
+				return;
+			}
+
+			// Multi-slot summary panel (vertical rows or horizontal tiles)
+			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
+			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
+			if (a_w.style.borderThickness > 0.05f) {
+				a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);
+			}
+			a_dl->PushClipRect(ImVec2(a_min.x + 2.0f, a_min.y + 2.0f), ImVec2(a_max.x - 2.0f, a_max.y - 2.0f), true);
+
+			struct SlotEntry { const Game::EquippedSlotInfo* slot; const char* pfx; };
+			const SlotEntry entries[4] = {
+				{ &rSlot, "R: " },
+				{ &lSlot, "L: " },
+				{ &zSlot, "Z: " },
+				{ &aSlot, "A: " }
+			};
+			const int nRows = (aSlot.valid && (a_max.y - a_min.y) > 90.0f) ? 4 : 3;
+
+			if (a_w.itemOpts.horizontalLayout) {
+				const float cw = (a_max.x - a_min.x) / static_cast<float>(nRows);
+				for (int i = 0; i < nRows; ++i) {
+					DrawEquipSlotTile(a_dl, a_w, *entries[i].slot, entries[i].pfx,
+						ImVec2(a_min.x + cw * i, a_min.y), ImVec2(a_min.x + cw * (i + 1), a_max.y), a_alpha, false);
+				}
+			} else {
+				const float rh = (a_max.y - a_min.y) / static_cast<float>(nRows);
+				for (int i = 0; i < nRows; ++i) {
+					DrawEquipSlotTile(a_dl, a_w, *entries[i].slot, entries[i].pfx,
+						ImVec2(a_min.x, a_min.y + rh * i), ImVec2(a_max.x, a_min.y + rh * (i + 1)), a_alpha, false);
+				}
+			}
+			a_dl->PopClipRect();
+		}
+
+		void DrawInfoPanelLines(
 			ImDrawList*            a_dl,
 			const HudWidgetConfig& a_w,
 			ImVec2                 a_min,
 			ImVec2                 a_max,
 			float                  a_alpha,
-			std::initializer_list<std::pair<std::string, ImU32>> a_lines)
+			const char* const*     a_lines,
+			const ImU32*           a_cols,
+			std::size_t            a_count)
 		{
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
@@ -429,12 +517,133 @@ namespace Elerium::HUD
 			ImFont*     font = ImGui::GetFont();
 			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.90f, 0.55f, 2.0f);
 			float       y = a_min.y + 6.0f;
-			for (const auto& [txt, col] : a_lines) {
-				if (txt.empty() || y + fontSize > a_max.y - 2.0f) continue;
-				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 9.0f, y), col, a_w.style.showTextShadow, txt.c_str());
+			for (std::size_t i = 0; i < a_count; ++i) {
+				if (!a_lines[i] || a_lines[i][0] == '\0' || y + fontSize > a_max.y - 2.0f) continue;
+				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 9.0f, y), a_cols[i], a_w.style.showTextShadow, a_lines[i]);
 				y += fontSize + 4.0f;
 			}
 			a_dl->PopClipRect();
+		}
+
+		void DrawCompanionBarsWidget(
+			ImDrawList*                         a_dl,
+			const HudWidgetConfig&              a_w,
+			ImVec2                              a_min,
+			ImVec2                              a_max,
+			float                               a_alpha,
+			const std::vector<Game::CompanionInfo>& a_comps,
+			bool                                a_preview)
+		{
+			std::vector<Game::CompanionInfo> list = a_comps;
+			if (list.empty() && a_preview) {
+				list.push_back({ 1, "Lydia", 28, 340.0f, 410.0f, 80.0f, 100.0f, false, true });
+				list.push_back({ 2, "Flame Atronach", 20, 195.0f, 220.0f, 150.0f, 150.0f, true, true });
+			}
+			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
+			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * 0.72f), round);
+			if (a_w.style.borderThickness > 0.05f) {
+				a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);
+			}
+			if (list.empty()) return;
+
+			a_dl->PushClipRect(ImVec2(a_min.x + 4.0f, a_min.y + 4.0f), ImVec2(a_max.x - 4.0f, a_max.y - 4.0f), true);
+			float y = a_min.y + 6.0f;
+			const float w = (a_max.x - a_min.x) - 12.0f;
+			const float rowH = std::clamp(22.0f * a_w.scale, 16.0f, 34.0f);
+			HudWidgetConfig rowCfg = a_w;
+			rowCfg.textLayout = TextLayout::InsideSplit;
+			rowCfg.style.fontScale *= 0.82f;
+			rowCfg.style.borderThickness = 1.0f;
+
+			for (const auto& c : list) {
+				if (y + rowH > a_max.y - 2.0f) break;
+				const float pct = std::clamp(c.hpCur / std::max(1.0f, c.hpMax), 0.0f, 1.0f);
+				char rBuf[32];
+				std::snprintf(rBuf, sizeof(rBuf), "%.0f/%.0f", c.hpCur, c.hpMax);
+				const ImVec4 c0 = c.isSummon ? ImVec4(0.68f, 0.44f, 0.96f, 1.0f) : a_w.style.fillColorStart;
+				const ImVec4 c1 = c.isSummon ? ImVec4(0.40f, 0.20f, 0.68f, 1.0f) : a_w.style.fillColorEnd;
+				BarPrimitives::DrawProgressBar(a_dl, rowCfg, ImVec2(a_min.x + 6.0f, y), ImVec2(a_min.x + 6.0f + w, y + rowH),
+					a_alpha, pct, pct, c0, c1, c.name.c_str(), rBuf, c.isSummon ? IconId::Summon : IconId::Companion);
+				y += rowH + 5.0f;
+			}
+			a_dl->PopClipRect();
+		}
+
+		void DrawNotificationFeedWidget(
+			ImDrawList*                            a_dl,
+			const HudWidgetConfig&                 a_w,
+			ImVec2                                 a_min,
+			ImVec2                                 a_max,
+			float                                  a_alpha,
+			const std::vector<Game::LootNotification>& a_notes,
+			bool                                   a_preview)
+		{
+			std::vector<Game::LootNotification> list = a_notes;
+			if (list.empty() && a_preview) {
+				list.push_back({ "Ebony Ingot", 2, IconId::LootBag, 0, "", 0.2f, 4.5f });
+				list.push_back({ "Potion of Ultimate Healing", 1, IconId::Potion, 0, "", 0.8f, 4.5f });
+				list.push_back({ "Gold", 145, IconId::Gold, 0, "", 1.4f, 4.5f });
+			}
+			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
+			if (a_preview || !list.empty()) {
+				a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * (list.empty() ? 0.5f : 0.82f)), round);
+				if (a_w.style.borderThickness > 0.05f) {
+					a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);
+				}
+			}
+			if (list.empty()) return;
+
+			a_dl->PushClipRect(ImVec2(a_min.x + 4.0f, a_min.y + 4.0f), ImVec2(a_max.x - 4.0f, a_max.y - 4.0f), true);
+			ImFont*     font = ImGui::GetFont();
+			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 1.8f);
+			const float icoSz = std::clamp(fontSize + 4.0f, 14.0f, 26.0f);
+			const float rowH = std::max(fontSize, icoSz) + 7.0f;
+			float       y = a_min.y + 6.0f;
+
+			for (const auto& n : list) {
+				if (y + rowH > a_max.y - 2.0f) break;
+				const float remFrac = 1.0f - std::clamp(n.ageSec / std::max(0.5f, n.durationSec), 0.0f, 1.0f);
+				const float rowAlpha = a_alpha * std::clamp(remFrac / 0.25f, 0.0f, 1.0f);
+				const ImU32 tint = ColWithAlpha(DefaultIconTint(n.icon), rowAlpha);
+				IconRenderer::GetSingleton()->DrawIcon(
+					a_dl, n.icon,
+					ImVec2(a_min.x + 7.0f, y), ImVec2(a_min.x + 7.0f + icoSz, y + icoSz),
+					tint, rowAlpha, {}, n.formId, n.pluginName);
+
+				char lineBuf[160];
+				if (n.count > 1) std::snprintf(lineBuf, sizeof(lineBuf), "+ %s x%d", n.text.c_str(), n.count);
+				else std::snprintf(lineBuf, sizeof(lineBuf), "+ %s", n.text.c_str());
+
+				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 12.0f + icoSz, y + (icoSz - fontSize) * 0.5f),
+					ColWithAlpha(a_w.style.textColor, rowAlpha), a_w.style.showTextShadow, lineBuf);
+				y += rowH;
+			}
+			a_dl->PopClipRect();
+		}
+
+		IconId ResolveIconForBarWidget(const HudWidgetConfig& a_w) noexcept
+		{
+			switch (a_w.kind) {
+			case WidgetKind::OxygenBar: return IconId::Oxygen;
+			case WidgetKind::XpProgressBar: return IconId::XpStar;
+			case WidgetKind::BossBar: return IconId::BossSkull;
+			case WidgetKind::SurvivalBar:
+				switch (a_w.dataBinding.survivalPreset) {
+				case SurvivalPreset::CC_Hunger:
+				case SurvivalPreset::SunHelm_Hunger: return IconId::Hunger;
+				case SurvivalPreset::CC_Cold:
+				case SurvivalPreset::SunHelm_Cold:
+				case SurvivalPreset::Frostfall_Exposure: return IconId::Cold;
+				case SurvivalPreset::CC_Exhaustion:
+				case SurvivalPreset::SunHelm_Fatigue: return IconId::Fatigue;
+				case SurvivalPreset::SunHelm_Thirst:
+				case SurvivalPreset::Frostfall_Wetness: return IconId::Thirst;
+				case SurvivalPreset::WarmthRating: return IconId::Warmth;
+				}
+				return IconId::Hunger;
+			case WidgetKind::WeaponChargeBar: return IconId::MagicConjur;
+			default: return IconId::None;
+			}
 		}
 	}
 
@@ -454,17 +663,28 @@ namespace Elerium::HUD
 		if (a_displaySize.x <= 1.0f || a_displaySize.y <= 1.0f) return;
 
 		auto*       engine = HudLayoutEngine::GetSingleton();
-		const auto  cfg = Core::ConfigManager::GetSingleton()->Get();
-		HudPreset   preset = engine->GetPresetCopy();
+		const auto  pub = engine->GetPublished();
+		if (!pub) return;
+
+		const HudPreset& preset = pub->preset;
+		const auto* cfgMgr = Core::ConfigManager::GetSingleton();
+		const bool  snapGrid = cfgMgr->IsSnapToGridFast();
+		const float gridSz = cfgMgr->GetGridSizeFast();
+		const bool  showGuides = cfgMgr->IsShowGuidesFast();
+
 		const bool  preview = a_editorOpen && engine->IsPreviewMode();
 		const auto  prevVals = engine->GetPreviewState();
 		const auto  selectedId = engine->GetSelectedWidgetId();
 		ImDrawList* bg = ImGui::GetBackgroundDrawList();
+		auto*       tracker = Game::CombatTracker::GetSingleton();
 
-		// Draw editor grid + ultrawide safe-zone rectangle
+		const auto activeBoss = pub->needsBoss ? tracker->GetActiveBossCopy() : std::nullopt;
+		const auto companions = pub->needsCompanions ? tracker->GetCompanionsCopy() : std::vector<Game::CompanionInfo>{};
+
+		// Editor grid + ultrawide safe-zone rectangle + center crosshairs
 		if (a_editorOpen) {
-			if (cfg.snapToGrid && cfg.gridSize >= 4.0f) {
-				const float step = cfg.gridSize * 4.0f;  // subtle major grid lines
+			if (snapGrid && gridSz >= 4.0f) {
+				const float step = gridSz * 4.0f;
 				const ImU32 gCol = IM_COL32(120, 180, 220, 24);
 				for (float x = step; x < a_displaySize.x; x += step) {
 					bg->AddLine(ImVec2(x, 0.0f), ImVec2(x, a_displaySize.y), gCol, 1.0f);
@@ -480,89 +700,129 @@ namespace Elerium::HUD
 				const float sb = a_displaySize.y * (1.0f - preset.safeZoneMarginY);
 				bg->AddRect(ImVec2(sl, st), ImVec2(sr, sb), IM_COL32(60, 205, 245, 70), 0.0f, 0, 1.5f);
 			}
-			if (cfg.showGuides) {
+			if (showGuides) {
 				bg->AddLine(ImVec2(a_displaySize.x * 0.5f, 0.0f), ImVec2(a_displaySize.x * 0.5f, a_displaySize.y), IM_COL32(60, 205, 245, 35), 1.0f);
 				bg->AddLine(ImVec2(0.0f, a_displaySize.y * 0.5f), ImVec2(a_displaySize.x, a_displaySize.y * 0.5f), IM_COL32(60, 205, 245, 35), 1.0f);
 			}
+			hitList_.clear();
+			hitList_.reserve(pub->sortedIndices.size());
 		}
 
-		// Sort indices by zOrder ascending
-		std::vector<std::size_t> order(preset.widgets.size());
-		for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
-		std::ranges::stable_sort(order, [&](std::size_t a, std::size_t b) {
-			return preset.widgets[a].zOrder < preset.widgets[b].zOrder;
-		});
-
-		struct RenderedBounds { std::string id; WidgetRect rect; bool locked{ false }; };
-		std::vector<RenderedBounds> hitList;
-		hitList.reserve(order.size());
-
-		for (const std::size_t idx : order) {
+		for (const std::size_t idx : pub->sortedIndices) {
 			const auto& w = preset.widgets[idx];
 			if (!w.enabled) continue;
 
 			const WidgetRect wr = ComputeWidgetRect(w, a_displaySize, preset.safeZoneMarginX, preset.safeZoneMarginY);
-			hitList.push_back({ w.id, wr, w.locked });
+			if (a_editorOpen) {
+				hitList_.push_back({ w.id, wr, w.locked });
+			}
 
-			// Evaluate live or preview value fraction
-			float curV = 0.0f, maxV = 100.0f;
-			float pct = 1.0f;
-			std::string lTxt = w.label;
-			std::string rTxt;
+			float  curV = 0.0f, maxV = 100.0f, pct = 1.0f;
+			char   lBuf[160];
+			char   rBuf[96];
+			std::snprintf(lBuf, sizeof(lBuf), "%s", w.label.c_str());
+			rBuf[0] = '\0';
+			ImVec4 fillStart = w.style.fillColorStart;
+			ImVec4 fillEnd = w.style.fillColorEnd;
+
+			auto formatStandardNums = [&]() {
+				if (w.style.showValueNumbers && w.style.showPercent) {
+					std::snprintf(rBuf, sizeof(rBuf), "%.0f/%.0f (%.0f%%)", curV, maxV, pct * 100.0f);
+				} else if (w.style.showValueNumbers) {
+					std::snprintf(rBuf, sizeof(rBuf), "%.0f/%.0f", curV, maxV);
+				} else if (w.style.showPercent) {
+					std::snprintf(rBuf, sizeof(rBuf), "%.0f%%", pct * 100.0f);
+				}
+			};
 
 			if (w.kind == WidgetKind::HealthBar) {
 				maxV = preview ? 320.0f : a_snap.hpMax;
 				curV = preview ? (maxV * prevVals.hpPct) : a_snap.hpCur;
 				pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
+				formatStandardNums();
 			} else if (w.kind == WidgetKind::MagickaBar) {
 				maxV = preview ? 250.0f : a_snap.mpMax;
 				curV = preview ? (maxV * prevVals.mpPct) : a_snap.mpCur;
 				pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
+				formatStandardNums();
 			} else if (w.kind == WidgetKind::StaminaBar) {
 				maxV = preview ? 280.0f : a_snap.spMax;
 				curV = preview ? (maxV * prevVals.spPct) : a_snap.spCur;
 				pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
+				formatStandardNums();
 			} else if (w.kind == WidgetKind::ShoutCooldown) {
 				maxV = preview ? 30.0f : std::max(1.0f, a_snap.shoutMax);
 				curV = preview ? prevVals.shoutSec : a_snap.shoutRem;
 				pct = std::clamp(curV / std::max(0.1f, maxV), 0.0f, 1.0f);
-				lTxt = preview ? "Unrelenting Force" : (a_snap.shoutName.empty() ? w.label : a_snap.shoutName);
-				rTxt = (curV > 0.05f) ? std::format("{:.1f}s", curV) : "Ready";
+				std::snprintf(lBuf, sizeof(lBuf), "%s", preview ? "Unrelenting Force" : (a_snap.shoutName.empty() ? w.label.c_str() : a_snap.shoutName.c_str()));
+				if (curV > 0.05f) std::snprintf(rBuf, sizeof(rBuf), "%.1fs", curV);
+				else std::snprintf(rBuf, sizeof(rBuf), "Ready");
 			} else if (w.kind == WidgetKind::TargetBar) {
 				maxV = preview ? 850.0f : a_snap.targetHpMax;
 				curV = preview ? (maxV * prevVals.targetPct) : a_snap.targetHpCur;
 				pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
 				const auto lvl = preview ? 42 : a_snap.targetLevel;
-				const std::string tname = preview ? "Ancient Dragon" : a_snap.targetName;
-				const bool boss = preview ? prevVals.targetBoss : a_snap.targetIsBoss;
-				lTxt = boss ? std::format("[Boss Lv.{}] {}", lvl, tname) : std::format("[Lv.{}] {}", lvl, tname);
-			} else if (w.kind == WidgetKind::CustomGlobalBar) {
-				const float range = std::max(0.001f, w.customMax - w.customMin);
-				curV = w.customMin;
-				if (const auto it = a_snap.customGlobals.find(w.customGlobalEdid); it != a_snap.customGlobals.end()) {
-					curV = it->second;
+				const char* tname = preview ? "Ancient Dragon" : a_snap.targetName.c_str();
+				const bool  boss = preview ? prevVals.targetBoss : a_snap.targetIsBoss;
+				const bool  hostile = preview ? prevVals.targetHostile : a_snap.targetHostile;
+				std::snprintf(lBuf, sizeof(lBuf), boss ? "[Boss Lv.%u] %s" : "[Lv.%u] %s", lvl, tname);
+				if (!hostile) {
+					fillStart = ImVec4(0.30f, 0.78f, 0.46f, 1.0f);
+					fillEnd = ImVec4(0.16f, 0.50f, 0.28f, 1.0f);
+				}
+				formatStandardNums();
+			} else if (w.kind == WidgetKind::BossBar) {
+				if (activeBoss) {
+					maxV = activeBoss->hpMax;
+					curV = activeBoss->hpCur;
+					pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
+					std::snprintf(lBuf, sizeof(lBuf), "%s (Lv.%u)", activeBoss->name.c_str(), activeBoss->level);
 				} else if (preview) {
-					curV = w.customMin + range * 0.65f;
+					maxV = 2400.0f;
+					curV = maxV * prevVals.targetPct;
+					pct = prevVals.targetPct;
+					std::snprintf(lBuf, sizeof(lBuf), "Alduin, World-Eater (Lv.50)");
 				}
-				maxV = w.customMax;
-				pct = std::clamp((curV - w.customMin) / range, 0.0f, 1.0f);
-			}
-
-			if (w.kind != WidgetKind::ShoutCooldown && w.kind != WidgetKind::CustomGlobalBar) {
-				if (w.style.showValueNumbers && w.style.showPercent) {
-					rTxt = std::format("{:.0f}/{:.0f} ({:.0f}%)", curV, maxV, pct * 100.0f);
-				} else if (w.style.showValueNumbers) {
-					rTxt = std::format("{:.0f}/{:.0f}", curV, maxV);
-				} else if (w.style.showPercent) {
-					rTxt = std::format("{:.0f}%", pct * 100.0f);
+				formatStandardNums();
+			} else if (w.kind == WidgetKind::OxygenBar) {
+				pct = preview ? 0.68f : a_snap.oxygenPct;
+				curV = pct * 100.0f;
+				maxV = 100.0f;
+				formatStandardNums();
+			} else if (w.kind == WidgetKind::XpProgressBar) {
+				maxV = preview ? 1500.0f : a_snap.xpMax;
+				curV = preview ? 940.0f : a_snap.xpCur;
+				pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
+				std::snprintf(lBuf, sizeof(lBuf), "Lv.%u XP", preview ? 25 : a_snap.playerLevel);
+				formatStandardNums();
+			} else if (w.kind == WidgetKind::CustomGlobalBar ||
+			           w.kind == WidgetKind::ActorValueBar ||
+			           w.kind == WidgetKind::SurvivalBar ||
+			           w.kind == WidgetKind::WeaponChargeBar) {
+				Game::ResolvedBindingValue val;
+				if (const auto it = a_snap.widgetBindings.find(w.id); it != a_snap.widgetBindings.end() && it->second.valid) {
+					val = it->second;
+				} else if (preview) {
+					val.minV = w.dataBinding.minVal;
+					val.maxV = std::max(w.dataBinding.minVal + 1.0f, w.dataBinding.maxVal);
+					val.cur = val.minV + (val.maxV - val.minV) * 0.42f;
+					val.pct = 0.42f;
+					val.valid = true;
+					if (w.kind == WidgetKind::SurvivalBar) val.stageLabel = "Peckish";
 				}
-			} else if (w.kind == WidgetKind::CustomGlobalBar && w.style.showValueNumbers) {
-				rTxt = std::format("{:.1f}", curV);
+				pct = val.pct;
+				curV = val.cur;
+				maxV = val.maxV;
+				if (val.hasStageColor) {
+					fillStart = val.stageColor;
+					fillEnd = ImVec4(val.stageColor.x * 0.65f, val.stageColor.y * 0.65f, val.stageColor.z * 0.65f, val.stageColor.w);
+				}
+				Game::DataBindingProvider::FormatBindingText(w.dataBinding, w.style, val, rBuf, sizeof(rBuf));
 			}
 
 			// Animate fade & phantom bar
 			auto& anim = animStates_[w.id];
-			bool  wantShow = preview || EvaluateVisibilityCondition(w, a_snap, pct);
+			bool  wantShow = preview || EvaluateVisibilityCondition(w, a_snap, pct, activeBoss.has_value(), !companions.empty());
 			if (!preview && a_editorOpen && w.id == selectedId) {
 				wantShow = true;
 			}
@@ -581,7 +841,9 @@ namespace Elerium::HUD
 				anim.phantomPct = std::max(anim.smoothPct, anim.phantomPct - a_dt * w.style.phantomSpeed * 0.45f);
 			}
 
-			const float drawAlpha = std::clamp(a_editorOpen ? std::max(anim.currentAlpha, preview ? w.visibility.maxOpacity : 0.30f) : anim.currentAlpha, 0.0f, 1.0f);
+			const float drawAlpha = std::clamp(
+				a_editorOpen ? std::max(anim.currentAlpha, preview ? w.visibility.maxOpacity : 0.30f) : anim.currentAlpha,
+				0.0f, 1.0f);
 			if (drawAlpha <= 0.01f && !a_editorOpen) continue;
 
 			switch (w.kind) {
@@ -589,73 +851,88 @@ namespace Elerium::HUD
 			case WidgetKind::MagickaBar:
 			case WidgetKind::StaminaBar:
 			case WidgetKind::ShoutCooldown:
+			case WidgetKind::TargetBar:
+			case WidgetKind::BossBar:
 			case WidgetKind::CustomGlobalBar:
-				DrawProgressBarWidget(bg, w, wr.min, wr.max, drawAlpha, anim.smoothPct, anim.phantomPct,
-					w.style.fillColorStart, w.style.fillColorEnd, lTxt, rTxt);
+			case WidgetKind::ActorValueBar:
+			case WidgetKind::SurvivalBar:
+			case WidgetKind::WeaponChargeBar:
+			case WidgetKind::OxygenBar:
+			case WidgetKind::XpProgressBar:
+				BarPrimitives::DrawProgressBar(
+					bg, w, wr.min, wr.max, drawAlpha, anim.smoothPct, anim.phantomPct,
+					fillStart, fillEnd, lBuf, rBuf, ResolveIconForBarWidget(w), w.itemOpts.customIconPath);
 				break;
-			case WidgetKind::TargetBar: {
-				const bool hostile = preview ? prevVals.targetHostile : a_snap.targetHostile;
-				const ImVec4 c0 = hostile ? w.style.fillColorStart : ImVec4(0.30f, 0.78f, 0.46f, 1.0f);
-				const ImVec4 c1 = hostile ? w.style.fillColorEnd : ImVec4(0.16f, 0.50f, 0.28f, 1.0f);
-				DrawProgressBarWidget(bg, w, wr.min, wr.max, drawAlpha, anim.smoothPct, anim.phantomPct,
-					c0, c1, lTxt, rTxt);
-				break;
-			}
 			case WidgetKind::CompassStrip:
 				DrawCompassStripWidget(bg, w, wr.min, wr.max, drawAlpha, a_snap.headingDeg,
-					preview ? "Whiterun" : a_snap.locationName);
+					preview ? "Whiterun" : std::string_view(a_snap.locationName));
 				break;
 			case WidgetKind::StealthIndicator:
 				DrawStealthWidget(bg, w, wr.min, wr.max, drawAlpha,
 					preview ? prevVals.sneakLevel : a_snap.stealthLevel,
 					preview || a_snap.isSneaking);
 				break;
-			case WidgetKind::ActiveEffectsList: {
-				std::vector<Game::ActiveEffectInfo> effs = a_snap.activeEffects;
-				if (preview && effs.empty()) {
-					effs = {
-						{ "Oakflesh (+60 Armor)", 42.0f, 60.0f, false },
-						{ "Blessing of Talos", 185.0f, 300.0f, false },
-						{ "Weakness to Frost", 11.0f, 20.0f, true }
+			case WidgetKind::ActiveEffectsList:
+				if (a_snap.activeEffects.empty() && preview) {
+					static const Game::ActiveEffectInfo kDemoEffs[3] = {
+						{ "Oakflesh (+60 Armor)", 42.0f, 60.0f, 60.0f, false, IconId::MagicAlter },
+						{ "Blessing of Talos", 185.0f, 300.0f, 20.0f, false, IconId::BuffUp },
+						{ "Weakness to Frost", 11.0f, 20.0f, 25.0f, true, IconId::MagicFrost }
 					};
+					DrawActiveEffectsWidget(bg, w, wr.min, wr.max, drawAlpha, kDemoEffs, 3);
+				} else {
+					DrawActiveEffectsWidget(bg, w, wr.min, wr.max, drawAlpha,
+						a_snap.activeEffects.data(), a_snap.activeEffects.size());
 				}
-				DrawActiveEffectsWidget(bg, w, wr.min, wr.max, drawAlpha, effs);
 				break;
-			}
 			case WidgetKind::EquipmentSummary:
-				DrawInfoPanelWidget(bg, w, wr.min, wr.max, drawAlpha, {
-					{ std::format("R: {}", a_snap.rightHandName.empty() ? (preview ? "Steel Sword" : "Unarmed") : a_snap.rightHandName),
-					  ColWithAlpha(w.style.textColor, drawAlpha) },
-					{ std::format("L: {}", a_snap.leftHandName.empty() ? (preview ? "Healing" : "-") : a_snap.leftHandName),
-					  ColWithAlpha(w.style.fillColorStart, drawAlpha) },
-					{ std::format("Z: {}", a_snap.shoutName.empty() ? (preview ? "Unrelenting Force" : "-") : a_snap.shoutName),
-					  ColWithAlpha(w.style.fillColorEnd, drawAlpha) }
-				});
+			case WidgetKind::EquipSlotWidget:
+				DrawEquipmentWidget(bg, w, wr.min, wr.max, drawAlpha, a_snap, preview);
 				break;
 			case WidgetKind::PlayerInfoClock: {
 				const bool enc = a_snap.carryCur > a_snap.carryMax;
-				DrawInfoPanelWidget(bg, w, wr.min, wr.max, drawAlpha, {
-					{ std::format("{}  |  Lv.{}", a_snap.gameTimeStr.empty() ? "14:25" : a_snap.gameTimeStr, a_snap.playerLevel),
-					  ColWithAlpha(w.style.fillColorStart, drawAlpha) },
-					{ std::format("Gold: {}  |  Weight: {:.0f}/{:.0f}", a_snap.goldAmount, a_snap.carryCur, a_snap.carryMax),
-					  enc ? ColWithAlpha(UI::Theme::kBad, drawAlpha) : ColWithAlpha(w.style.textColor, drawAlpha) },
-					{ a_snap.gameDateStr, ColWithAlpha(UI::Theme::kMuted, drawAlpha) }
-				});
+				char l0[96], l1[96], l2[96];
+				std::snprintf(l0, sizeof(l0), "%s  |  Lv.%u",
+					a_snap.gameTimeStr.empty() ? "14:25" : a_snap.gameTimeStr.c_str(), a_snap.playerLevel);
+				std::snprintf(l1, sizeof(l1), "Gold: %d  |  Weight: %.0f/%.0f",
+					a_snap.goldAmount, a_snap.carryCur, a_snap.carryMax);
+				std::snprintf(l2, sizeof(l2), "%s", a_snap.gameDateStr.c_str());
+				const char* lines[3] = { l0, l1, l2 };
+				const ImU32 cols[3] = {
+					ColWithAlpha(w.style.fillColorStart, drawAlpha),
+					ColWithAlpha(enc ? UI::Theme::kBad : w.style.textColor, drawAlpha),
+					ColWithAlpha(UI::Theme::kMuted, drawAlpha)
+				};
+				DrawInfoPanelLines(bg, w, wr.min, wr.max, drawAlpha, lines, cols, 3);
 				break;
 			}
 			case WidgetKind::PerfStats: {
 				const auto ps = Core::PerfMonitor::GetSingleton()->GetSnapshot();
-				DrawInfoPanelWidget(bg, w, wr.min, wr.max, drawAlpha, {
-					{ std::format("FPS: {:.1f} ({:.2f} ms)", ps.fps, ps.frameTimeMs),
-					  ColWithAlpha(w.style.fillColorStart, drawAlpha) },
-					{ std::format("Elerium DX11: {} us | Vtx: {}", ps.dx11DrawUs, ps.lastVtxCount),
-					  ColWithAlpha(w.style.textColor, drawAlpha) }
-				});
+				char p0[96], p1[96], p2[96];
+				std::snprintf(p0, sizeof(p0), "FPS: %.1f (%.2f ms) | Vtx: %d (%d cmds)",
+					ps.fps, ps.frameTimeMs, ps.lastVtxCount, ps.lastDrawCmdCount);
+				std::snprintf(p1, sizeof(p1), "Tel: %llu us | 3D: %llu us | 2D: %llu us",
+					ps.telemetryUs, ps.worldHudUs, ps.canvasHudUs);
+				std::snprintf(p2, sizeof(p2), "DX11: %llu us | Task/s: %llu us",
+					ps.dx11DrawUs, ps.mainTaskUsPerSec);
+				const char* lines[3] = { p0, p1, p2 };
+				const ImU32 cols[3] = {
+					ColWithAlpha(w.style.fillColorStart, drawAlpha),
+					ColWithAlpha(w.style.textColor, drawAlpha),
+					ColWithAlpha(UI::Theme::kMuted, drawAlpha)
+				};
+				DrawInfoPanelLines(bg, w, wr.min, wr.max, drawAlpha, lines, cols, 3);
 				break;
 			}
+			case WidgetKind::CompanionBars:
+				DrawCompanionBarsWidget(bg, w, wr.min, wr.max, drawAlpha, companions, preview);
+				break;
+			case WidgetKind::NotificationFeed:
+				DrawNotificationFeedWidget(bg, w, wr.min, wr.max, drawAlpha, tracker->GetNotificationsCopy(), preview);
+				break;
 			}
 
-			// Visual editor wireframe + handles
+			// Visual editor wireframe + 8 handles
 			if (a_editorOpen) {
 				const bool isSel = (w.id == selectedId);
 				const ImU32 boxCol = isSel ? IM_COL32(60, 225, 255, 245) : IM_COL32(160, 185, 210, 95);
@@ -695,8 +972,7 @@ namespace Elerium::HUD
 			draggingId_.clear();
 			undoPushedForDrag_ = false;
 
-			// 1. Check selected widget resize handles first
-			for (const auto& rb : hitList) {
+			for (const auto& rb : hitList_) {
 				if (rb.id != selectedId || rb.locked) continue;
 				const float cx = (rb.rect.min.x + rb.rect.max.x) * 0.5f;
 				const float cy = (rb.rect.min.y + rb.rect.max.y) * 0.5f;
@@ -723,9 +999,8 @@ namespace Elerium::HUD
 				break;
 			}
 
-			// 2. Otherwise hit-test widget bodies top-down
 			if (activeDrag_ == DragHandle::None) {
-				for (auto it = hitList.rbegin(); it != hitList.rend(); ++it) {
+				for (auto it = hitList_.rbegin(); it != hitList_.rend(); ++it) {
 					if (hitRect(mouse, it->rect.min, it->rect.max, 3.0f)) {
 						engine->SetSelectedWidgetId(it->id);
 						if (!it->locked) {
@@ -755,7 +1030,7 @@ namespace Elerium::HUD
 					const float origH = dragStartMax_.y - dragStartMin_.y;
 
 					auto snapVal = [&](float v) {
-						return (cfg.snapToGrid && cfg.gridSize >= 2.0f) ? (std::round(v / cfg.gridSize) * cfg.gridSize) : v;
+						return (snapGrid && gridSz >= 2.0f) ? (std::round(v / gridSz) * gridSz) : v;
 					};
 
 					std::vector<std::pair<ImVec2, ImVec2>> guideLines;
@@ -764,7 +1039,7 @@ namespace Elerium::HUD
 						newMin.y = snapVal(dragStartMin_.y + delta.y);
 						newMax = ImVec2(newMin.x + origW, newMin.y + origH);
 
-						if (cfg.showGuides) {
+						if (showGuides) {
 							constexpr float kMagnet = 6.0f;
 							const float candCx = newMin.x + origW * 0.5f;
 							const float candCy = newMin.y + origH * 0.5f;
@@ -778,7 +1053,7 @@ namespace Elerium::HUD
 								newMax.y = newMin.y + origH;
 								guideLines.push_back({ { 0.0f, a_displaySize.y * 0.5f }, { a_displaySize.x, a_displaySize.y * 0.5f } });
 							}
-							for (const auto& ob : hitList) {
+							for (const auto& ob : hitList_) {
 								if (ob.id == draggingId_) continue;
 								if (std::abs(newMin.x - ob.rect.min.x) < kMagnet) {
 									newMin.x = ob.rect.min.x;
@@ -794,10 +1069,10 @@ namespace Elerium::HUD
 						}
 					} else {
 						if (activeDrag_ == DragHandle::W || activeDrag_ == DragHandle::NW || activeDrag_ == DragHandle::SW) {
-							newMin.x = std::min(dragStartMax_.x - 32.0f, snapVal(dragStartMin_.x + delta.x));
+							newMin.x = std::min(dragStartMax_.x - 8.0f, snapVal(dragStartMin_.x + delta.x));
 						}
 						if (activeDrag_ == DragHandle::E || activeDrag_ == DragHandle::NE || activeDrag_ == DragHandle::SE) {
-							newMax.x = std::max(dragStartMin_.x + 32.0f, snapVal(dragStartMax_.x + delta.x));
+							newMax.x = std::max(dragStartMin_.x + 8.0f, snapVal(dragStartMax_.x + delta.x));
 						}
 						if (activeDrag_ == DragHandle::N || activeDrag_ == DragHandle::NW || activeDrag_ == DragHandle::NE) {
 							newMin.y = std::min(dragStartMax_.y - 8.0f, snapVal(dragStartMin_.y + delta.y));
@@ -807,24 +1082,22 @@ namespace Elerium::HUD
 						}
 					}
 
-					for (const auto& [g0, g1] : guideLines) {
-						ImGui::GetForegroundDrawList()->AddLine(g0, g1, IM_COL32(65, 240, 255, 210), 1.5f);
-					}
-
 					engine->WithPresetWrite([&](HudPreset& p) {
 						for (auto& w : p.widgets) {
-							if (w.id == draggingId_) {
-								const float s = std::clamp(w.scale, 0.4f, 3.0f);
-								w.width = std::clamp((newMax.x - newMin.x) / s, 16.0f, 3840.0f);
-								w.height = std::clamp((newMax.y - newMin.y) / s, 6.0f, 2160.0f);
-								const ImVec2 off = ComputeOffsetForTopLeft(
-									w, newMin, a_displaySize, p.safeZoneMarginX, p.safeZoneMarginY);
-								w.offsetX = off.x;
-								w.offsetY = off.y;
-								break;
-							}
+							if (w.id != draggingId_) continue;
+							const float sc = std::clamp(w.scale, 0.4f, 3.0f);
+							w.width = (newMax.x - newMin.x) / sc;
+							w.height = (newMax.y - newMin.y) / sc;
+							const ImVec2 off = ComputeOffsetForTopLeft(w, newMin, a_displaySize, p.safeZoneMarginX, p.safeZoneMarginY);
+							w.offsetX = off.x;
+							w.offsetY = off.y;
+							break;
 						}
 					}, false);
+
+					for (const auto& [ga, gb] : guideLines) {
+						bg->AddLine(ga, gb, IM_COL32(255, 80, 210, 210), 1.4f);
+					}
 				}
 			} else {
 				activeDrag_ = DragHandle::None;
@@ -832,15 +1105,5 @@ namespace Elerium::HUD
 				undoPushedForDrag_ = false;
 			}
 		}
-
-		// Subtle bottom editor canvas hint
-		const char* hint = UI::Tr(
-			"Elerium Studio | Drag widgets to move | Drag handles to resize | Arrows nudge | Esc closes",
-			"Elerium Studio | Перетаскивайте виджеты | Углы меняют размер | Стрелки сдвигают | Esc закрывает");
-		const ImVec2 hsz = ImGui::CalcTextSize(hint);
-		const ImVec2 hpos(a_displaySize.x * 0.5f - hsz.x * 0.5f, a_displaySize.y - hsz.y - 10.0f);
-		bg->AddRectFilled(ImVec2(hpos.x - 10.0f, hpos.y - 4.0f), ImVec2(hpos.x + hsz.x + 10.0f, hpos.y + hsz.y + 4.0f),
-			IM_COL32(10, 14, 20, 200), 6.0f);
-		bg->AddText(hpos, IM_COL32(140, 225, 250, 235), hint);
 	}
 }

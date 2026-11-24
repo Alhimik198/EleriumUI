@@ -1,0 +1,630 @@
+#include "Game/CombatTracker.h"
+#include "Utils/FormUtils.h"
+#include "Utils/SafeStage.h"
+
+namespace Elerium::Game
+{
+	namespace
+	{
+		thread_local int s_damageHookDepth = 0;
+
+		std::int64_t NowSteadyMs() noexcept
+		{
+			return std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::steady_clock::now().time_since_epoch()).count();
+		}
+
+		RE::NiPoint3 ComputeActorHeadWorldPos(RE::Actor* a_actor, float a_extraZ)
+		{
+			if (!a_actor) return {};
+			if (a_actor->Is3DLoaded()) {
+				if (auto* head = a_actor->GetNodeByName("NPC Head [Head]"); head) {
+					return RE::NiPoint3(head->world.translate.x, head->world.translate.y, head->world.translate.z + a_extraZ);
+				}
+			}
+			const auto p = a_actor->GetPosition();
+			const float h = std::max(60.0f, a_actor->GetHeight());
+			return RE::NiPoint3(p.x, p.y, p.z + h + a_extraZ);
+		}
+
+		RE::NiPoint3 ComputeActorTorsoWorldPos(RE::Actor* a_actor)
+		{
+			if (!a_actor) return {};
+			const auto p = a_actor->GetPosition();
+			const float h = std::max(40.0f, a_actor->GetHeight());
+			return RE::NiPoint3(p.x, p.y, p.z + h * 0.68f);
+		}
+
+		bool EvaluateIsBoss(RE::Actor* a_actor, RE::PlayerCharacter* a_player)
+		{
+			if (!a_actor) return false;
+			if (a_actor->IsDragon()) return true;
+			const auto* npc = a_actor->GetActorBase();
+			if (a_actor->IsEssential() || (npc && npc->IsUnique())) return true;
+			if (a_player && a_actor->GetLevel() >= a_player->GetLevel() + 8) return true;
+			return false;
+		}
+	}
+
+	CombatTracker* CombatTracker::GetSingleton()
+	{
+		static CombatTracker instance;
+		return &instance;
+	}
+
+	void CombatTracker::CharacterDamageHook::thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage)
+	{
+		const int prevDepth = s_damageHookDepth;
+		++s_damageHookDepth;
+		if (orig.address() != 0) {
+			orig(a_this, a_attacker, a_damage);
+		}
+		if (prevDepth == 0) {
+			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, a_damage);
+		}
+		--s_damageHookDepth;
+	}
+
+	void CombatTracker::PlayerDamageHook::thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage)
+	{
+		const int prevDepth = s_damageHookDepth;
+		++s_damageHookDepth;
+		if (orig.address() != 0) {
+			orig(a_this, a_attacker, a_damage);
+		}
+		if (prevDepth == 0) {
+			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, a_damage);
+		}
+		--s_damageHookDepth;
+	}
+
+	void CombatTracker::Install()
+	{
+		if (installed_) return;
+
+		Utils::SafeStage("CombatTracker.InstallHooks", 0, [&]() {
+			REL::Relocation<std::uintptr_t> charVt{ RE::Character::VTABLE[0] };
+			CharacterDamageHook::orig = charVt.write_vfunc(0x104, CharacterDamageHook::thunk);
+
+			REL::Relocation<std::uintptr_t> pcVt{ RE::PlayerCharacter::VTABLE[0] };
+			PlayerDamageHook::orig = pcVt.write_vfunc(0x104, PlayerDamageHook::thunk);
+
+			if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton(); holder) {
+				holder->AddEventSink<RE::TESHitEvent>(this);
+				holder->AddEventSink<RE::TESContainerChangedEvent>(this);
+			}
+			installed_ = true;
+			logger::info("[CombatTracker] Hooked Character/Player HandleHealthDamage (0x104) and TESHit/Container events.");
+		});
+	}
+
+	void CombatTracker::ResetOnLoad()
+	{
+		{
+			std::scoped_lock lk(pendingMutex_);
+			pendingDamages_.clear();
+			pendingLoots_.clear();
+			recentHits_.fill({});
+			recentHitCursor_ = 0;
+		}
+		{
+			std::scoped_lock lk(stateMutex_);
+			worldActors_.clear();
+			companions_.clear();
+			activeBoss_.reset();
+			popups_.clear();
+			notifications_.clear();
+			hitMarker_ = {};
+		}
+		losCache_.clear();
+		lastHpMap_.clear();
+	}
+
+	DamageKind CombatTracker::ClassifyDamage(
+		RE::FormID   a_targetId,
+		RE::FormID   a_attackerId,
+		bool         a_playerTarget,
+		HUD::IconId& a_outIcon,
+		bool&        a_outCrit)
+	{
+		a_outIcon = HUD::IconId::None;
+		a_outCrit = false;
+
+		if (a_playerTarget) {
+			a_outIcon = HUD::IconId::Health;
+			return DamageKind::PlayerTaken;
+		}
+
+		const auto now = NowSteadyMs();
+		const RecentHitRecord* matched = nullptr;
+		for (const auto& rec : recentHits_) {
+			if (rec.targetId == a_targetId && (now - rec.timeMs) <= 200) {
+				if (!matched || rec.timeMs >= matched->timeMs) {
+					matched = &rec;
+				}
+			}
+		}
+		if (!matched) {
+			a_outIcon = HUD::IconId::Sword;
+			return DamageKind::Physical;
+		}
+
+		const auto flags = static_cast<RE::TESHitEvent::Flag>(matched->flags);
+		if ((matched->flags & static_cast<std::uint8_t>(RE::TESHitEvent::Flag::kSneakAttack)) != 0) {
+			a_outIcon = HUD::IconId::Dagger;
+			a_outCrit = true;
+			return DamageKind::Sneak;
+		}
+		if ((matched->flags & static_cast<std::uint8_t>(RE::TESHitEvent::Flag::kHitBlocked)) != 0) {
+			a_outIcon = HUD::IconId::Shield;
+			return DamageKind::Blocked;
+		}
+
+		if (matched->sourceId != 0) {
+			if (const auto* src = RE::TESForm::LookupByID(matched->sourceId); src) {
+				a_outIcon = HUD::ClassifyFormIcon(src);
+				if (const auto* magic = src->As<RE::MagicItem>(); magic) {
+					if (magic->IsPoison()) {
+						a_outIcon = HUD::IconId::Poison;
+						return DamageKind::Poison;
+					}
+					if (const auto* eff = magic->GetCostliestEffectItem(); eff && eff->baseEffect) {
+						const auto r = eff->baseEffect->data.resistVariable;
+						if (r == RE::ActorValue::kResistFire) { a_outIcon = HUD::IconId::MagicFire; return DamageKind::Fire; }
+						if (r == RE::ActorValue::kResistFrost) { a_outIcon = HUD::IconId::MagicFrost; return DamageKind::Frost; }
+						if (r == RE::ActorValue::kResistShock) { a_outIcon = HUD::IconId::MagicShock; return DamageKind::Shock; }
+						if (r == RE::ActorValue::kPoisonResist) { a_outIcon = HUD::IconId::Poison; return DamageKind::Poison; }
+					}
+					return DamageKind::Magic;
+				}
+				if (const auto* alch = src->As<RE::AlchemyItem>(); alch && alch->IsPoison()) {
+					a_outIcon = HUD::IconId::Poison;
+					return DamageKind::Poison;
+				}
+			}
+		}
+
+		if ((static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(RE::TESHitEvent::Flag::kPowerAttack)) != 0) {
+			a_outCrit = true;
+			if (a_outIcon == HUD::IconId::None) a_outIcon = HUD::IconId::Sword;
+			return DamageKind::PowerAttack;
+		}
+		(void)a_attackerId;
+		return DamageKind::Physical;
+	}
+
+	void CombatTracker::OnHealthDamageInternal(RE::Actor* a_target, RE::Actor* a_attacker, float a_damage)
+	{
+		if (!a_target || !std::isfinite(a_damage) || a_damage < 0.1f) return;
+
+		Utils::SafeStage("CombatTracker.OnDamage", a_target->GetFormID(), [&]() {
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			const RE::FormID targetId = a_target->GetFormID();
+			const RE::FormID attackerId = a_attacker ? a_attacker->GetFormID() : 0;
+			const bool       isPlayerTarget = (a_target == player);
+			const bool       playerDealt = (player != nullptr) && (a_attacker == player || (a_attacker && a_attacker->IsPlayerTeammate()));
+
+			float hpAfter = 1.0f;
+			if (const auto* av = a_target->AsActorValueOwner(); av) {
+				hpAfter = av->GetActorValue(RE::ActorValue::kHealth);
+			}
+
+			PendingDamageEvent ev;
+			ev.worldPos = ComputeActorTorsoWorldPos(a_target);
+			ev.targetId = targetId;
+			ev.attackerId = attackerId;
+			ev.amount = a_damage;
+			ev.isPlayerTarget = isPlayerTarget;
+			ev.playerDealt = playerDealt && !isPlayerTarget;
+			ev.killed = (hpAfter <= 0.01f) || a_target->IsDead();
+
+			std::scoped_lock lk(pendingMutex_);
+			ev.kind = ClassifyDamage(targetId, attackerId, isPlayerTarget, ev.icon, ev.isCrit);
+			if (pendingDamages_.size() < 64) {
+				pendingDamages_.push_back(ev);
+			}
+		});
+	}
+
+	RE::BSEventNotifyControl CombatTracker::ProcessEvent(
+		const RE::TESHitEvent*               a_event,
+		RE::BSTEventSource<RE::TESHitEvent>*)
+	{
+		if (!a_event || !a_event->target) return RE::BSEventNotifyControl::kContinue;
+
+		RecentHitRecord rec;
+		rec.timeMs = NowSteadyMs();
+		rec.targetId = a_event->target->GetFormID();
+		rec.attackerId = a_event->cause ? a_event->cause->GetFormID() : 0;
+		rec.sourceId = a_event->source;
+		rec.flags = static_cast<std::uint8_t>(a_event->flags.get());
+
+		std::scoped_lock lk(pendingMutex_);
+		recentHits_[recentHitCursor_] = rec;
+		recentHitCursor_ = (recentHitCursor_ + 1) % recentHits_.size();
+		return RE::BSEventNotifyControl::kContinue;
+	}
+
+	RE::BSEventNotifyControl CombatTracker::ProcessEvent(
+		const RE::TESContainerChangedEvent*               a_event,
+		RE::BSTEventSource<RE::TESContainerChangedEvent>*)
+	{
+		if (!a_event || a_event->newContainer != 0x00000014 || a_event->oldContainer == 0x00000014 || a_event->itemCount <= 0) {
+			return RE::BSEventNotifyControl::kContinue;
+		}
+		auto* ui = RE::UI::GetSingleton();
+		if (ui && (ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || ui->IsMenuOpen(RE::MainMenu::MENU_NAME))) {
+			return RE::BSEventNotifyControl::kContinue;
+		}
+		const RE::TESForm* item = RE::TESForm::LookupByID(a_event->baseObj);
+		if (!item) return RE::BSEventNotifyControl::kContinue;
+
+		const std::string name = FormUtils::GetDisplayName(item);
+		if (name.empty() || name.starts_with('<')) return RE::BSEventNotifyControl::kContinue;
+
+		LootNotification ln;
+		ln.text = name;
+		ln.count = a_event->itemCount;
+		ln.icon = HUD::ClassifyFormIcon(item);
+		ln.formId = item->GetLocalFormID();
+		if (const auto* f = item->GetFile(0); f) {
+			ln.pluginName = std::string(f->GetFilename());
+		}
+
+		std::scoped_lock lk(pendingMutex_);
+		if (pendingLoots_.size() < 24) {
+			pendingLoots_.push_back(std::move(ln));
+		}
+		return RE::BSEventNotifyControl::kContinue;
+	}
+
+	void CombatTracker::UpdateOnMainThread(
+		float                     a_dt,
+		const HUD::WorldHudConfig& a_cfg,
+		RE::FormID                a_crosshairTargetId,
+		bool                      a_inGame,
+		bool                      a_paused,
+		bool                      a_collectActors,
+		bool                      a_collectCompanions,
+		bool                      a_collectBoss)
+	{
+		if (!a_inGame) return;
+
+		++tickCounter_;
+		const float dt = a_paused ? 0.0f : std::clamp(a_dt, 0.0f, 0.05f);
+
+		// 1. Drain pending damage & loot queues quickly
+		std::vector<PendingDamageEvent> newDamages;
+		std::vector<LootNotification>   newLoots;
+		{
+			std::scoped_lock lk(pendingMutex_);
+			if (!pendingDamages_.empty()) newDamages.swap(pendingDamages_);
+			if (!pendingLoots_.empty()) newLoots.swap(pendingLoots_);
+		}
+
+		// 2. Scan ProcessLists high actors if any consumer needs them
+		std::vector<WorldActorInfo>   scannedWorld;
+		std::vector<CompanionInfo>    scannedCompanions;
+		std::optional<WorldActorInfo> scannedBoss;
+
+		const bool needScan = a_collectActors || a_collectCompanions || a_collectBoss;
+		if (needScan) {
+			Utils::SafeStage("CombatTracker.ScanActors", 0, [&]() {
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				auto* pl = RE::ProcessLists::GetSingleton();
+				if (!player || !pl) return;
+
+				const auto  playerPos = player->GetPosition();
+				const float maxD2 = a_cfg.enemyBars.maxDistance * a_cfg.enemyBars.maxDistance;
+				float       bestBossScore = -1.0f;
+
+				for (const auto& handle : pl->highActorHandles) {
+					const auto actorPtr = handle.get();
+					RE::Actor* actor = actorPtr.get();
+					if (!actor || actor == player || actor->IsDisabled() || actor->IsDead()) continue;
+
+					const bool isTeammate = actor->IsPlayerTeammate();
+					const bool isSummon = actor->IsSummonedByPlayer();
+					const bool isHostile = actor->IsHostileToActor(player);
+					const bool isInCombat = actor->IsInCombat();
+					const bool isBoss = EvaluateIsBoss(actor, player);
+					const RE::FormID formId = actor->GetFormID();
+					const bool isCrosshair = (formId == a_crosshairTargetId);
+
+					const auto* av = actor->AsActorValueOwner();
+					if (!av) continue;
+					const float hpCur = std::max(0.0f, av->GetActorValue(RE::ActorValue::kHealth));
+					const float hpMax = std::max(1.0f, actor->GetActorValueMax(RE::ActorValue::kHealth));
+
+					// Detect healing delta on tracked combat actors
+					if (a_cfg.floatingDamage.enabled && a_cfg.floatingDamage.showHealing) {
+						if (const auto it = lastHpMap_.find(formId); it != lastHpMap_.end()) {
+							const float diff = hpCur - it->second;
+							if (diff >= 3.0f && (isInCombat || isTeammate)) {
+								newDamages.push_back({
+									ComputeActorTorsoWorldPos(actor),
+									formId, formId, diff,
+									DamageKind::Heal, HUD::IconId::MagicRestore,
+									false, false, false, false
+								});
+							}
+							it->second = hpCur;
+						} else if (isInCombat || isTeammate) {
+							lastHpMap_[formId] = hpCur;
+						}
+					}
+
+					if (a_collectCompanions && (isTeammate || isSummon)) {
+						CompanionInfo ci;
+						ci.formId = formId;
+						ci.name = FormUtils::GetDisplayName(actor);
+						ci.level = actor->GetLevel();
+						ci.hpCur = hpCur;
+						ci.hpMax = hpMax;
+						ci.mpCur = std::max(0.0f, av->GetActorValue(RE::ActorValue::kMagicka));
+						ci.mpMax = std::max(1.0f, actor->GetActorValueMax(RE::ActorValue::kMagicka));
+						ci.isSummon = isSummon;
+						ci.isInCombat = isInCombat;
+						scannedCompanions.push_back(std::move(ci));
+					}
+
+					const float dx = actor->GetPositionX() - playerPos.x;
+					const float dy = actor->GetPositionY() - playerPos.y;
+					const float dz = actor->GetPositionZ() - playerPos.z;
+					const float d2 = dx * dx + dy * dy + dz * dz;
+
+					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (6000.0f * 6000.0f)) {
+						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (actor->IsDragon() ? 1000.0f : 0.0f);
+						if (score > bestBossScore) {
+							bestBossScore = score;
+							WorldActorInfo b;
+							b.formId = formId;
+							b.name = FormUtils::GetDisplayName(actor);
+							b.level = actor->GetLevel();
+							b.hpCur = hpCur;
+							b.hpMax = hpMax;
+							b.isHostile = true;
+							b.isInCombat = true;
+							b.isBoss = true;
+							b.isCrosshairTarget = isCrosshair;
+							b.distance = std::sqrt(d2);
+							scannedBoss = std::move(b);
+						}
+					}
+
+					if (!a_collectActors || !a_cfg.enemyBars.enabled || d2 > maxD2) continue;
+
+					// Role filtering
+					const bool damaged = hpCur < hpMax - 0.5f;
+					if (isTeammate || isSummon) {
+						if (!a_cfg.enemyBars.showAllies) continue;
+						if (a_cfg.enemyBars.onlyInCombatOrDamaged && !isInCombat && !damaged && !isCrosshair) continue;
+					} else if (isHostile) {
+						if (!a_cfg.enemyBars.showHostiles) continue;
+						if (a_cfg.enemyBars.onlyInCombatOrDamaged && !isInCombat && !damaged && !(a_cfg.enemyBars.showCrosshairTarget && isCrosshair)) {
+							continue;
+						}
+					} else {
+						if (!a_cfg.enemyBars.showNeutrals && !(a_cfg.enemyBars.showCrosshairTarget && isCrosshair)) continue;
+					}
+
+					// Throttled line-of-sight check (every 6 ticks per actor)
+					bool hasLos = true;
+					if (a_cfg.enemyBars.losCheck && !isCrosshair && !isTeammate) {
+						auto& losSlot = losCache_[formId];
+						if (losSlot.tick == 0 || (tickCounter_ - losSlot.tick) >= 6) {
+							bool dummy = false;
+							losSlot.hasLos = player->HasLineOfSight(actor, dummy);
+							losSlot.tick = tickCounter_;
+						}
+						hasLos = losSlot.hasLos;
+						if (!hasLos) continue;
+					}
+
+					WorldActorInfo wi;
+					wi.formId = formId;
+					wi.name = FormUtils::GetDisplayName(actor);
+					wi.level = actor->GetLevel();
+					wi.hpCur = hpCur;
+					wi.hpMax = hpMax;
+					if (a_cfg.enemyBars.showSubBars) {
+						wi.mpCur = std::max(0.0f, av->GetActorValue(RE::ActorValue::kMagicka));
+						wi.mpMax = std::max(1.0f, actor->GetActorValueMax(RE::ActorValue::kMagicka));
+						wi.spCur = std::max(0.0f, av->GetActorValue(RE::ActorValue::kStamina));
+						wi.spMax = std::max(1.0f, actor->GetActorValueMax(RE::ActorValue::kStamina));
+					}
+					wi.headWorldPos = ComputeActorHeadWorldPos(actor, a_cfg.enemyBars.verticalOffset);
+					wi.distance = std::sqrt(d2);
+					wi.isHostile = isHostile;
+					wi.isTeammate = isTeammate;
+					wi.isSummon = isSummon;
+					wi.isInCombat = isInCombat;
+					wi.isBoss = isBoss;
+					wi.isCrosshairTarget = isCrosshair;
+					wi.hasLos = hasLos;
+					scannedWorld.push_back(std::move(wi));
+				}
+
+				if (scannedWorld.size() > static_cast<std::size_t>(a_cfg.enemyBars.maxBars)) {
+					std::ranges::sort(scannedWorld, [](const WorldActorInfo& a, const WorldActorInfo& b) {
+						if (a.isCrosshairTarget != b.isCrosshairTarget) return a.isCrosshairTarget > b.isCrosshairTarget;
+						return a.distance < b.distance;
+					});
+					scannedWorld.resize(static_cast<std::size_t>(a_cfg.enemyBars.maxBars));
+				}
+
+				if ((tickCounter_ % 180) == 0 && lastHpMap_.size() > 128) {
+					lastHpMap_.clear();
+				}
+				if ((tickCounter_ % 300) == 0 && losCache_.size() > 128) {
+					losCache_.clear();
+				}
+			});
+		}
+
+		// 3. Step popup & hitmarker & notification animations
+		std::scoped_lock lk(stateMutex_);
+		if (needScan) {
+			worldActors_ = std::move(scannedWorld);
+			companions_ = std::move(scannedCompanions);
+			activeBoss_ = std::move(scannedBoss);
+		}
+
+		auto nextRandFloat = [&]() -> float {
+			rngSeed_ = rngSeed_ * 1664525u + 1013904223u;
+			return static_cast<float>((rngSeed_ >> 8) & 0xFFFFu) / 65535.0f;
+		};
+
+		for (const auto& ev : newDamages) {
+			if (ev.playerDealt && a_cfg.hitMarker.enabled) {
+				hitMarker_.totalSec = a_cfg.hitMarker.durationSec;
+				hitMarker_.remainingSec = a_cfg.hitMarker.durationSec;
+				hitMarker_.isCrit = ev.isCrit;
+				hitMarker_.isKill = ev.killed;
+			}
+			if (!a_cfg.floatingDamage.enabled) continue;
+			if (ev.kind != DamageKind::Heal) {
+				if (ev.isPlayerTarget && !a_cfg.floatingDamage.showPlayerTaken) continue;
+				if (!ev.isPlayerTarget && ev.playerDealt && !a_cfg.floatingDamage.showPlayerDealt) continue;
+				if (!ev.isPlayerTarget && !ev.playerDealt && !a_cfg.floatingDamage.showNpcVsNpc) continue;
+				if (ev.kind == DamageKind::Blocked && !a_cfg.floatingDamage.showBlocked) continue;
+			}
+
+			// Optional DoT / rapid hit aggregation
+			bool merged = false;
+			if (a_cfg.floatingDamage.aggregateDotSec > 0.02f) {
+				for (auto& existing : popups_) {
+					if (!existing.screenSpaceDemo &&
+						existing.targetId == ev.targetId &&
+						existing.kind == ev.kind &&
+						existing.ageSec <= a_cfg.floatingDamage.aggregateDotSec) {
+						existing.amount += ev.amount;
+						existing.ageSec *= 0.4f;
+						merged = true;
+						break;
+					}
+				}
+			}
+			if (merged) continue;
+
+			if (popups_.size() >= 48) {
+				popups_.erase(popups_.begin());
+			}
+			FloatingDamagePopup p;
+			p.worldPos = ev.worldPos;
+			p.targetId = ev.targetId;
+			p.amount = ev.amount;
+			p.kind = ev.kind;
+			p.icon = ev.icon;
+			p.durationSec = a_cfg.floatingDamage.durationSec;
+			p.isCrit = ev.isCrit;
+			p.isPlayerTarget = ev.isPlayerTarget;
+			p.velX = (nextRandFloat() - 0.5f) * 2.0f * a_cfg.floatingDamage.spreadX;
+			p.velY = a_cfg.floatingDamage.initialSpeedY * (0.85f + 0.30f * nextRandFloat());
+			p.offsetX = (nextRandFloat() - 0.5f) * 14.0f;
+			p.offsetY = -12.0f;
+			popups_.push_back(p);
+		}
+
+		for (auto it = popups_.begin(); it != popups_.end();) {
+			it->ageSec += dt;
+			it->velY += a_cfg.floatingDamage.arcGravity * dt;
+			it->offsetX += it->velX * dt;
+			it->offsetY += it->velY * dt;
+			if (it->ageSec >= it->durationSec) {
+				it = popups_.erase(it);
+			} else {
+				++it;
+			}
+		}
+
+		if (hitMarker_.remainingSec > 0.0f) {
+			hitMarker_.remainingSec = std::max(0.0f, hitMarker_.remainingSec - dt);
+		}
+
+		for (auto& ln : newLoots) {
+			bool coalesced = false;
+			for (auto& ex : notifications_) {
+				if (ex.ageSec < 1.5f && ex.text == ln.text && ex.formId == ln.formId) {
+					ex.count += ln.count;
+					ex.ageSec = 0.0f;
+					coalesced = true;
+					break;
+				}
+			}
+			if (!coalesced) {
+				notifications_.insert(notifications_.begin(), std::move(ln));
+				if (notifications_.size() > 8) notifications_.resize(8);
+			}
+		}
+		for (auto it = notifications_.begin(); it != notifications_.end();) {
+			it->ageSec += dt;
+			if (it->ageSec >= it->durationSec) {
+				it = notifications_.erase(it);
+			} else {
+				++it;
+			}
+		}
+	}
+
+	void CombatTracker::SpawnPreviewDamageBurst()
+	{
+		std::scoped_lock lk(stateMutex_);
+		const struct Sample { float amt; DamageKind kind; HUD::IconId icon; float vx; float vy; bool crit; } kSamples[] = {
+			{ 148.0f, DamageKind::Physical,    HUD::IconId::Sword,       -32.0f, -125.0f, false },
+			{ 385.0f, DamageKind::Crit,        HUD::IconId::Dagger,       28.0f, -155.0f, true  },
+			{ 92.0f,  DamageKind::Fire,        HUD::IconId::MagicFire,    48.0f, -105.0f, false },
+			{ 64.0f,  DamageKind::Frost,       HUD::IconId::MagicFrost,  -55.0f, -110.0f, false },
+			{ 45.0f,  DamageKind::Heal,        HUD::IconId::MagicRestore,  0.0f,  -85.0f, false }
+		};
+		for (const auto& s : kSamples) {
+			FloatingDamagePopup p;
+			p.amount = s.amt;
+			p.kind = s.kind;
+			p.icon = s.icon;
+			p.velX = s.vx;
+			p.velY = s.vy;
+			p.durationSec = 1.5f;
+			p.isCrit = s.crit;
+			p.screenSpaceDemo = true;
+			popups_.push_back(p);
+		}
+		hitMarker_ = { 0.22f, 0.22f, true, false };
+	}
+
+	std::vector<WorldActorInfo> CombatTracker::GetWorldActorsCopy() const
+	{
+		std::scoped_lock lk(stateMutex_);
+		return worldActors_;
+	}
+
+	std::vector<CompanionInfo> CombatTracker::GetCompanionsCopy() const
+	{
+		std::scoped_lock lk(stateMutex_);
+		return companions_;
+	}
+
+	std::optional<WorldActorInfo> CombatTracker::GetActiveBossCopy() const
+	{
+		std::scoped_lock lk(stateMutex_);
+		return activeBoss_;
+	}
+
+	std::vector<FloatingDamagePopup> CombatTracker::GetPopupsCopy() const
+	{
+		std::scoped_lock lk(stateMutex_);
+		return popups_;
+	}
+
+	std::vector<LootNotification> CombatTracker::GetNotificationsCopy() const
+	{
+		std::scoped_lock lk(stateMutex_);
+		return notifications_;
+	}
+
+	HitMarkerState CombatTracker::GetHitMarkerState() const noexcept
+	{
+		std::scoped_lock lk(stateMutex_);
+		return hitMarker_;
+	}
+}

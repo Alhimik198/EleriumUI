@@ -2,11 +2,13 @@
 #include "Core/Config.h"
 #include "Core/PatchGuard.h"
 #include "Core/PerfMonitor.h"
+#include "Game/CombatTracker.h"
 #include "Game/GameTelemetry.h"
 #include "Game/VanillaHudSuppressor.h"
 #include "HUD/HudCanvasRenderer.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/TextureManager.h"
+#include "HUD/WorldHudRenderer.h"
 #include "UI/EditorWindow.h"
 #include "UI/FastImGuiDX11.h"
 #include "UI/Theme.h"
@@ -209,6 +211,7 @@ namespace Elerium::UI
 		}
 
 		lastRenderTp_ = std::chrono::steady_clock::now();
+		lastHookTp_ = lastRenderTp_;
 		imguiInitialized_ = true;
 		logger::info("[OverlayRenderer] ImGui initialized ({}x{}).",
 			data->renderWindows[0].windowWidth, data->renderWindows[0].windowHeight);
@@ -236,9 +239,7 @@ namespace Elerium::UI
 		targetWidth_ = width;
 		targetHeight_ = height;
 
-		const auto snapPtr = Game::GameTelemetry::GetSingleton()->GetSnapshot();
-		static const Game::HudTelemetrySnapshot kEmptySnap{};
-		const auto& snap = snapPtr ? *snapPtr : kEmptySnap;
+		const auto& snap = Game::GameTelemetry::GetSingleton()->GetLatestSnapshot();
 
 		// Skip rendering if only passive HUD is active while inside loading/main menu
 		if (!a_editorOpen && (!a_hudEnabled || !snap.inGame)) {
@@ -246,7 +247,13 @@ namespace Elerium::UI
 		}
 
 		std::uint64_t dx11Us = 0;
+		std::uint64_t worldHudUs = 0;
+		std::uint64_t canvasHudUs = 0;
+		std::uint64_t editorUs = 0;
 		int           vtxCount = 0;
+		int           cmdCount = 0;
+		int           activeWorldBars = 0;
+		int           activeDamagePopups = 0;
 
 		{
 			ScopedContext ctx(imguiContext_);
@@ -289,12 +296,30 @@ namespace Elerium::UI
 
 			ImGui::NewFrame();
 
+			auto* engine = HUD::HudLayoutEngine::GetSingleton();
+			const auto pub = engine->GetPublished();
+			const bool preview = a_editorOpen && engine->IsPreviewMode();
+
 			if (a_editorOpen) {
+				const auto et0 = std::chrono::steady_clock::now();
 				EditorWindow::GetSingleton()->Render();
+				editorUs = static_cast<std::uint64_t>(
+					std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - et0).count());
 			}
 			const bool canDrag = a_editorOpen && !EditorWindow::GetSingleton()->ShouldSuppressCanvasDrag();
 			if (a_hudEnabled || a_editorOpen) {
+				if (pub) {
+					const auto wt0 = std::chrono::steady_clock::now();
+					HUD::WorldHudRenderer::GetSingleton()->Render(
+						ImGui::GetBackgroundDrawList(), snap, pub->preset.worldHud,
+						io.DisplaySize, dt, preview, activeWorldBars, activeDamagePopups);
+					worldHudUs = static_cast<std::uint64_t>(
+						std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - wt0).count());
+				}
+				const auto ct0 = std::chrono::steady_clock::now();
 				HUD::HudCanvasRenderer::GetSingleton()->Render(snap, io.DisplaySize, dt, a_editorOpen, canDrag);
+				canvasHudUs = static_cast<std::uint64_t>(
+					std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - ct0).count());
 			}
 
 			ImGui::Render();
@@ -307,6 +332,9 @@ namespace Elerium::UI
 			const auto* drawData = ImGui::GetDrawData();
 			if (drawData && drawData->TotalVtxCount > 0) {
 				vtxCount = drawData->TotalVtxCount;
+				for (int i = 0; i < drawData->CmdListsCount; ++i) {
+					cmdCount += drawData->CmdLists[i]->CmdBuffer.Size;
+				}
 				const auto dt0 = std::chrono::steady_clock::now();
 
 				ID3D11RenderTargetView* boundRTV = nullptr;
@@ -361,9 +389,11 @@ namespace Elerium::UI
 			}
 		}
 
-		const auto totalUs = static_cast<std::uint64_t>(
+		const auto totalUs = lastTelemetryUs_ + static_cast<std::uint64_t>(
 			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count());
-		Core::PerfMonitor::GetSingleton()->RecordEndFrame(totalUs, dx11Us, vtxCount);
+		auto* pm = Core::PerfMonitor::GetSingleton();
+		pm->RecordStageTimings(lastTelemetryUs_, worldHudUs, canvasHudUs, editorUs, activeWorldBars, activeDamagePopups);
+		pm->RecordEndFrame(totalUs, dx11Us, vtxCount, cmdCount);
 	}
 
 	void OverlayRenderer::EndFrameHook::thunk(std::uint32_t a_windowID)
@@ -372,9 +402,9 @@ namespace Elerium::UI
 		Core::ConfigManager::GetSingleton()->MaybeAutoSave();
 		HUD::HudLayoutEngine::GetSingleton()->MaybeAutoSavePreset();
 
-		auto*       self = GetSingleton();
-		const bool  editorOpen = self->IsEditorOpen();
-		const bool  hudEnabled = Core::ConfigManager::GetSingleton()->IsHudEnabledFast();
+		auto*      self = GetSingleton();
+		const bool editorOpen = self->IsEditorOpen();
+		const bool hudEnabled = Core::ConfigManager::GetSingleton()->IsHudEnabledFast();
 
 		// Lock-free fast exit when completely disabled
 		if (!editorOpen && !hudEnabled) {
@@ -387,10 +417,27 @@ namespace Elerium::UI
 			return;
 		}
 
-		// Sync vanilla HUD visibility and gather telemetry on main/render thread
-		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread(engine->GetVanillaFlags(), hudEnabled);
-		Game::GameTelemetry::GetSingleton()->CollectOnMainThread(engine->GetCustomGlobalEdids());
+		// Sync vanilla HUD visibility and gather telemetry + combat world data on main/render thread
+		const auto hookNow = std::chrono::steady_clock::now();
+		const float dt = self->lastHookTp_.time_since_epoch().count() > 0
+		                     ? std::clamp(std::chrono::duration<float>(hookNow - self->lastHookTp_).count(), 0.0001f, 0.10f)
+		                     : 0.016f;
+		self->lastHookTp_ = hookNow;
+
+		const auto tel0 = std::chrono::steady_clock::now();
+		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
+		const auto pub = engine->GetPublished();
+		if (pub) {
+			Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread(pub->preset.vanillaHud, hudEnabled);
+			auto* tel = Game::GameTelemetry::GetSingleton();
+			tel->CollectOnMainThread(pub->preset);
+			const auto& snap = tel->GetLatestSnapshot();
+			Game::CombatTracker::GetSingleton()->UpdateOnMainThread(
+				dt, pub->preset.worldHud, snap.targetFormId, snap.inGame, snap.isPaused,
+				pub->needsWorldActors, pub->needsCompanions, pub->needsBoss);
+		}
+		self->lastTelemetryUs_ = static_cast<std::uint64_t>(
+			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - tel0).count());
 
 		try {
 			if (!self->imguiInitialized_) {

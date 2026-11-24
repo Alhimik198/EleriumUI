@@ -117,13 +117,22 @@ namespace Elerium::Core
 		{
 			std::unique_lock lk(mutex_);
 			config_ = std::move(loaded);
+			SyncFastAtomicsLocked(config_);
 		}
-		hudEnabledFast_.store(config_.hudEnabled, std::memory_order_release);
 		dirty_.store(false, std::memory_order_release);
 		logger::info("[Config] Loaded {} (editorKey={}, hudEnabled={}, lang={}, preset={}).",
 			FormUtils::PathToUtf8(path),
 			Utils::KeyCodes::ScanCodeToName(static_cast<int>(config_.toggleEditorKey)),
 			config_.hudEnabled, config_.language, config_.activePreset);
+	}
+
+	void ConfigManager::SyncFastAtomicsLocked(const PluginConfig& a_cfg) noexcept
+	{
+		hudEnabledFast_.store(a_cfg.hudEnabled, std::memory_order_release);
+		langFast_.store(a_cfg.language == "ru" ? 1 : 0, std::memory_order_release);
+		snapToGridFast_.store(a_cfg.snapToGrid, std::memory_order_release);
+		showGuidesFast_.store(a_cfg.showGuides, std::memory_order_release);
+		gridSizeFast_.store(a_cfg.gridSize, std::memory_order_release);
 	}
 
 	bool ConfigManager::Save()
@@ -191,16 +200,14 @@ namespace Elerium::Core
 	void ConfigManager::Update(const std::function<void(PluginConfig&)>& a_mutator, bool a_markDirty)
 	{
 		if (!a_mutator) return;
-		bool hudEnabled = true;
 		{
 			std::unique_lock lk(mutex_);
 			a_mutator(config_);
-			hudEnabled = config_.hudEnabled;
+			SyncFastAtomicsLocked(config_);
 			if (a_markDirty) {
 				lastDirtyAt_ = std::chrono::steady_clock::now();
 			}
 		}
-		hudEnabledFast_.store(hudEnabled, std::memory_order_release);
 		if (a_markDirty) {
 			dirty_.store(true, std::memory_order_release);
 		}

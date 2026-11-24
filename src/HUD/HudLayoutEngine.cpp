@@ -1,5 +1,7 @@
 #include "HUD/HudLayoutEngine.h"
 #include "Core/Config.h"
+#include "Game/DataBindingProvider.h"
+#include "HUD/SkinManager.h"
 #include "Utils/FormUtils.h"
 
 namespace Elerium::HUD
@@ -121,28 +123,33 @@ namespace Elerium::HUD
 			w.anchor = AnchorPoint::TopRight;
 			w.offsetX = -26.0f;
 			w.offsetY = 24.0f;
-			w.width = 225.0f;
-			w.height = 170.0f;
+			w.width = 230.0f;
+			w.height = 180.0f;
 			w.style.fillColorStart = ImVec4(0.24f, 0.82f, 0.96f, 1.0f);
 			w.style.fillColorEnd = ImVec4(0.94f, 0.34f, 0.30f, 1.0f);
+			w.itemOpts.displayMode = DisplayMode::IconAndText;
+			w.itemOpts.iconSize = 18.0f;
 			w.visibility.mode = VisibilityMode::HasActiveEffects;
 			break;
 		case WidgetKind::EquipmentSummary:
 			w.anchor = AnchorPoint::BottomRight;
 			w.offsetX = -28.0f;
 			w.offsetY = -36.0f;
-			w.width = 260.0f;
-			w.height = 68.0f;
+			w.width = 276.0f;
+			w.height = 104.0f;
 			w.style.fillColorStart = ImVec4(0.24f, 0.82f, 0.96f, 1.0f);
 			w.style.fillColorEnd = ImVec4(0.96f, 0.66f, 0.22f, 1.0f);
+			w.itemOpts.displayMode = DisplayMode::IconAndText;
+			w.itemOpts.slotTarget = EquipSlotTarget::AllSummary;
+			w.itemOpts.iconSize = 22.0f;
 			w.visibility.mode = VisibilityMode::WeaponDrawn;
 			break;
 		case WidgetKind::PlayerInfoClock:
 			w.anchor = AnchorPoint::TopLeft;
 			w.offsetX = 28.0f;
 			w.offsetY = 24.0f;
-			w.width = 230.0f;
-			w.height = 64.0f;
+			w.width = 240.0f;
+			w.height = 68.0f;
 			w.style.fillColorStart = ImVec4(0.96f, 0.72f, 0.26f, 1.0f);
 			break;
 		case WidgetKind::CustomGlobalBar:
@@ -156,15 +163,123 @@ namespace Elerium::HUD
 			w.customGlobalEdid = "TimeScale";
 			w.customMin = 0.0f;
 			w.customMax = 40.0f;
+			w.dataBinding.sourceKind = DataSourceKind::TESGlobal;
+			w.dataBinding.globalEdid = "TimeScale";
+			w.dataBinding.minVal = 0.0f;
+			w.dataBinding.maxVal = 40.0f;
 			break;
 		case WidgetKind::PerfStats:
 			w.anchor = AnchorPoint::TopLeft;
 			w.offsetX = 28.0f;
-			w.offsetY = 98.0f;
-			w.width = 230.0f;
-			w.height = 46.0f;
+			w.offsetY = 102.0f;
+			w.width = 260.0f;
+			w.height = 56.0f;
 			w.enabled = false;
 			w.style.fillColorStart = ImVec4(0.34f, 0.85f, 0.52f, 1.0f);
+			break;
+		case WidgetKind::ActorValueBar:
+			w.anchor = AnchorPoint::BottomLeft;
+			w.offsetX = 42.0f;
+			w.offsetY = -176.0f;
+			w.width = 220.0f;
+			w.height = 15.0f;
+			w.style.fillColorStart = ImVec4(0.40f, 0.82f, 0.96f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.18f, 0.48f, 0.76f, 1.0f);
+			w.dataBinding.sourceKind = DataSourceKind::ActorValue;
+			w.dataBinding.actorValueId = static_cast<std::uint32_t>(RE::ActorValue::kDamageResist);
+			w.dataBinding.minVal = 0.0f;
+			w.dataBinding.maxVal = 600.0f;
+			break;
+		case WidgetKind::SurvivalBar:
+			w.anchor = AnchorPoint::TopLeft;
+			w.offsetX = 28.0f;
+			w.offsetY = 104.0f;
+			w.width = 210.0f;
+			w.height = 16.0f;
+			w.style.fillColorStart = ImVec4(0.96f, 0.70f, 0.24f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.84f, 0.30f, 0.16f, 1.0f);
+			w.style.enablePhantom = false;
+			w.dataBinding.sourceKind = DataSourceKind::SurvivalPreset;
+			w.dataBinding.survivalPreset = SurvivalPreset::CC_Hunger;
+			w.dataBinding.minVal = 0.0f;
+			w.dataBinding.maxVal = 1000.0f;
+			w.dataBinding.valueFormat = ValueFormat::StageAndPercent;
+			w.dataBinding.stages = Game::DataBindingProvider::GetDefaultStagesForSurvival(SurvivalPreset::CC_Hunger);
+			break;
+		case WidgetKind::WeaponChargeBar:
+			w.anchor = AnchorPoint::BottomRight;
+			w.offsetX = -28.0f;
+			w.offsetY = -148.0f;
+			w.width = 190.0f;
+			w.height = 12.0f;
+			w.style.fillColorStart = ImVec4(0.54f, 0.74f, 1.00f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.30f, 0.42f, 0.88f, 1.0f);
+			w.style.enablePhantom = false;
+			w.dataBinding.sourceKind = DataSourceKind::ComputedStat;
+			w.dataBinding.computedStat = ComputedStatKind::RightChargePct;
+			w.dataBinding.maxVal = 1000.0f;
+			w.visibility.mode = VisibilityMode::WeaponDrawn;
+			break;
+		case WidgetKind::OxygenBar:
+			w.anchor = AnchorPoint::Center;
+			w.offsetX = 0.0f;
+			w.offsetY = 108.0f;
+			w.width = 220.0f;
+			w.height = 12.0f;
+			w.style.fillColorStart = ImVec4(0.32f, 0.88f, 0.98f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.14f, 0.56f, 0.88f, 1.0f);
+			w.visibility.mode = VisibilityMode::Underwater;
+			break;
+		case WidgetKind::XpProgressBar:
+			w.anchor = AnchorPoint::TopLeft;
+			w.offsetX = 28.0f;
+			w.offsetY = 126.0f;
+			w.width = 210.0f;
+			w.height = 11.0f;
+			w.style.fillColorStart = ImVec4(0.96f, 0.82f, 0.30f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.76f, 0.52f, 0.14f, 1.0f);
+			w.style.enablePhantom = false;
+			break;
+		case WidgetKind::EquipSlotWidget:
+			w.anchor = AnchorPoint::BottomRight;
+			w.offsetX = -32.0f;
+			w.offsetY = -36.0f;
+			w.width = 176.0f;
+			w.height = 176.0f;
+			w.itemOpts.displayMode = DisplayMode::DiamondCross;
+			w.itemOpts.slotTarget = EquipSlotTarget::LoadoutCross;
+			w.itemOpts.iconSize = 36.0f;
+			break;
+		case WidgetKind::CompanionBars:
+			w.anchor = AnchorPoint::MiddleLeft;
+			w.offsetX = 28.0f;
+			w.offsetY = -80.0f;
+			w.width = 215.0f;
+			w.height = 130.0f;
+			w.style.fillColorStart = ImVec4(0.30f, 0.84f, 0.52f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.16f, 0.54f, 0.32f, 1.0f);
+			w.visibility.mode = VisibilityMode::HasCompanions;
+			break;
+		case WidgetKind::BossBar:
+			w.anchor = AnchorPoint::BottomCenter;
+			w.offsetX = 0.0f;
+			w.offsetY = -115.0f;
+			w.width = 560.0f;
+			w.height = 24.0f;
+			w.barShape = BarShape::Chevron;
+			w.style.fillColorStart = ImVec4(0.94f, 0.20f, 0.22f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.56f, 0.08f, 0.12f, 1.0f);
+			w.style.borderColor = ImVec4(0.96f, 0.74f, 0.26f, 0.90f);
+			w.textLayout = TextLayout::Above;
+			w.visibility.mode = VisibilityMode::HasBoss;
+			break;
+		case WidgetKind::NotificationFeed:
+			w.anchor = AnchorPoint::MiddleRight;
+			w.offsetX = -26.0f;
+			w.offsetY = 60.0f;
+			w.width = 260.0f;
+			w.height = 170.0f;
+			w.style.fillColorStart = ImVec4(0.24f, 0.82f, 0.96f, 1.0f);
 			break;
 		}
 		return w;
@@ -175,18 +290,23 @@ namespace Elerium::HUD
 		HudPreset p;
 		p.name = "EleriumDefault";
 		p.author = "Elerium UI";
+		p.activeSkin = "EleriumObsidian";
 		p.savedAt = FormUtils::FormatTimestampNow();
 		p.widgets = {
 			CreateDefaultWidget(WidgetKind::HealthBar, "player_hp", "Health", 10),
 			CreateDefaultWidget(WidgetKind::MagickaBar, "player_mp", "Magicka", 11),
 			CreateDefaultWidget(WidgetKind::StaminaBar, "player_sp", "Stamina", 12),
 			CreateDefaultWidget(WidgetKind::ShoutCooldown, "player_shout", "Shout", 13),
+			CreateDefaultWidget(WidgetKind::OxygenBar, "player_oxygen", "Breath", 14),
 			CreateDefaultWidget(WidgetKind::CompassStrip, "compass_main", "Compass", 20),
 			CreateDefaultWidget(WidgetKind::TargetBar, "target_bar", "Target", 25),
+			CreateDefaultWidget(WidgetKind::BossBar, "boss_bar", "Boss", 26),
 			CreateDefaultWidget(WidgetKind::StealthIndicator, "stealth_eye", "Stealth", 30),
 			CreateDefaultWidget(WidgetKind::ActiveEffectsList, "active_effects", "Active Effects", 35),
 			CreateDefaultWidget(WidgetKind::EquipmentSummary, "equipped_gear", "Equipped", 40),
 			CreateDefaultWidget(WidgetKind::PlayerInfoClock, "info_clock", "Character Info", 45),
+			CreateDefaultWidget(WidgetKind::CompanionBars, "companions", "Companions", 46),
+			CreateDefaultWidget(WidgetKind::NotificationFeed, "loot_feed", "Loot Feed", 47),
 			CreateDefaultWidget(WidgetKind::PerfStats, "perf_stats", "Performance", 50)
 		};
 		return p;
@@ -196,6 +316,7 @@ namespace Elerium::HUD
 	{
 		HudPreset p = CreateDefaultPreset();
 		p.name = "MinimalistCenter";
+		p.activeSkin = "UntarnishedMinimal";
 		p.vanillaHud.hideHealth = true;
 		p.vanillaHud.hideMagicka = true;
 		p.vanillaHud.hideStamina = true;
@@ -251,6 +372,67 @@ namespace Elerium::HUD
 		return p;
 	}
 
+	HudPreset HudLayoutEngine::CreateVerticalSidebarsPreset()
+	{
+		HudPreset p = CreateDefaultPreset();
+		p.name = "VerticalSidebars";
+		p.activeSkin = "EleriumObsidian";
+		p.vanillaHud.hideHealth = true;
+		p.vanillaHud.hideMagicka = true;
+		p.vanillaHud.hideStamina = true;
+		p.vanillaHud.hideShout = true;
+		p.vanillaHud.hideEnemyHealth = true;
+
+		for (auto& w : p.widgets) {
+			if (w.kind == WidgetKind::HealthBar) {
+				w.anchor = AnchorPoint::MiddleLeft;
+				w.offsetX = 28.0f;
+				w.offsetY = 0.0f;
+				w.width = 18.0f;
+				w.height = 250.0f;
+				w.fillDir = FillDirection::BottomToTop;
+				w.barShape = BarShape::Rounded;
+				w.textLayout = TextLayout::Below;
+			} else if (w.kind == WidgetKind::MagickaBar) {
+				w.anchor = AnchorPoint::MiddleLeft;
+				w.offsetX = 56.0f;
+				w.offsetY = 14.0f;
+				w.width = 14.0f;
+				w.height = 220.0f;
+				w.fillDir = FillDirection::BottomToTop;
+				w.barShape = BarShape::Rounded;
+				w.textLayout = TextLayout::None;
+			} else if (w.kind == WidgetKind::StaminaBar) {
+				w.anchor = AnchorPoint::MiddleLeft;
+				w.offsetX = 78.0f;
+				w.offsetY = 14.0f;
+				w.width = 14.0f;
+				w.height = 220.0f;
+				w.fillDir = FillDirection::BottomToTop;
+				w.barShape = BarShape::Rounded;
+				w.textLayout = TextLayout::None;
+			} else if (w.kind == WidgetKind::ShoutCooldown) {
+				w.anchor = AnchorPoint::BottomLeft;
+				w.offsetX = 32.0f;
+				w.offsetY = -36.0f;
+				w.width = 76.0f;
+				w.height = 76.0f;
+				w.barShape = BarShape::RadialRing;
+				w.textLayout = TextLayout::InsideCenter;
+				w.visibility.mode = VisibilityMode::Always;
+			} else if (w.kind == WidgetKind::EquipmentSummary) {
+				w.kind = WidgetKind::EquipSlotWidget;
+				w.width = 168.0f;
+				w.height = 168.0f;
+				w.itemOpts.displayMode = DisplayMode::DiamondCross;
+				w.itemOpts.slotTarget = EquipSlotTarget::LoadoutCross;
+				w.itemOpts.iconSize = 34.0f;
+				w.visibility.mode = VisibilityMode::Always;
+			}
+		}
+		return p;
+	}
+
 	void HudLayoutEngine::EnsureBuiltInPresetsExist()
 	{
 		const auto dir = GetPresetsDirectory();
@@ -267,6 +449,8 @@ namespace Elerium::HUD
 		ensureFile(CreateDefaultPreset());
 		ensureFile(CreateMinimalistCenterPreset());
 		ensureFile(CreateUltrawideSafePreset());
+		ensureFile(CreateVerticalSidebarsPreset());
+		InvalidatePresetList();
 	}
 
 	void HudLayoutEngine::LoadActivePresetFromConfig()
@@ -277,20 +461,37 @@ namespace Elerium::HUD
 		if (!LoadPreset(cfg.activePreset, msg)) {
 			std::unique_lock lk(mutex_);
 			preset_ = CreateDefaultPreset();
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		logger::info("[HudLayoutEngine] Loaded preset '{}' ({} widgets).",
 			preset_.name, preset_.widgets.size());
 	}
 
-	void HudLayoutEngine::UpdateCustomGlobalListLocked()
+	void HudLayoutEngine::PublishLocked()
 	{
 		cachedCustomEdids_.clear();
-		for (const auto& w : preset_.widgets) {
-			if (w.enabled && w.kind == WidgetKind::CustomGlobalBar && !w.customGlobalEdid.empty()) {
-				cachedCustomEdids_.push_back(w.customGlobalEdid);
+		auto pub = std::make_shared<PublishedPreset>();
+		pub->preset = preset_;
+		pub->revision = ++revision_;
+
+		pub->sortedIndices.resize(preset_.widgets.size());
+		for (std::size_t i = 0; i < pub->sortedIndices.size(); ++i) {
+			pub->sortedIndices[i] = i;
+			const auto& w = preset_.widgets[i];
+			if (!w.enabled) continue;
+			if (w.kind == WidgetKind::CustomGlobalBar && !w.dataBinding.globalEdid.empty()) {
+				cachedCustomEdids_.push_back(w.dataBinding.globalEdid);
 			}
+			if (w.kind == WidgetKind::CompanionBars) pub->needsCompanions = true;
+			if (w.kind == WidgetKind::BossBar) pub->needsBoss = true;
 		}
+		pub->needsWorldActors = preset_.worldHud.enemyBars.enabled;
+
+		std::ranges::stable_sort(pub->sortedIndices, [&](std::size_t a, std::size_t b) {
+			return preset_.widgets[a].zOrder < preset_.widgets[b].zOrder;
+		});
+
+		published_ = std::move(pub);
 	}
 
 	void HudLayoutEngine::PushUndoLocked()
@@ -300,6 +501,12 @@ namespace Elerium::HUD
 			undoStack_.erase(undoStack_.begin());
 		}
 		redoStack_.clear();
+	}
+
+	std::shared_ptr<const PublishedPreset> HudLayoutEngine::GetPublished() const
+	{
+		std::shared_lock lk(mutex_);
+		return published_;
 	}
 
 	HudPreset HudLayoutEngine::GetPresetCopy() const
@@ -315,7 +522,7 @@ namespace Elerium::HUD
 			std::unique_lock lk(mutex_);
 			if (a_pushUndo) PushUndoLocked();
 			a_mutator(preset_);
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		MarkPresetDirty();
 	}
@@ -352,7 +559,7 @@ namespace Elerium::HUD
 			redoStack_.push_back(preset_);
 			preset_ = std::move(undoStack_.back());
 			undoStack_.pop_back();
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		MarkPresetDirty();
 		return true;
@@ -366,7 +573,7 @@ namespace Elerium::HUD
 			undoStack_.push_back(preset_);
 			preset_ = std::move(redoStack_.back());
 			redoStack_.pop_back();
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		MarkPresetDirty();
 		return true;
@@ -422,7 +629,7 @@ namespace Elerium::HUD
 			created.enabled = true;
 			preset_.widgets.push_back(std::move(created));
 			selectedId_ = newId;
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		MarkPresetDirty();
 		return newId;
@@ -460,7 +667,7 @@ namespace Elerium::HUD
 			copy.zOrder = maxZ + 1;
 			preset_.widgets.push_back(std::move(copy));
 			selectedId_ = newId;
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 		}
 		MarkPresetDirty();
 		return newId;
@@ -478,7 +685,7 @@ namespace Elerium::HUD
 			PushUndoLocked();
 			preset_.widgets.erase(it);
 			selectedId_ = preset_.widgets.empty() ? std::string{} : preset_.widgets.front().id;
-			UpdateCustomGlobalListLocked();
+			PublishLocked();
 			deleted = true;
 		}
 		if (deleted) MarkPresetDirty();
@@ -494,6 +701,7 @@ namespace Elerium::HUD
 				if (w.id == selectedId_) {
 					PushUndoLocked();
 					w.zOrder += a_delta;
+					PublishLocked();
 					moved = true;
 					break;
 				}
@@ -518,6 +726,7 @@ namespace Elerium::HUD
 						w, oldRect.min, a_dispSize, preset_.safeZoneMarginX, preset_.safeZoneMarginY);
 					w.offsetX = newOff.x;
 					w.offsetY = newOff.y;
+					PublishLocked();
 					changed = true;
 					break;
 				}
@@ -537,6 +746,7 @@ namespace Elerium::HUD
 					PushUndoLocked();
 					w.offsetX += a_dx;
 					w.offsetY += a_dy;
+					PublishLocked();
 					nudged = true;
 					break;
 				}
@@ -544,6 +754,104 @@ namespace Elerium::HUD
 		}
 		if (nudged) MarkPresetDirty();
 		return nudged;
+	}
+
+	bool HudLayoutEngine::FlipSelectedOrientation()
+	{
+		bool flipped = false;
+		{
+			std::unique_lock lk(mutex_);
+			for (auto& w : preset_.widgets) {
+				if (w.id == selectedId_) {
+					PushUndoLocked();
+					std::swap(w.width, w.height);
+					switch (w.fillDir) {
+					case FillDirection::LeftToRight: w.fillDir = FillDirection::BottomToTop; break;
+					case FillDirection::RightToLeft: w.fillDir = FillDirection::TopToBottom; break;
+					case FillDirection::CenterOut: w.fillDir = FillDirection::VerticalCenterOut; break;
+					case FillDirection::BottomToTop: w.fillDir = FillDirection::LeftToRight; break;
+					case FillDirection::TopToBottom: w.fillDir = FillDirection::RightToLeft; break;
+					case FillDirection::VerticalCenterOut: w.fillDir = FillDirection::CenterOut; break;
+					}
+					PublishLocked();
+					flipped = true;
+					break;
+				}
+			}
+		}
+		if (flipped) MarkPresetDirty();
+		return flipped;
+	}
+
+	std::string HudLayoutEngine::ExportSelectedWidgetJson() const
+	{
+		std::shared_lock lk(mutex_);
+		for (const auto& w : preset_.widgets) {
+			if (w.id == selectedId_) {
+				return nlohmann::json{
+					{ "format", "EleriumUI-Widget" },
+					{ "version", 2 },
+					{ "widget", WidgetToJson(w) }
+				}.dump(2);
+			}
+		}
+		return {};
+	}
+
+	bool HudLayoutEngine::ImportWidgetFromJson(std::string_view a_json, std::string& a_outMsg)
+	{
+		const auto root = nlohmann::json::parse(a_json, nullptr, false, true);
+		if (!root.is_object()) {
+			a_outMsg = "Clipboard does not contain valid JSON.";
+			return false;
+		}
+		const nlohmann::json& wj = root.contains("widget") && root["widget"].is_object() ? root["widget"] : root;
+		HudWidgetConfig imported = WidgetFromJson(wj);
+		if (imported.label.empty() && imported.id.empty()) {
+			a_outMsg = "JSON is not an Elerium UI widget.";
+			return false;
+		}
+
+		std::string finalId;
+		{
+			std::unique_lock lk(mutex_);
+			PushUndoLocked();
+			std::unordered_set<std::string> ids;
+			int maxZ = 0;
+			for (const auto& w : preset_.widgets) {
+				ids.insert(w.id);
+				maxZ = std::max(maxZ, w.zOrder);
+			}
+			const std::string base = imported.id.empty() ? std::format("widget_{}", static_cast<int>(imported.kind)) : imported.id;
+			finalId = base;
+			for (int n = 2; ids.contains(finalId) && n < 999; ++n) {
+				finalId = std::format("{}_{}", base, n);
+			}
+			imported.id = finalId;
+			imported.zOrder = maxZ + 1;
+			imported.offsetX += 16.0f;
+			imported.offsetY += 16.0f;
+			preset_.widgets.push_back(std::move(imported));
+			selectedId_ = finalId;
+			PublishLocked();
+		}
+		MarkPresetDirty();
+		a_outMsg = std::format("Imported widget '{}'.", finalId);
+		return true;
+	}
+
+	bool HudLayoutEngine::ApplySkinPack(std::string_view a_skinName, std::string& a_outMsg)
+	{
+		SkinPack skin;
+		if (!SkinManager::GetSingleton()->LoadSkin(a_skinName, skin)) {
+			a_outMsg = std::format("Failed to load skin '{}'.", a_skinName);
+			return false;
+		}
+		WithPresetWrite([&](HudPreset& p) {
+			SkinManager::GetSingleton()->ApplySkinToPreset(p, skin);
+		}, true);
+		a_outMsg = std::format("Applied skin '{}'.", skin.name);
+		return true;
 	}
 
 	bool HudLayoutEngine::SavePreset(std::string_view a_name, std::string& a_outMsg)
@@ -558,6 +866,7 @@ namespace Elerium::HUD
 			std::unique_lock lk(mutex_);
 			preset_.name = clean;
 			preset_.savedAt = FormUtils::FormatTimestampNow();
+			PublishLocked();
 			copy = preset_;
 		}
 		const auto path = GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json");
@@ -565,6 +874,7 @@ namespace Elerium::HUD
 			a_outMsg = "Failed to save preset file.";
 			return false;
 		}
+		InvalidatePresetList();
 		Core::ConfigManager::GetSingleton()->Update([clean](Core::PluginConfig& c) {
 			c.activePreset = clean;
 		});
@@ -598,18 +908,20 @@ namespace Elerium::HUD
 			a_outMsg = std::format("Preset '{}' has no widgets.", clean);
 			return false;
 		}
+		std::size_t cnt = 0;
 		{
 			std::unique_lock lk(mutex_);
 			PushUndoLocked();
 			preset_ = std::move(loaded);
 			selectedId_ = preset_.widgets.front().id;
-			UpdateCustomGlobalListLocked();
+			cnt = preset_.widgets.size();
+			PublishLocked();
 		}
 		Core::ConfigManager::GetSingleton()->Update([clean](Core::PluginConfig& c) {
 			c.activePreset = clean;
 		});
 		dirty_.store(false, std::memory_order_release);
-		a_outMsg = std::format("Loaded '{}' ({} widgets).", clean, preset_.widgets.size());
+		a_outMsg = std::format("Loaded '{}' ({} widgets).", clean, cnt);
 		return true;
 	}
 
@@ -618,25 +930,38 @@ namespace Elerium::HUD
 		const std::string clean = FormUtils::SanitizeFilename(a_name);
 		if (clean.empty()) return false;
 		std::error_code ec;
-		return std::filesystem::remove(GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json"), ec);
+		const bool removed = std::filesystem::remove(GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json"), ec);
+		if (removed) InvalidatePresetList();
+		return removed;
 	}
 
 	std::vector<std::string> HudLayoutEngine::ListPresets() const
 	{
-		std::vector<std::string> out;
+		std::scoped_lock lk(listMutex_);
+		if (presetListValid_) return cachedPresetList_;
+
+		cachedPresetList_.clear();
 		const auto dir = GetPresetsDirectory();
 		std::error_code ec;
-		if (!std::filesystem::exists(dir, ec)) return out;
-		for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
-			if (ec || !e.is_regular_file(ec)) continue;
-			if (FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(e.path().extension()), ".json")) {
-				out.push_back(FormUtils::PathToUtf8(e.path().stem()));
+		if (std::filesystem::exists(dir, ec)) {
+			for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+				if (ec || !e.is_regular_file(ec)) continue;
+				if (FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(e.path().extension()), ".json")) {
+					cachedPresetList_.push_back(FormUtils::PathToUtf8(e.path().stem()));
+				}
 			}
+			std::ranges::sort(cachedPresetList_, [](const std::string& a, const std::string& b) {
+				return FormUtils::ToLower(a) < FormUtils::ToLower(b);
+			});
 		}
-		std::ranges::sort(out, [](const std::string& a, const std::string& b) {
-			return FormUtils::ToLower(a) < FormUtils::ToLower(b);
-		});
-		return out;
+		presetListValid_ = true;
+		return cachedPresetList_;
+	}
+
+	void HudLayoutEngine::InvalidatePresetList()
+	{
+		std::scoped_lock lk(listMutex_);
+		presetListValid_ = false;
 	}
 
 	PreviewTelemetryState HudLayoutEngine::GetPreviewState() const

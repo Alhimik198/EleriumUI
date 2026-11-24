@@ -38,16 +38,25 @@ namespace Elerium::Core
 		PluginConfig Get() const;
 		void         Update(const std::function<void(PluginConfig&)>& a_mutator, bool a_markDirty = true);
 
-		bool IsHudEnabledFast() const noexcept { return hudEnabledFast_.load(std::memory_order_acquire); }
+		bool  IsHudEnabledFast() const noexcept { return hudEnabledFast_.load(std::memory_order_acquire); }
+		bool  IsRussianFast() const noexcept { return langFast_.load(std::memory_order_acquire) == 1; }
+		bool  IsSnapToGridFast() const noexcept { return snapToGridFast_.load(std::memory_order_acquire); }
+		bool  IsShowGuidesFast() const noexcept { return showGuidesFast_.load(std::memory_order_acquire); }
+		float GetGridSizeFast() const noexcept { return gridSizeFast_.load(std::memory_order_acquire); }
 
 		static std::filesystem::path GetIniPath();
 
 	private:
 		ConfigManager() = default;
+		void SyncFastAtomicsLocked(const PluginConfig& a_cfg) noexcept;
 
 		mutable std::shared_mutex             mutex_;
 		PluginConfig                          config_{};
 		std::atomic<bool>                     hudEnabledFast_{ true };
+		std::atomic<std::uint8_t>             langFast_{ 0 };
+		std::atomic<bool>                     snapToGridFast_{ true };
+		std::atomic<bool>                     showGuidesFast_{ true };
+		std::atomic<float>                    gridSizeFast_{ 8.0f };
 		std::atomic<bool>                     dirty_{ false };
 		std::chrono::steady_clock::time_point lastDirtyAt_{};
 	};

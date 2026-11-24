@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.0] - 2026-11-24
+### Added
+- **21 Modular Widgets & Flexible Orientations**:
+  - New widget kinds: `ActorValueBar`, `SurvivalBar`, `WeaponChargeBar`, `OxygenBar`, `XpProgressBar`, `EquipSlotWidget`, `CompanionBars`, `BossBar`, and `NotificationFeed`.
+  - Vertical (`Bottom -> Top`, `Top -> Bottom`, `Vertical Center-Out`) and horizontal fill orientations + instant 1-click **Flip H/V** button in the inspector.
+  - New bar silhouettes: `Chevron` (tapered), `RadialRing` (360° circle gauge with `PathArcTo`), `RadialArc` (240° open gauge), `Left` / `Right` text layouts, and 9-slice margin framing for `.png`/`.dds` borders.
+- **Non-Vanilla Parameters, Survival Presets & Live Global Picker**:
+  - `Game::DataBindingProvider` supports 6 binding sources: `TESGlobal` (with searchable in-editor catalog browser across all loaded globals + live values), `ActorValue` (raw or % of max across resists, combat/regen stats, skills, and `Variable01..Variable10`), `SurvivalPreset` (CC Survival Mode Hunger/Cold/Exhaustion, SunHelm, Frostfall Exposure/Wetness, Warmth Rating), `ComputedStat` (Encumbrance, Weapon Charge, Armor/Warmth, Dragon Souls, Gold, Ammo, XP, Oxygen, Speed/Crit/Resistances), and `InventoryItemCount`.
+  - Customizable threshold stages (`ValueStage`) with automatic color/label transitions and multiple `ValueFormat` modes.
+- **Equipment, Magic & Effect Thumbnails (`HUD::IconRenderer`)**:
+  - Multi-layer icon pipeline: per-widget custom icon path -> per-FormID `Icons/form_<plugin>_<localFormID:08X>.png|.dds` -> category texture `Icons/<key>.png|.dds` -> crisp procedural anti-aliased `ImDrawList` vector silhouettes (48 icon types).
+  - Rich equipment & magic inspection (`GameTelemetry::InspectHandSlot/InspectShoutSlot/InspectAmmoSlot`): weapon damage, enchantment charge bar, active poison charges, spell magicka cost & magic school badge, armor/shield rating, ammo count, shout recovery, plus `DisplayMode::DiamondCross` (4-way Souls/Elden-Ring loadout cross) and `IconOnly` grid mode for `ActiveEffectsList`.
+- **Decoupled Theme / Skin Packs (`HUD::SkinManager`)**:
+  - Separate visual styling (shapes, gradients, textures, borders, world bar colors) from widget coordinates/anchors/bindings with 5 built-in skins (`EleriumObsidian`, `NordicSlate`, `UntarnishedMinimal`, `TrueHudClassic`, `ArcaneSegmented`), single-widget JSON Copy/Paste export, and `VerticalSidebars` built-in preset.
+- **3D World Actor Bars, Floating Damage & Hit Marker (`Game::CombatTracker`, `HUD::WorldHudRenderer`)**:
+  - World-to-screen camera projection (`BuildCameraProj` / `ProjectPoint`) for floating enemy/ally/neutral HP bars with optional MP/SP sub-bars, level coloring, distance scaling, anti-overlap stacking, and throttled LOS culling.
+  - VTable hook on `Character::HandleHealthDamage` and `PlayerCharacter::HandleHealthDamage` (vtable index `0x104`) + `TESHitEvent` / `TESContainerChangedEvent` sinks for real-time physical, crit, sneak, power attack, blocked, elemental (Fire/Frost/Shock/Poison/Magic), healing popups, reticle hit/crit/kill markers, and recent loot feed.
+
+### Performance & Architecture Fixes
+- **Lock-Free Config & Localization (`Core::ConfigManager`, `UI::Localization`)**: Replaced per-frame `shared_lock` + full `PluginConfig` copy inside `Tr()`, `snapToGrid`, `showGuides`, and `gridSize` with lock-free atomics.
+- **Copy-on-Write Published Presets (`HUD::HudLayoutEngine::GetPublished`)**: Replaced per-frame `HudPreset` deep copy and per-frame `zOrder` `stable_sort` with an immutable `std::shared_ptr<const PublishedPreset>` rebuilt only on edits.
+- **Double-Buffered Zero-Alloc Telemetry (`Game::GameTelemetry`)**: Switched to pre-allocated double buffers, replaced 17 per-frame `IsMenuOpen()` lookups with lock-free `MenuOpenCloseEvent` bitmask, and reused cached strings/vectors across frames.
+- **Zero-Alloc Case-Insensitive Texture Cache (`HUD::TextureManager`)**: Replaced `std::mutex` + per-frame lowercased string allocations with `std::shared_mutex` and transparent `std::string_view` lookup (`TransparentIHash`/`TransparentIEqual`), plus negative caching in `IconRenderer`.
+- **Cached Scaleform Handles (`Game::VanillaHudSuppressor`)**: Cached `RE::GFxValue` clips per `GFxMovieView*` and periodically re-asserted hidden flags (`_visible = false`, `_alpha = 0`) against ActionScript resets without string path resolution.
+- **Per-Vertex Smooth Gradients (`BarPrimitives::ShadeVerticesGradient`)**: Applied 2-stop gradients across rounded, skewed, chevron, and radial bars without clip-rect draw-call splits.
+- **Per-Stage Profiler (`Core::PerfMonitor`, `EditorWindow::RenderSettingsTab`)**: Added microsecond timing breakdown for `Telemetry+CombatTracker`, `3D World HUD`, `2D Canvas HUD`, `Editor UI`, `DX11 Submit`, vertex/draw command counts, and active 3D bar/popup counters.
+
 ## [0.1.0] - 2026-11-24
 ### Added
 - **Initial Elerium UI ("Visual HUD Studio") release**: Standalone native SKSE64 plugin (`EleriumUI.dll`, C++23, `/MT`, SE 1.5.97 + AE 1.6.x / 1.7.x) in isolated `D:\SKSE_dev\EleriumUI` with local bare remote `D:\SKSE_dev\git_local\EleriumUI.git`.

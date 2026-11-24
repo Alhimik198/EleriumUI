@@ -1,5 +1,7 @@
 #include "Core/SessionManager.h"
 #include "Core/Config.h"
+#include "Game/CombatTracker.h"
+#include "Game/DataBindingProvider.h"
 #include "Game/VanillaHudSuppressor.h"
 #include "HUD/HudLayoutEngine.h"
 #include "UI/EditorWindow.h"
@@ -88,16 +90,21 @@ namespace Elerium::Core
 		}
 		UI::OverlayRenderer::GetSingleton()->ResetGameControlsOnLoad();
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 	}
 
 	void SessionManager::OnPostLoadGame()
 	{
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 	}
 
 	void SessionManager::OnNewGame()
 	{
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 	}
 
 	void SessionManager::SetStatusToast(std::string a_msg)

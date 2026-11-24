@@ -5,7 +5,7 @@ namespace Elerium::UI
 {
 	UiLang GetUiLanguage()
 	{
-		return Core::ConfigManager::GetSingleton()->Get().language == "ru"
+		return Core::ConfigManager::GetSingleton()->IsRussianFast()
 		           ? UiLang::Russian
 		           : UiLang::English;
 	}
@@ -19,6 +19,6 @@ namespace Elerium::UI
 
 	const char* Tr(const char* a_en, const char* a_ru)
 	{
-		return (GetUiLanguage() == UiLang::Russian) ? a_ru : a_en;
+		return Core::ConfigManager::GetSingleton()->IsRussianFast() ? a_ru : a_en;
 	}
 }

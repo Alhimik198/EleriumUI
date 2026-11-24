@@ -2,7 +2,11 @@
 
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
+#include "Game/CombatTracker.h"
+#include "Game/DataBindingProvider.h"
+#include "Game/GameTelemetry.h"
 #include "HUD/HudLayoutEngine.h"
+#include "HUD/SkinManager.h"
 #include "UI/HotkeyManager.h"
 #include "UI/OverlayRenderer.h"
 #include "Utils/FormUtils.h"
@@ -41,14 +45,18 @@ namespace
 		try {
 			switch (a_msg->type) {
 			case SKSE::MessagingInterface::kPostPostLoad:
-				logger::info("[Lifecycle] kPostPostLoad - loading EleriumUI.ini, presets & input hook...");
+				logger::info("[Lifecycle] kPostPostLoad - loading EleriumUI.ini, skins, presets & input hook...");
 				Elerium::Core::ConfigManager::GetSingleton()->Load();
+				Elerium::HUD::SkinManager::GetSingleton()->EnsureBuiltInSkinsExist();
 				Elerium::HUD::HudLayoutEngine::GetSingleton()->LoadActivePresetFromConfig();
 				Elerium::UI::HotkeyManager::GetSingleton()->Install();
 				break;
 
 			case SKSE::MessagingInterface::kDataLoaded:
-				logger::info("[Lifecycle] kDataLoaded - installing DX11 overlay hook...");
+				logger::info("[Lifecycle] kDataLoaded - indexing globals, hooking combat/menus & DX11 overlay...");
+				Elerium::Game::DataBindingProvider::GetSingleton()->BuildGlobalCatalogOnMainThread();
+				Elerium::Game::GameTelemetry::GetSingleton()->InstallMenuSink();
+				Elerium::Game::CombatTracker::GetSingleton()->Install();
 				Elerium::UI::OverlayRenderer::GetSingleton()->Install();
 				Elerium::UI::HotkeyManager::GetSingleton()->InstallFallbackIfNeeded();
 				if (auto* console = RE::ConsoleLog::GetSingleton(); console) {
@@ -94,7 +102,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	logger::info("============================================================");
 
 	SKSE::Init(a_skse);
-	SKSE::AllocTrampoline(128);
+	SKSE::AllocTrampoline(256);
 
 	if (const auto* ser = SKSE::GetSerializationInterface(); ser) {
 		ser->SetUniqueID('ELUI');

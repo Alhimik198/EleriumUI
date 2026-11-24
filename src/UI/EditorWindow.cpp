@@ -5,11 +5,11 @@
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/HudTypes.h"
 #include "HUD/TextureManager.h"
+#include "UI/EditorPanels.h"
 #include "UI/HotkeyManager.h"
 #include "UI/Localization.h"
 #include "UI/OverlayRenderer.h"
 #include "UI/Theme.h"
-#include "Utils/FormUtils.h"
 #include "Utils/KeyCodes.h"
 
 namespace Elerium::UI
@@ -36,7 +36,6 @@ namespace Elerium::UI
 
 	void EditorWindow::Render()
 	{
-		// Keyboard pixel nudging when user is not typing into a text box
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
 		if (!ImGui::GetIO().WantTextInput && !HotkeyManager::GetSingleton()->IsCaptureActive()) {
 			const float step = ImGui::GetIO().KeyShift ? 10.0f : 1.0f;
@@ -54,14 +53,14 @@ namespace Elerium::UI
 		}
 
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
-		ImGui::SetNextWindowSizeConstraints(ImVec2(430.0f, 360.0f), ImVec2(std::max(460.0f, disp.x * 0.95f), std::max(400.0f, disp.y * 0.95f)));
-		if (cfg.editorWidth >= 400.0f && cfg.editorHeight >= 340.0f) {
+		ImGui::SetNextWindowSizeConstraints(ImVec2(450.0f, 380.0f), ImVec2(std::max(480.0f, disp.x * 0.95f), std::max(420.0f, disp.y * 0.95f)));
+		if (cfg.editorWidth >= 420.0f && cfg.editorHeight >= 360.0f) {
 			const ImVec2 tsz(
-				std::clamp(cfg.editorWidth, 430.0f, std::max(460.0f, disp.x - 16.0f)),
-				std::clamp(cfg.editorHeight, 360.0f, std::max(400.0f, disp.y - 16.0f)));
+				std::clamp(cfg.editorWidth, 450.0f, std::max(480.0f, disp.x - 16.0f)),
+				std::clamp(cfg.editorHeight, 380.0f, std::max(420.0f, disp.y - 16.0f)));
 			ImGui::SetNextWindowSize(tsz, ImGuiCond_Once);
 		} else {
-			ImGui::SetNextWindowSize(ImVec2(std::min(560.0f, disp.x * 0.42f), std::min(760.0f, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
+			ImGui::SetNextWindowSize(ImVec2(std::min(580.0f, disp.x * 0.44f), std::min(780.0f, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
 		}
 		if (cfg.editorPosX >= 0.0f && cfg.editorPosY >= 0.0f) {
 			const ImVec2 tpos(
@@ -69,7 +68,7 @@ namespace Elerium::UI
 				std::clamp(cfg.editorPosY, 0.0f, std::max(0.0f, disp.y - 60.0f)));
 			ImGui::SetNextWindowPos(tpos, ImGuiCond_Once);
 		} else {
-			ImGui::SetNextWindowPos(ImVec2(disp.x - 580.0f, 42.0f), ImGuiCond_FirstUseEver);
+			ImGui::SetNextWindowPos(ImVec2(disp.x - 600.0f, 42.0f), ImGuiCond_FirstUseEver);
 		}
 
 		bool open = true;
@@ -117,12 +116,16 @@ namespace Elerium::UI
 					RenderWidgetsTab();
 					ImGui::EndTabItem();
 				}
-				if (ImGui::BeginTabItem(Tr("Vanilla HUD", "Ванильный HUD"))) {
-					RenderVanillaHudTab();
+				if (ImGui::BeginTabItem(Tr("3D World & Damage", "3D-мир и Урон"))) {
+					EditorPanels::RenderWorldHudTab();
 					ImGui::EndTabItem();
 				}
-				if (ImGui::BeginTabItem(Tr("Presets & Ultrawide", "Пресеты и Ultrawide"))) {
-					RenderPresetsTab();
+				if (ImGui::BeginTabItem(Tr("Skins & Presets", "Скины и Пресеты"))) {
+					EditorPanels::RenderSkinsAndPresetsTab(newPresetName_, newSkinName_, presetFeedback_);
+					ImGui::EndTabItem();
+				}
+				if (ImGui::BeginTabItem(Tr("Vanilla HUD", "Ванильный HUD"))) {
+					RenderVanillaHudTab();
 					ImGui::EndTabItem();
 				}
 				if (ImGui::BeginTabItem(Tr("Settings & Perf", "Настройки и FPS"))) {
@@ -220,7 +223,6 @@ namespace Elerium::UI
 			Core::ConfigManager::GetSingleton()->Update([](Core::PluginConfig& c) { c.compactBar = true; });
 		}
 
-		// Row 2: Undo/Redo + Quick Save
 		ImGui::BeginDisabled(!engine->CanUndo());
 		if (ImGui::SmallButton(Tr("Undo", "Отмена"))) engine->Undo();
 		ImGui::EndDisabled();
@@ -262,6 +264,7 @@ namespace Elerium::UI
 	void EditorWindow::RenderWidgetsTab()
 	{
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
+		auto* session = Core::SessionManager::GetSingleton();
 		const auto preset = engine->GetPresetCopy();
 		std::string selId = engine->GetSelectedWidgetId();
 		if (selId.empty() && !preset.widgets.empty()) {
@@ -269,14 +272,18 @@ namespace Elerium::UI
 			engine->SetSelectedWidgetId(selId);
 		}
 
-		// Add widget bar
-		ImGui::SetNextItemWidth(170.0f);
 		static constexpr HUD::WidgetKind kKinds[] = {
 			HUD::WidgetKind::HealthBar, HUD::WidgetKind::MagickaBar, HUD::WidgetKind::StaminaBar,
-			HUD::WidgetKind::ShoutCooldown, HUD::WidgetKind::TargetBar, HUD::WidgetKind::CompassStrip,
-			HUD::WidgetKind::StealthIndicator, HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::EquipmentSummary,
-			HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats
+			HUD::WidgetKind::ShoutCooldown, HUD::WidgetKind::OxygenBar, HUD::WidgetKind::XpProgressBar,
+			HUD::WidgetKind::TargetBar, HUD::WidgetKind::BossBar, HUD::WidgetKind::CompanionBars,
+			HUD::WidgetKind::CompassStrip, HUD::WidgetKind::StealthIndicator,
+			HUD::WidgetKind::EquipmentSummary, HUD::WidgetKind::EquipSlotWidget,
+			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed,
+			HUD::WidgetKind::ActorValueBar, HUD::WidgetKind::SurvivalBar, HUD::WidgetKind::WeaponChargeBar,
+			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats
 		};
+
+		ImGui::SetNextItemWidth(175.0f);
 		if (ImGui::BeginCombo("##addKind", HUD::WidgetKindName(kKinds[addWidgetKindIdx_]))) {
 			for (int i = 0; i < static_cast<int>(std::size(kKinds)); ++i) {
 				if (ImGui::Selectable(HUD::WidgetKindName(kKinds[i]), i == addWidgetKindIdx_)) {
@@ -286,22 +293,37 @@ namespace Elerium::UI
 			ImGui::EndCombo();
 		}
 		ImGui::SameLine();
-		if (ImGui::Button(Tr("+ Add Widget", "+ Добавить"))) {
+		if (ImGui::Button(Tr("+ Add", "+ Доб."))) {
 			engine->AddWidget(kKinds[addWidgetKindIdx_]);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button(Tr("Duplicate", "Дублировать"))) {
+		if (ImGui::Button(Tr("Dup", "Дубл."))) {
 			engine->DuplicateSelectedWidget();
 		}
 		ImGui::SameLine();
-		if (ImGui::Button(Tr("Delete", "Удалить"))) {
+		if (ImGui::Button(Tr("Del", "Удал."))) {
 			engine->DeleteSelectedWidget();
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton(Tr("Copy JSON", "Коп. JSON"))) {
+			const std::string j = engine->ExportSelectedWidgetJson();
+			if (!j.empty()) {
+				ImGui::SetClipboardText(j.c_str());
+				session->SetStatusToast(Tr("Widget JSON copied", "JSON виджета скопирован"));
+			}
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton(Tr("Paste JSON", "Вст. JSON"))) {
+			if (const char* clip = ImGui::GetClipboardText(); clip) {
+				std::string msg;
+				engine->ImportWidgetFromJson(clip, msg);
+				session->SetStatusToast(msg);
+			}
 		}
 
 		ImGui::Separator();
 
-		// Widget selector list (scrollable top box)
-		if (ImGui::BeginChild("WidgetListBox", ImVec2(0.0f, 145.0f), true)) {
+		if (ImGui::BeginChild("WidgetListBox", ImVec2(0.0f, 130.0f), true)) {
 			for (const auto& w : preset.widgets) {
 				ImGui::PushID(w.id.c_str());
 				bool en = w.enabled;
@@ -323,7 +345,6 @@ namespace Elerium::UI
 		}
 		ImGui::EndChild();
 
-		// Inspector for selected widget
 		auto curPreset = engine->GetPresetCopy();
 		HUD::HudWidgetConfig* selPtr = nullptr;
 		for (auto& w : curPreset.widgets) {
@@ -348,6 +369,12 @@ namespace Elerium::UI
 			if (ImGui::SmallButton("Z-")) engine->MoveSelectedZOrder(-1);
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Z+")) engine->MoveSelectedZOrder(1);
+			ImGui::SameLine();
+			if (ImGui::SmallButton(Tr("Flip H/V", "Гориз.<->Верт."))) {
+				engine->FlipSelectedOrientation();
+				ImGui::EndChild();
+				return;
+			}
 
 			if (ImGui::CollapsingHeader(Tr("Layout & 9-Point Anchor", "Позиция и Якорь"), ImGuiTreeNodeFlags_DefaultOpen)) {
 				int curAnc = static_cast<int>(edited.anchor);
@@ -365,7 +392,7 @@ namespace Elerium::UI
 				}
 				if (ImGui::DragFloat(Tr("Offset X", "Смещение X"), &edited.offsetX, 1.0f, -2000.0f, 2000.0f, "%.1f")) { dirtyEdit = true; pushUndo = false; }
 				if (ImGui::DragFloat(Tr("Offset Y", "Смещение Y"), &edited.offsetY, 1.0f, -2000.0f, 2000.0f, "%.1f")) { dirtyEdit = true; pushUndo = false; }
-				if (ImGui::DragFloat(Tr("Width", "Ширина"), &edited.width, 1.0f, 16.0f, 2400.0f, "%.0f")) { dirtyEdit = true; pushUndo = false; }
+				if (ImGui::DragFloat(Tr("Width", "Ширина"), &edited.width, 1.0f, 6.0f, 2400.0f, "%.0f")) { dirtyEdit = true; pushUndo = false; }
 				if (ImGui::DragFloat(Tr("Height", "Высота"), &edited.height, 0.5f, 6.0f, 900.0f, "%.0f")) { dirtyEdit = true; pushUndo = false; }
 				if (ImGui::SliderFloat(Tr("Scale", "Масштаб"), &edited.scale, 0.4f, 3.0f, "%.2fx")) { dirtyEdit = true; pushUndo = false; }
 			}
@@ -373,7 +400,7 @@ namespace Elerium::UI
 			if (ImGui::CollapsingHeader(Tr("Appearance & Style", "Внешний вид и Скин"), ImGuiTreeNodeFlags_DefaultOpen)) {
 				int shapeIdx = static_cast<int>(edited.barShape);
 				if (ImGui::BeginCombo(Tr("Shape", "Форма"), HUD::BarShapeName(edited.barShape))) {
-					for (int i = 0; i <= static_cast<int>(HUD::BarShape::Segmented); ++i) {
+					for (int i = 0; i <= static_cast<int>(HUD::BarShape::RadialArc); ++i) {
 						const auto sh = static_cast<HUD::BarShape>(i);
 						if (ImGui::Selectable(HUD::BarShapeName(sh), i == shapeIdx)) {
 							edited.barShape = sh;
@@ -384,7 +411,7 @@ namespace Elerium::UI
 				}
 				int dirIdx = static_cast<int>(edited.fillDir);
 				if (ImGui::BeginCombo(Tr("Fill Direction", "Направление"), HUD::FillDirectionName(edited.fillDir))) {
-					for (int i = 0; i <= static_cast<int>(HUD::FillDirection::TopToBottom); ++i) {
+					for (int i = 0; i <= static_cast<int>(HUD::FillDirection::VerticalCenterOut); ++i) {
 						const auto fd = static_cast<HUD::FillDirection>(i);
 						if (ImGui::Selectable(HUD::FillDirectionName(fd), i == dirIdx)) {
 							edited.fillDir = fd;
@@ -399,6 +426,11 @@ namespace Elerium::UI
 					dirtyEdit |= ImGui::SliderFloat(Tr("Rounding", "Скругление"), &edited.style.rounding, 0.0f, 24.0f, "%.1f");
 				} else if (edited.barShape == HUD::BarShape::Segmented) {
 					dirtyEdit |= ImGui::SliderInt(Tr("Segments", "Деления"), &edited.style.segments, 2, 32);
+				} else if (HUD::IsRadialShape(edited.barShape)) {
+					dirtyEdit |= ImGui::SliderFloat(Tr("Ring Thickness", "Толщина кольца"), &edited.style.radialThickness, 2.0f, 36.0f, "%.1f");
+					if (edited.barShape == HUD::BarShape::RadialRing) {
+						dirtyEdit |= ImGui::SliderFloat(Tr("Start Angle", "Начальный угол"), &edited.style.radialStartAngleDeg, -180.0f, 180.0f, "%.0f deg");
+					}
 				}
 				dirtyEdit |= ImGui::SliderFloat(Tr("Border Size", "Толщина рамки"), &edited.style.borderThickness, 0.0f, 6.0f, "%.1f");
 
@@ -415,7 +447,7 @@ namespace Elerium::UI
 
 				int tlIdx = static_cast<int>(edited.textLayout);
 				if (ImGui::BeginCombo(Tr("Text Layout", "Размещение текста"), HUD::TextLayoutName(edited.textLayout))) {
-					for (int i = 0; i <= static_cast<int>(HUD::TextLayout::Below); ++i) {
+					for (int i = 0; i <= static_cast<int>(HUD::TextLayout::Right); ++i) {
 						const auto tl = static_cast<HUD::TextLayout>(i);
 						if (ImGui::Selectable(HUD::TextLayoutName(tl), i == tlIdx)) {
 							edited.textLayout = tl;
@@ -433,12 +465,21 @@ namespace Elerium::UI
 
 				dirtyEdit |= ImGui::InputTextWithHint(Tr("BG Texture (.png/.dds)", "Текстура фона"), "bar_bg.png", &edited.style.bgTexturePath);
 				dirtyEdit |= ImGui::InputTextWithHint(Tr("Frame Texture (.png/.dds)", "Текстура рамки"), "bar_frame.png", &edited.style.frameTexturePath);
+				dirtyEdit |= ImGui::SliderFloat(Tr("9-Slice Margin (px)", "Отступ 9-Slice (px)"), &edited.style.sliceMargin, 0.0f, 32.0f, "%.0f px");
 			}
 
-			if (ImGui::CollapsingHeader(Tr("Dynamic Visibility & Data", "Видимость и Данные"))) {
+			if (edited.kind == HUD::WidgetKind::EquipmentSummary ||
+			    edited.kind == HUD::WidgetKind::EquipSlotWidget ||
+			    edited.kind == HUD::WidgetKind::ActiveEffectsList) {
+				if (ImGui::CollapsingHeader(Tr("Item / Icon Options", "Миниатюры и детали экипировки"), ImGuiTreeNodeFlags_DefaultOpen)) {
+					EditorPanels::RenderItemWidgetInspector(edited, dirtyEdit);
+				}
+			}
+
+			if (ImGui::CollapsingHeader(Tr("Dynamic Visibility & Data", "Видимость и Данные"), ImGuiTreeNodeFlags_DefaultOpen)) {
 				int vIdx = static_cast<int>(edited.visibility.mode);
 				if (ImGui::BeginCombo(Tr("Show Condition", "Условие показа"), HUD::VisibilityModeName(edited.visibility.mode))) {
-					for (int i = 0; i <= static_cast<int>(HUD::VisibilityMode::InCombatOrDamaged); ++i) {
+					for (int i = 0; i <= static_cast<int>(HUD::VisibilityMode::HasCompanions); ++i) {
 						const auto vm = static_cast<HUD::VisibilityMode>(i);
 						if (ImGui::Selectable(HUD::VisibilityModeName(vm), i == vIdx)) {
 							edited.visibility.mode = vm;
@@ -447,17 +488,23 @@ namespace Elerium::UI
 					}
 					ImGui::EndCombo();
 				}
+				if (edited.visibility.mode == HUD::VisibilityMode::BelowThreshold ||
+				    edited.visibility.mode == HUD::VisibilityMode::AboveThreshold) {
+					dirtyEdit |= ImGui::SliderFloat(Tr("Threshold %", "Порог %"), &edited.visibility.thresholdPct, 0.05f, 0.99f, "%.2f");
+				}
 				dirtyEdit |= ImGui::Checkbox(Tr("Hide in Menus", "Скрывать в меню"), &edited.visibility.hideInMenus);
 				ImGui::SameLine();
 				dirtyEdit |= ImGui::Checkbox(Tr("Hide in Dialogue", "Скрывать в диалоге"), &edited.visibility.hideInDialogue);
 				dirtyEdit |= ImGui::SliderFloat(Tr("Min Opacity", "Мин. прозрачность"), &edited.visibility.minOpacity, 0.0f, 1.0f, "%.2f");
 				dirtyEdit |= ImGui::SliderFloat(Tr("Max Opacity", "Макс. прозрачность"), &edited.visibility.maxOpacity, 0.0f, 1.0f, "%.2f");
+				dirtyEdit |= ImGui::SliderFloat(Tr("Fade In Speed", "Скорость появления"), &edited.visibility.fadeInSpeed, 1.0f, 20.0f, "%.1f");
+				dirtyEdit |= ImGui::SliderFloat(Tr("Fade Out Speed", "Скорость затухания"), &edited.visibility.fadeOutSpeed, 0.5f, 15.0f, "%.1f");
 
-				if (edited.kind == HUD::WidgetKind::CustomGlobalBar) {
-					ImGui::Separator();
-					dirtyEdit |= ImGui::InputText(Tr("TESGlobal EditorID", "EditorID глобальной"), &edited.customGlobalEdid);
-					dirtyEdit |= ImGui::DragFloat(Tr("Global Min", "Мин. значение"), &edited.customMin, 1.0f);
-					dirtyEdit |= ImGui::DragFloat(Tr("Global Max", "Макс. значение"), &edited.customMax, 1.0f);
+				if (edited.kind == HUD::WidgetKind::CustomGlobalBar ||
+				    edited.kind == HUD::WidgetKind::ActorValueBar ||
+				    edited.kind == HUD::WidgetKind::SurvivalBar ||
+				    edited.kind == HUD::WidgetKind::WeaponChargeBar) {
+					EditorPanels::RenderDataBindingInspector(edited, dirtyEdit);
 				}
 			}
 		}
@@ -486,7 +533,7 @@ namespace Elerium::UI
 			"Безопасное скрытие элементов HUDMenu в памяти (без перезаписи .swf). Скройте стандартные бары, которые вы заменили в Elerium UI."));
 		ImGui::Spacing();
 
-		if (ImGui::Button(Tr("Hide Replaced Combat Bars", "Скрыть бары + компас + скрытность"))) {
+		if (ImGui::Button(Tr("Hide Replaced Combat Bars", "Скрыть бары + компас + скрытность + врагов"))) {
 			flags.hideHealth = true;
 			flags.hideMagicka = true;
 			flags.hideStamina = true;
@@ -519,77 +566,39 @@ namespace Elerium::UI
 		}
 	}
 
-	void EditorWindow::RenderPresetsTab()
-	{
-		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		auto  preset = engine->GetPresetCopy();
-
-		ImGui::TextColored(Theme::kAccent, "%s", Tr("Ultrawide (21:9 / 32:9) Safe-Zone Margins", "Отступы безопасной зоны (Ultrawide 21:9 / 32:9)"));
-		float sx = preset.safeZoneMarginX * 100.0f;
-		float sy = preset.safeZoneMarginY * 100.0f;
-		bool  uwChanged = false;
-		uwChanged |= ImGui::SliderFloat(Tr("Horizontal Inset (%)", "Горизонтальный отступ (%)"), &sx, 0.0f, 32.0f, "%.1f%%");
-		uwChanged |= ImGui::SliderFloat(Tr("Vertical Inset (%)", "Вертикальный отступ (%)"), &sy, 0.0f, 25.0f, "%.1f%%");
-		if (uwChanged) {
-			engine->WithPresetWrite([sx, sy](HUD::HudPreset& p) {
-				p.safeZoneMarginX = sx * 0.01f;
-				p.safeZoneMarginY = sy * 0.01f;
-			}, false);
-			Core::ConfigManager::GetSingleton()->Update([sx, sy](Core::PluginConfig& c) {
-				c.safeZoneX = sx * 0.01f;
-				c.safeZoneY = sy * 0.01f;
-			});
-		}
-
-		ImGui::Spacing();
-		ImGui::Separator();
-		ImGui::TextColored(Theme::kAccent, "%s", Tr("Presets (JSON)", "Пресеты HUD (JSON)"));
-		ImGui::SetNextItemWidth(220.0f);
-		ImGui::InputTextWithHint("##presetName", Tr("Preset name...", "Имя пресета..."), &newPresetName_);
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("Save As", "Сохранить как"))) {
-			std::string msg;
-			engine->SavePreset(newPresetName_, msg);
-			presetFeedback_ = msg;
-		}
-		if (!presetFeedback_.empty()) {
-			ImGui::TextColored(Theme::kGood, "%s", presetFeedback_.c_str());
-		}
-
-		const auto list = engine->ListPresets();
-		if (ImGui::BeginChild("PresetList", ImVec2(0.0f, 0.0f), true)) {
-			for (const auto& name : list) {
-				ImGui::PushID(name.c_str());
-				const bool active = FormUtils::IEquals(name, preset.name);
-				if (active) ImGui::TextColored(Theme::kGood, "* %s", name.c_str());
-				else ImGui::TextUnformatted(name.c_str());
-				ImGui::SameLine(230.0f);
-				if (ImGui::SmallButton(Tr("Load", "Загрузить"))) {
-					std::string msg;
-					engine->LoadPreset(name, msg);
-					presetFeedback_ = msg;
-				}
-				ImGui::SameLine();
-				if (ImGui::SmallButton(Tr("Delete", "Удалить"))) {
-					engine->DeletePreset(name);
-				}
-				ImGui::PopID();
-			}
-		}
-		ImGui::EndChild();
-	}
-
 	void EditorWindow::RenderSettingsTab()
 	{
 		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 		const auto ps = Core::PerfMonitor::GetSingleton()->GetSnapshot();
 
 		ImGui::TextColored(Theme::kAccent, "Elerium UI Studio v%s", ELERIUM_VERSION_STRING);
-		ImGui::TextColored(Theme::kMuted, "FPS: %.1f (%.2f ms) | DX11 Draw: %llu us | Vtx: %d | MainTask/s: %llu us",
-			ps.fps, ps.frameTimeMs, ps.dx11DrawUs, ps.lastVtxCount, ps.mainTaskUsPerSec);
+
+		if (ImGui::CollapsingHeader(Tr("Real-Time Performance & Bottleneck Profiler", "Профайлер производительности по фазам"), ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::TextColored(Theme::kGood, "FPS: %.1f (%.2f ms) | Active 3D Bars: %d | Damage Popups: %d",
+				ps.fps, ps.frameTimeMs, ps.activeWorldBars, ps.activeDamagePopups);
+			if (ImGui::BeginTable("PerfBreakdownTbl", 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
+				auto row = [](const char* name, std::uint64_t us, std::uint64_t warnUs) {
+					ImGui::TableNextRow();
+					ImGui::TableSetColumnIndex(0);
+					ImGui::TextUnformatted(name);
+					ImGui::TableSetColumnIndex(1);
+					const ImVec4 c = (us >= warnUs) ? Theme::kWarn : Theme::kGood;
+					ImGui::TextColored(c, "%llu us (%.3f ms)", us, static_cast<double>(us) / 1000.0);
+				};
+				row(Tr("Total EndFrame Overhead", "Общее время EndFrame"), ps.endFrameUs, 1500);
+				row(Tr("Telemetry + CombatTracker (Game Thread)", "Телеметрия и CombatTracker"), ps.telemetryUs, 600);
+				row(Tr("3D World HUD (Bars + Damage + HitMarker)", "3D-мир (Шкалы врагов + Урон)"), ps.worldHudUs, 400);
+				row(Tr("2D Modular Canvas HUD", "2D Виджеты HUD"), ps.canvasHudUs, 500);
+				row(Tr("Studio Editor Window (only when open)", "Окно редактора (только открыто)"), ps.editorUs, 600);
+				row(Tr("DX11 Ring Submit", "DX11 Отрисовка"), ps.dx11DrawUs, 400);
+				row(Tr("MainTask Budget / sec", "Задачи MainTask / сек"), ps.mainTaskUsPerSec, 1500);
+				ImGui::EndTable();
+			}
+			ImGui::TextColored(Theme::kMuted, "ImGui Geometry: %d vertices, %d draw commands",
+				ps.lastVtxCount, ps.lastDrawCmdCount);
+		}
 		ImGui::Separator();
 
-		// Hotkeys
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s:", Tr("Editor Hotkey", "Клавиша редактора"));
 		ImGui::SameLine();
@@ -616,7 +625,6 @@ namespace Elerium::UI
 		}
 		if (capturingEditorKey_) Theme::PopActiveButtonStyle();
 
-		// Language buttons (English default)
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s:", Tr("UI Language", "Язык интерфейса"));
 		ImGui::SameLine();

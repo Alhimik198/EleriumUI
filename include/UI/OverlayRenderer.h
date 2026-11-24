@@ -74,5 +74,7 @@ namespace Elerium::UI
 		ID3D11Device*                         device_{ nullptr };
 		ID3D11DeviceContext*                  context_{ nullptr };
 		std::chrono::steady_clock::time_point lastRenderTp_{};
+		std::chrono::steady_clock::time_point lastHookTp_{};
+		std::uint64_t                         lastTelemetryUs_{ 0 };
 	};
 }

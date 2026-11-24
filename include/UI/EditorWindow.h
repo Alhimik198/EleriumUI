@@ -18,13 +18,13 @@ namespace Elerium::UI
 		void RenderToolbar();
 		void RenderWidgetsTab();
 		void RenderVanillaHudTab();
-		void RenderPresetsTab();
 		void RenderSettingsTab();
 
 		bool        capturingEditorKey_{ false };
 		bool        capturingHudKey_{ false };
 		bool        suppressCanvasDrag_{ false };
 		std::string newPresetName_{ "MyCustomHUD" };
+		std::string newSkinName_{ "MyCustomSkin" };
 		std::string presetFeedback_;
 		int         addWidgetKindIdx_{ 0 };
 

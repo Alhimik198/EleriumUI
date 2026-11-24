@@ -47,11 +47,28 @@ namespace Elerium::Core
 		MaybeRollWindow(now / 1000);
 	}
 
-	void PerfMonitor::RecordEndFrame(std::uint64_t a_totalUs, std::uint64_t a_dx11Us, int a_vtxCount) noexcept
+	void PerfMonitor::RecordEndFrame(std::uint64_t a_totalUs, std::uint64_t a_dx11Us, int a_vtxCount, int a_drawCmdCount) noexcept
 	{
 		endFrameUs_.store(a_totalUs, std::memory_order_release);
 		dx11DrawUs_.store(a_dx11Us, std::memory_order_release);
 		lastVtxCount_.store(a_vtxCount, std::memory_order_release);
+		lastDrawCmdCount_.store(a_drawCmdCount, std::memory_order_release);
+	}
+
+	void PerfMonitor::RecordStageTimings(
+		std::uint64_t a_telemetryUs,
+		std::uint64_t a_worldHudUs,
+		std::uint64_t a_canvasHudUs,
+		std::uint64_t a_editorUs,
+		int           a_worldBars,
+		int           a_damagePopups) noexcept
+	{
+		telemetryUs_.store(a_telemetryUs, std::memory_order_release);
+		worldHudUs_.store(a_worldHudUs, std::memory_order_release);
+		canvasHudUs_.store(a_canvasHudUs, std::memory_order_release);
+		editorUs_.store(a_editorUs, std::memory_order_release);
+		activeWorldBars_.store(a_worldBars, std::memory_order_release);
+		activeDamagePopups_.store(a_damagePopups, std::memory_order_release);
 	}
 
 	void PerfMonitor::RecordMainTask(std::uint64_t a_us) noexcept
@@ -72,7 +89,14 @@ namespace Elerium::Core
 		s.frameTimeMs = ema > 0 ? (static_cast<float>(ema) / 1000.0f) : 0.0f;
 		s.endFrameUs = endFrameUs_.load(std::memory_order_acquire);
 		s.dx11DrawUs = dx11DrawUs_.load(std::memory_order_acquire);
+		s.telemetryUs = telemetryUs_.load(std::memory_order_acquire);
+		s.worldHudUs = worldHudUs_.load(std::memory_order_acquire);
+		s.canvasHudUs = canvasHudUs_.load(std::memory_order_acquire);
+		s.editorUs = editorUs_.load(std::memory_order_acquire);
 		s.lastVtxCount = lastVtxCount_.load(std::memory_order_acquire);
+		s.lastDrawCmdCount = lastDrawCmdCount_.load(std::memory_order_acquire);
+		s.activeWorldBars = activeWorldBars_.load(std::memory_order_acquire);
+		s.activeDamagePopups = activeDamagePopups_.load(std::memory_order_acquire);
 		s.mainTaskUsPerSec = mainTaskUsPerSec_.load(std::memory_order_acquire);
 		return s;
 	}

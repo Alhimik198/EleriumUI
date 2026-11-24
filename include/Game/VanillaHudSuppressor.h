@@ -5,7 +5,8 @@
 namespace Elerium::Game
 {
 	// Non-destructive runtime HUDMenu Scaleform clip visibility controller.
-	// Never replaces hudmenu.swf; sets _visible only on user-selected elements.
+	// Caches resolved GFxValue handles per GFxMovieView* and periodically re-asserts
+	// hidden flags against ActionScript animations without touching .swf files on disk.
 	class VanillaHudSuppressor
 	{
 	public:
@@ -17,8 +18,18 @@ namespace Elerium::Game
 	private:
 		VanillaHudSuppressor() = default;
 
-		RE::GFxMovieView*    lastMovie_{ nullptr };
-		HUD::VanillaHudFlags lastApplied_{};
-		bool                 hasApplied_{ false };
+		static constexpr std::size_t kSlotCount = 9;
+		struct CachedSlot
+		{
+			std::array<RE::GFxValue, 2> clips{};
+			std::uint8_t                count{ 0 };
+			bool                        resolved{ false };
+		};
+
+		RE::GFxMovieView*                  lastMovie_{ nullptr };
+		HUD::VanillaHudFlags               lastApplied_{};
+		bool                               hasApplied_{ false };
+		std::uint32_t                      reassertTick_{ 0 };
+		std::array<CachedSlot, kSlotCount> cachedSlots_{};
 	};
 }

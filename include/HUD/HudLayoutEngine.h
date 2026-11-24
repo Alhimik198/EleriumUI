@@ -16,6 +16,16 @@ namespace Elerium::HUD
 		bool  targetHostile{ true };
 	};
 
+	struct PublishedPreset
+	{
+		HudPreset                preset;
+		std::vector<std::size_t> sortedIndices;
+		std::uint64_t            revision{ 0 };
+		bool                     needsWorldActors{ false };
+		bool                     needsCompanions{ false };
+		bool                     needsBoss{ false };
+	};
+
 	class HudLayoutEngine
 	{
 	public:
@@ -24,11 +34,13 @@ namespace Elerium::HUD
 		void EnsureBuiltInPresetsExist();
 		void LoadActivePresetFromConfig();
 
-		HudPreset                    GetPresetCopy() const;
-		void                         WithPresetWrite(const std::function<void(HudPreset&)>& a_mutator, bool a_pushUndo = true);
-		bool                         HasCustomGlobalWidgets() const;
-		std::vector<std::string>     GetCustomGlobalEdids() const;
-		VanillaHudFlags              GetVanillaFlags() const;
+		// Lock-free-ish shared snapshot copy (no deep preset clone, pre-sorted zOrder)
+		std::shared_ptr<const PublishedPreset> GetPublished() const;
+		HudPreset                              GetPresetCopy() const;
+		void                                   WithPresetWrite(const std::function<void(HudPreset&)>& a_mutator, bool a_pushUndo = true);
+		bool                                   HasCustomGlobalWidgets() const;
+		std::vector<std::string>               GetCustomGlobalEdids() const;
+		VanillaHudFlags                        GetVanillaFlags() const;
 
 		// Undo / Redo
 		void PushUndoSnapshot();
@@ -46,12 +58,17 @@ namespace Elerium::HUD
 		bool        MoveSelectedZOrder(int a_delta);
 		bool        ReparentWidgetAnchor(std::string_view a_id, AnchorPoint a_newAnchor, ImVec2 a_dispSize);
 		bool        NudgeSelectedWidget(float a_dx, float a_dy);
+		bool        FlipSelectedOrientation();
+		std::string ExportSelectedWidgetJson() const;
+		bool        ImportWidgetFromJson(std::string_view a_json, std::string& a_outMsg);
 
-		// Presets CRUD
+		// Skins & Presets CRUD
+		bool                     ApplySkinPack(std::string_view a_skinName, std::string& a_outMsg);
 		bool                     SavePreset(std::string_view a_name, std::string& a_outMsg);
 		bool                     LoadPreset(std::string_view a_name, std::string& a_outMsg);
 		bool                     DeletePreset(std::string_view a_name);
 		std::vector<std::string> ListPresets() const;
+		void                     InvalidatePresetList();
 
 		void                   SetPreviewMode(bool a_enabled) { previewMode_.store(a_enabled, std::memory_order_release); }
 		bool                   IsPreviewMode() const noexcept { return previewMode_.load(std::memory_order_acquire); }
@@ -65,6 +82,7 @@ namespace Elerium::HUD
 		static HudPreset             CreateDefaultPreset();
 		static HudPreset             CreateMinimalistCenterPreset();
 		static HudPreset             CreateUltrawideSafePreset();
+		static HudPreset             CreateVerticalSidebarsPreset();
 		static HudWidgetConfig       CreateDefaultWidget(WidgetKind a_kind, std::string_view a_id, std::string_view a_label, int a_zOrder);
 		static std::filesystem::path GetPresetsDirectory();
 
@@ -72,19 +90,25 @@ namespace Elerium::HUD
 		HudLayoutEngine() = default;
 
 		void PushUndoLocked();
-		void UpdateCustomGlobalListLocked();
+		void PublishLocked();
 
-		mutable std::shared_mutex              mutex_;
-		HudPreset                              preset_{};
-		std::vector<HudPreset>                 undoStack_;
-		std::vector<HudPreset>                 redoStack_;
-		std::string                            selectedId_;
-		std::vector<std::string>               cachedCustomEdids_;
+		mutable std::shared_mutex               mutex_;
+		HudPreset                               preset_{};
+		std::shared_ptr<const PublishedPreset>  published_;
+		std::uint64_t                           revision_{ 0 };
+		std::vector<HudPreset>                  undoStack_;
+		std::vector<HudPreset>                  redoStack_;
+		std::string                             selectedId_;
+		std::vector<std::string>                cachedCustomEdids_;
 
-		std::atomic<bool>                      previewMode_{ false };
-		PreviewTelemetryState                  previewState_{};
+		mutable std::mutex                      listMutex_;
+		mutable std::vector<std::string>        cachedPresetList_;
+		mutable bool                            presetListValid_{ false };
 
-		std::atomic<bool>                      dirty_{ false };
-		std::chrono::steady_clock::time_point  lastDirtyAt_{};
+		std::atomic<bool>                       previewMode_{ false };
+		PreviewTelemetryState                   previewState_{};
+
+		std::atomic<bool>                       dirty_{ false };
+		std::chrono::steady_clock::time_point   lastDirtyAt_{};
 	};
 }

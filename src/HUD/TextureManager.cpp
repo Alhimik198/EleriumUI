@@ -6,6 +6,20 @@
 
 namespace Elerium::HUD
 {
+	namespace
+	{
+		std::string_view TrimView(std::string_view a_sv) noexcept
+		{
+			while (!a_sv.empty() && static_cast<unsigned char>(a_sv.front()) <= ' ') {
+				a_sv.remove_prefix(1);
+			}
+			while (!a_sv.empty() && static_cast<unsigned char>(a_sv.back()) <= ' ') {
+				a_sv.remove_suffix(1);
+			}
+			return a_sv;
+		}
+	}
+
 	TextureManager* TextureManager::GetSingleton()
 	{
 		static TextureManager instance;
@@ -17,9 +31,14 @@ namespace Elerium::HUD
 		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "Textures";
 	}
 
+	std::filesystem::path TextureManager::GetIconsDirectory()
+	{
+		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "Icons";
+	}
+
 	void TextureManager::Initialize(ID3D11Device* a_device)
 	{
-		std::scoped_lock lk(mutex_);
+		std::unique_lock lk(mutex_);
 		if (device_ == a_device) return;
 		for (auto& [k, tex] : cache_) {
 			if (tex.srv) {
@@ -29,11 +48,12 @@ namespace Elerium::HUD
 		}
 		cache_.clear();
 		device_ = a_device;
+		cacheRevision_.fetch_add(1, std::memory_order_acq_rel);
 	}
 
 	void TextureManager::ClearCache()
 	{
-		std::scoped_lock lk(mutex_);
+		std::unique_lock lk(mutex_);
 		for (auto& [k, tex] : cache_) {
 			if (tex.srv) {
 				tex.srv->Release();
@@ -41,26 +61,29 @@ namespace Elerium::HUD
 			}
 		}
 		cache_.clear();
+		cacheRevision_.fetch_add(1, std::memory_order_acq_rel);
 	}
 
 	void TextureManager::Shutdown()
 	{
 		ClearCache();
-		std::scoped_lock lk(mutex_);
+		std::unique_lock lk(mutex_);
 		device_ = nullptr;
 	}
 
-	std::filesystem::path TextureManager::ResolveTexturePath(std::string_view a_path) const
+	std::filesystem::path TextureManager::ResolveTexturePath(std::string_view a_trimmed) const
 	{
-		const std::string clean = FormUtils::Trim(a_path);
-		if (clean.empty()) return {};
+		if (a_trimmed.empty()) return {};
 
-		const auto raw = FormUtils::Utf8ToPath(clean);
+		const auto raw = FormUtils::Utf8ToPath(a_trimmed);
 		std::error_code ec;
 		if (raw.is_absolute() && std::filesystem::exists(raw, ec)) return raw;
 
 		const auto inTextures = GetTexturesDirectory() / raw;
 		if (std::filesystem::exists(inTextures, ec)) return inTextures;
+
+		const auto inIcons = GetIconsDirectory() / raw;
+		if (std::filesystem::exists(inIcons, ec)) return inIcons;
 
 		const auto inData = std::filesystem::path{ "Data" } / raw;
 		if (std::filesystem::exists(inData, ec)) return inData;
@@ -68,23 +91,15 @@ namespace Elerium::HUD
 		return inTextures;
 	}
 
-	CachedTexture TextureManager::GetOrLoad(std::string_view a_path)
+	CachedTexture TextureManager::LoadFromDiskLocked(std::string_view a_trimmed)
 	{
-		const std::string key = FormUtils::ToLower(FormUtils::Trim(a_path));
-		if (key.empty()) return {};
-
-		std::scoped_lock lk(mutex_);
-		if (const auto it = cache_.find(key); it != cache_.end()) {
-			return it->second;
-		}
-
 		CachedTexture entry{};
 		if (!device_) return entry;
 
-		const auto fsPath = ResolveTexturePath(a_path);
+		const auto fsPath = ResolveTexturePath(a_trimmed);
 		std::error_code ec;
 		if (fsPath.empty() || !std::filesystem::exists(fsPath, ec) || !std::filesystem::is_regular_file(fsPath, ec)) {
-			cache_.emplace(key, entry);
+			cache_.emplace(std::string(a_trimmed), entry);
 			return entry;
 		}
 
@@ -93,7 +108,7 @@ namespace Elerium::HUD
 		HRESULT                   hr = E_FAIL;
 		const std::wstring        wPath = fsPath.wstring();
 
-		if (FormUtils::EndsWithIgnoreCase(key, ".dds")) {
+		if (FormUtils::EndsWithIgnoreCase(a_trimmed, ".dds")) {
 			hr = DirectX::CreateDDSTextureFromFile(device_, wPath.c_str(), &res, &srv);
 		} else {
 			hr = DirectX::CreateWICTextureFromFile(device_, wPath.c_str(), &res, &srv);
@@ -130,7 +145,27 @@ namespace Elerium::HUD
 				FormUtils::PathToUtf8(fsPath), static_cast<std::uint32_t>(hr));
 		}
 
-		cache_.emplace(key, entry);
+		cache_.emplace(std::string(a_trimmed), entry);
 		return entry;
+	}
+
+	CachedTexture TextureManager::GetOrLoad(std::string_view a_path)
+	{
+		const std::string_view key = TrimView(a_path);
+		if (key.empty()) return {};
+
+		// Zero-allocation read-only fast path under shared lock
+		{
+			std::shared_lock lk(mutex_);
+			if (const auto it = cache_.find(key); it != cache_.end()) {
+				return it->second;
+			}
+		}
+
+		std::unique_lock lk(mutex_);
+		if (const auto it = cache_.find(key); it != cache_.end()) {
+			return it->second;
+		}
+		return LoadFromDiskLocked(key);
 	}
 }

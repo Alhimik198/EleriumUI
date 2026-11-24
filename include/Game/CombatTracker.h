@@ -1,0 +1,204 @@
+#pragma once
+
+#include "HUD/HudTypes.h"
+#include "HUD/IconRenderer.h"
+
+namespace Elerium::Game
+{
+	enum class DamageKind : std::uint8_t
+	{
+		Physical = 0,
+		Crit,
+		Sneak,
+		PowerAttack,
+		Blocked,
+		Fire,
+		Frost,
+		Shock,
+		Poison,
+		Magic,
+		Heal,
+		PlayerTaken
+	};
+
+	struct FloatingDamagePopup
+	{
+		RE::NiPoint3 worldPos{};
+		RE::FormID   targetId{ 0 };
+		float        offsetX{ 0.0f };
+		float        offsetY{ 0.0f };
+		float        velX{ 0.0f };
+		float        velY{ -115.0f };
+		float        amount{ 0.0f };
+		DamageKind   kind{ DamageKind::Physical };
+		HUD::IconId  icon{ HUD::IconId::None };
+		float        ageSec{ 0.0f };
+		float        durationSec{ 1.35f };
+		bool         isCrit{ false };
+		bool         isPlayerTarget{ false };
+		bool         screenSpaceDemo{ false };
+	};
+
+	struct WorldActorInfo
+	{
+		RE::FormID    formId{ 0 };
+		std::string   name;
+		std::uint16_t level{ 1 };
+		float         hpCur{ 100.0f };
+		float         hpMax{ 100.0f };
+		float         mpCur{ 100.0f };
+		float         mpMax{ 100.0f };
+		float         spCur{ 100.0f };
+		float         spMax{ 100.0f };
+		RE::NiPoint3  headWorldPos{};
+		float         distance{ 0.0f };
+		bool          isHostile{ false };
+		bool          isTeammate{ false };
+		bool          isSummon{ false };
+		bool          isInCombat{ false };
+		bool          isBoss{ false };
+		bool          isCrosshairTarget{ false };
+		bool          hasLos{ true };
+	};
+
+	struct CompanionInfo
+	{
+		RE::FormID    formId{ 0 };
+		std::string   name;
+		std::uint16_t level{ 1 };
+		float         hpCur{ 100.0f };
+		float         hpMax{ 100.0f };
+		float         mpCur{ 100.0f };
+		float         mpMax{ 100.0f };
+		bool          isSummon{ false };
+		bool          isInCombat{ false };
+	};
+
+	struct LootNotification
+	{
+		std::string  text;
+		std::int32_t count{ 1 };
+		HUD::IconId  icon{ HUD::IconId::LootBag };
+		RE::FormID   formId{ 0 };
+		std::string  pluginName;
+		float        ageSec{ 0.0f };
+		float        durationSec{ 4.5f };
+	};
+
+	struct HitMarkerState
+	{
+		float remainingSec{ 0.0f };
+		float totalSec{ 0.18f };
+		bool  isCrit{ false };
+		bool  isKill{ false };
+	};
+
+	class CombatTracker final :
+		public RE::BSTEventSink<RE::TESHitEvent>,
+		public RE::BSTEventSink<RE::TESContainerChangedEvent>
+	{
+	public:
+		static CombatTracker* GetSingleton();
+
+		void Install();
+		void ResetOnLoad();
+
+		void UpdateOnMainThread(
+			float                     a_dt,
+			const HUD::WorldHudConfig& a_cfg,
+			RE::FormID                a_crosshairTargetId,
+			bool                      a_inGame,
+			bool                      a_paused,
+			bool                      a_collectActors,
+			bool                      a_collectCompanions,
+			bool                      a_collectBoss);
+
+		void SpawnPreviewDamageBurst();
+
+		std::vector<WorldActorInfo>      GetWorldActorsCopy() const;
+		std::vector<CompanionInfo>       GetCompanionsCopy() const;
+		std::optional<WorldActorInfo>    GetActiveBossCopy() const;
+		std::vector<FloatingDamagePopup> GetPopupsCopy() const;
+		std::vector<LootNotification>    GetNotificationsCopy() const;
+		HitMarkerState                   GetHitMarkerState() const noexcept;
+
+		RE::BSEventNotifyControl ProcessEvent(
+			const RE::TESHitEvent*                    a_event,
+			RE::BSTEventSource<RE::TESHitEvent>*      a_source) override;
+
+		RE::BSEventNotifyControl ProcessEvent(
+			const RE::TESContainerChangedEvent*              a_event,
+			RE::BSTEventSource<RE::TESContainerChangedEvent>* a_source) override;
+
+	private:
+		CombatTracker() = default;
+
+		struct CharacterDamageHook
+		{
+			static void thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage);
+			static inline REL::Relocation<decltype(thunk)> orig;
+		};
+
+		struct PlayerDamageHook
+		{
+			static void thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage);
+			static inline REL::Relocation<decltype(thunk)> orig;
+		};
+
+		struct PendingDamageEvent
+		{
+			RE::NiPoint3 worldPos{};
+			RE::FormID   targetId{ 0 };
+			RE::FormID   attackerId{ 0 };
+			float        amount{ 0.0f };
+			DamageKind   kind{ DamageKind::Physical };
+			HUD::IconId  icon{ HUD::IconId::None };
+			bool         isCrit{ false };
+			bool         isPlayerTarget{ false };
+			bool         playerDealt{ false };
+			bool         killed{ false };
+		};
+
+		struct RecentHitRecord
+		{
+			std::int64_t timeMs{ 0 };
+			RE::FormID   targetId{ 0 };
+			RE::FormID   attackerId{ 0 };
+			RE::FormID   sourceId{ 0 };
+			std::uint8_t flags{ 0 };
+		};
+
+		struct CachedLosEntry
+		{
+			bool          hasLos{ true };
+			std::uint64_t tick{ 0 };
+		};
+
+		void OnHealthDamageInternal(RE::Actor* a_target, RE::Actor* a_attacker, float a_damage);
+		DamageKind ClassifyDamage(RE::FormID a_targetId, RE::FormID a_attackerId, bool a_playerTarget, HUD::IconId& a_outIcon, bool& a_outCrit);
+
+		bool installed_{ false };
+
+		// Queue written from game combat threads / read on main loop
+		mutable std::mutex             pendingMutex_;
+		std::vector<PendingDamageEvent> pendingDamages_;
+		std::vector<LootNotification>  pendingLoots_;
+		std::array<RecentHitRecord, 16> recentHits_{};
+		std::size_t                    recentHitCursor_{ 0 };
+
+		// Active render-readable snapshots (copied minimally only on Read)
+		mutable std::mutex               stateMutex_;
+		std::vector<WorldActorInfo>      worldActors_;
+		std::vector<CompanionInfo>       companions_;
+		std::optional<WorldActorInfo>    activeBoss_;
+		std::vector<FloatingDamagePopup> popups_;
+		std::vector<LootNotification>    notifications_;
+		HitMarkerState                   hitMarker_{};
+
+		// Main-thread tracking state
+		std::unordered_map<RE::FormID, CachedLosEntry> losCache_;
+		std::unordered_map<RE::FormID, float>          lastHpMap_;
+		std::uint64_t                                  tickCounter_{ 0 };
+		std::uint32_t                                  rngSeed_{ 0x9E3779B9u };
+	};
+}

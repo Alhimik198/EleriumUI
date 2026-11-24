@@ -1,5 +1,7 @@
 #pragma once
 
+#include "HUD/HudTypes.h"
+
 namespace Elerium::Game
 {
 	struct HudTelemetrySnapshot;
@@ -37,7 +39,15 @@ namespace Elerium::HUD
 			NW, N, NE, E, SE, S, SW, W
 		};
 
+		struct RenderedBounds
+		{
+			std::string id;
+			WidgetRect  rect{};
+			bool        locked{ false };
+		};
+
 		std::unordered_map<std::string, WidgetAnimState> animStates_;
+		std::vector<RenderedBounds>                      hitList_;
 
 		// Canvas editor interaction state
 		DragHandle  activeDrag_{ DragHandle::None };

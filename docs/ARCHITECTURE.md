@@ -3,39 +3,52 @@
 ## 1. Runtime Isolation & Hook Pipeline
 - Self-contained SKSE64 `.dll` (`EleriumUI`, C++23, `/MT`, `CommonLibSSE-NG-alandtse` supporting SE `1.5.97` and AE `1.6.x` / `1.7.x`).
 - **Alphabetic Load Order & Safety**: `EleriumUI.dll` loads before `MCMPrototype.dll` and `XRay.dll`. `Core::IsRelCallSite` (`include/Core/PatchGuard.h`) uses `::VirtualQuery` (`MEM_COMMIT` + `PAGE_EXECUTE*`), allowing clean trampoline chaining with any other SKSE DX11/input plugin.
-- **Hooks**:
+- **Hooks & Event Sinks**:
   - `UI::OverlayRenderer::EndFrameHook`: `RELOCATION_ID(75461, 77246) + 0x9` (`BSGraphics::Renderer::End+0x9`, main/render thread sync point in Creation Engine DX11).
   - `UI::HotkeyManager::ProcessInputQueueHook`: `RELOCATION_ID(67315, 68617) + 0x7B` with `RE::BSInputDeviceManager` `FallbackInputSink`.
+  - `Game::CombatTracker::CharacterDamageHook` & `PlayerDamageHook`: VTable hooks on `RE::Character::VTABLE[0]` and `RE::PlayerCharacter::VTABLE[0]` slot `0x104` (`Actor::HandleHealthDamage`) with thread-local re-entrancy guard and `SafeStage` protection.
+  - Game event sinks: `MenuOpenCloseEvent` (lock-free menu bitmask in `GameTelemetry`), `TESHitEvent` (16-entry ring buffer for element/sneak/power/block classification), and `TESContainerChangedEvent` (loot feed notifications).
   - Window procedure subclass (`GWLP_WNDPROC`) forwarding mouse/keyboard/scroll to isolated `ImGuiContext*` ONLY while the Studio Editor is open.
 
-## 2. Fast Path, Threading & Resource Management
-- **Lock-Free Idle Exit**: When `!editorOpen && !hudEnabled`, `EndFrameHook` performs zero mutex locks and forwards straight to `orig(a_windowID)`.
+## 2. Fast Path, Threading & Zero-Allocation Hot Loops
+- **Lock-Free Idle Exit & Fast Atomics**: When `!editorOpen && !hudEnabled`, `EndFrameHook` performs zero mutex locks and forwards straight to `orig(a_windowID)`. `Core::ConfigManager` exposes lock-free atomics for `hudEnabled`, `language` (`Localization::Tr`), `snapToGrid`, `showGuides`, and `gridSize`.
+- **Copy-on-Write Published Presets (`HUD::HudLayoutEngine`)**: Mutations publish an immutable `std::shared_ptr<const PublishedPreset>` with pre-sorted `zOrder` indices and capability flags (`needsWorldActors`, `needsCompanions`, `needsBoss`), eliminating per-frame preset cloning and sorting.
+- **Double-Buffered Telemetry (`Game::GameTelemetry`)**: Alternates pre-allocated `buffers_[2]` across frames, separates fast per-frame vitals/target reads from 6-tick equipment/effects/binding evaluation and 20-tick world/XP metadata reads, and uses cached `DataBindingProvider` form lookups.
 - **Render-Thread INI Persistence**: `OverlayRenderer::SetEditorOpen(false)` sets an atomic `saveIniRequested_` flag; `ImGui::SaveIniSettingsToMemory` runs exclusively on the render thread and dispatches atomic disk write off-thread (`SaveUiIniAsync()`).
 - **Circular Ring DX11 Backend (`UI::FastImGuiDX11`)**: Single `WRITE_NO_OVERWRITE` vertex/index ring allocation (`262144` verts / `524288` indices), cached orthographic CB, `OMSetRenderTargets` invoked only on fallback RTV change, GS/HS/DS save skipped when unbound — minimizing interaction overhead with ENB `d3d11.dll` proxy and Community Shaders.
-- **Texture Cache (`HUD::TextureManager`)**: Initializes alongside DX11 ImGui backend; loads custom widget `.dds` (`DirectX::CreateDDSTextureFromFile`) and `.png`/`.jpg` (`DirectX::CreateWICTextureFromFile`) textures lazily once and caches `ID3D11ShaderResourceView*` + dimensions (`ImTextureID`) with negative caching for missing paths.
-- **SEH-Protected Engine Telemetry (`Game::GameTelemetry`, `Game::VanillaHudSuppressor`)**: All engine/Scaleform dereferences wrap `Utils::SafeStage` (`__try/__except`). `VanillaHudSuppressor` updates Scaleform `HUDMenu` `_visible` properties only on state transitions or new `HUDMenu` instances.
+- **Zero-Alloc Texture & Icon Caches (`HUD::TextureManager`, `HUD::IconRenderer`)**: `shared_mutex` + transparent `std::string_view` case-insensitive hash lookup + cached per-FormID and category icon resolution backed by procedural `ImDrawList` vector fallbacks.
+- **Cached Scaleform Handles (`Game::VanillaHudSuppressor`)**: Caches resolved `GFxValue` clips per `GFxMovieView*` and re-asserts `_visible = false` / `_alpha = 0` periodically against ActionScript resets without string path parsing.
+- **SEH-Protected Engine Access (`Utils::SafeStage`)**: All engine/Scaleform/VTable dereferences execute inside SEH guards (`__try/__except`).
 
 ## 3. Module Breakdown
 
 | Module | Single Responsibility |
 |---|---|
 | `Core/PatchGuard.h` | `VirtualQuery`-backed 5-byte `CALL` site validation for SKSE trampolines |
-| `Core/Config.*` | Atomic `EleriumUI.ini` config manager (`[Hotkeys]`, `[General]`, `[Editor]`, `[Window]`) + 400ms auto-save |
-| `Core/PerfMonitor.*`, `Core/MainTask.*` | Real FPS/DX11 timing metrics + `std::source_location` timed SKSE task dispatch |
-| `Core/SessionManager.*` | Editor open/close, pause (`Main::freezeTime`), save/load unlock, HUD toasts |
+| `Core/Config.*` | Atomic `EleriumUI.ini` config manager + lock-free fast-path atomics + 400ms auto-save |
+| `Core/PerfMonitor.*`, `Core/MainTask.*` | Real FPS, per-stage microsecond breakdown (Telemetry/3D/2D/Editor/DX11), `MainTask` dispatch |
+| `Core/SessionManager.*` | Editor open/close, pause (`Main::freezeTime`), save/load/revert resets, HUD toasts |
 | `Utils/SafeStage.h`, `FormUtils.*`, `KeyCodes.*` | SEH execution wrapper, UTF-8/atomic I/O, DirectInput/Mouse/Gamepad scancodes |
-| `Game/GameTelemetry.*` | Reads vitals, shout cooldown, heading/cell, target, stealth, active effects, equipment, clock/gold/carry, and `TESGlobal` custom bars |
-| `Game/VanillaHudSuppressor.*` | Non-destructive per-element `GFxValue` `_visible` control on `HUDMenu` (`_level0.HUDMovieBaseInstance`) |
-| `HUD/HudTypes.*` | Widget enums/configs, JSON serialization (`EleriumUI-Preset` v1), 9-point anchor & safe-zone geometry math |
-| `HUD/TextureManager.*` | Lazy DDS/WIC GPU texture loader & `ImTextureID` cache (`Microsoft::DirectXTK`) |
-| `HUD/HudLayoutEngine.*` | Active preset state, Undo/Redo stacks, built-in presets (`EleriumDefault`, `MinimalistCenter`, `UltrawideSafe`), JSON preset CRUD |
-| `HUD/HudCanvasRenderer.*` | Per-widget animation/phantom/fade evaluation, vector/textured `ImDrawList` rendering, drag/resize/snap-grid/guides editor overlay |
+| `Game/DataBindingProvider.*` | `TESGlobal` catalog + cached resolver, `ActorValue`, Survival presets, computed stats, stages |
+| `Game/CombatTracker.*` | `HandleHealthDamage` (`0x104`) vtable hooks, `TESHitEvent`/`ContainerChanged` sinks, 3D actor/boss/companion scan, popup physics |
+| `Game/GameTelemetry.*` | Double-buffered telemetry snapshot, `MenuOpenCloseEvent` bitmask, hand/magic/charge/poison/ammo inspection |
+| `Game/VanillaHudSuppressor.*` | Cached non-destructive `GFxValue` `_visible`/`_alpha` control on `HUDMenu` |
+| `HUD/HudTypes.*` | 21 widget enums, horizontal/vertical/radial/item/world HUD configs, JSON v2 (`v1`-compatible) |
+| `HUD/TextureManager.*` | Lazy DDS/WIC GPU texture loader & zero-alloc `shared_mutex` `ImTextureID` cache (`Microsoft::DirectXTK`) |
+| `HUD/IconRenderer.*` | Per-FormID & category texture resolver + 48 procedural vector item/magic/survival icons |
+| `HUD/BarPrimitives.*` | Horizontal/vertical/radial/chevron/skewed/segmented bar drawer, per-vertex gradients & 9-slice rendering |
+| `HUD/SkinManager.*` | Decoupled `SkinPack` JSON loader/saver + 5 built-in theme styles applied without moving layout |
+| `HUD/HudLayoutEngine.*` | CoW `PublishedPreset`, Undo/Redo (64 depth), 4 built-in presets, single-widget JSON export/import, cached preset list |
+| `HUD/WorldHudRenderer.*` | 3D world-to-screen `CameraProj`, floating enemy/ally/neutral bars, floating damage numbers, reticle hit marker |
+| `HUD/HudCanvasRenderer.*` | 2D modular widget canvas, animations/phantoms, Diamond Cross & icon views, WYSIWYG drag/8-handle resize |
 | `UI/FastImGuiDX11.*`, `OverlayRenderer.*` | Ring-buffered DX11 ImGui renderer, isolated ImGui context, merged `seguisym.ttf`, render-thread INI save |
-| `UI/HotkeyManager.*`, `Theme.h`, `Localization.*` | Input hook/suppression, EN-default + RU localization, Elerium Studio dark theme |
-| `UI/EditorWindow.*` | Studio window (`Widgets & Inspector`, `Vanilla HUD`, `Presets & Ultrawide`, `Settings & Perf`), compact mode, `[Window]` persistence |
+| `UI/HotkeyManager.*`, `Theme.h`, `Localization.*` | Input hook/suppression, EN-default + lock-free RU localization, Elerium Studio dark theme |
+| `UI/EditorWindow.*`, `UI/EditorPanels.*` | Studio UI (5 tabs), searchable `TESGlobal` picker, Survival stage editor, World HUD settings, performance profiler |
 
 ## 4. User Data Files (`Data\SKSE\Plugins\`)
 - `EleriumUI.ini` — hotkeys (`F8` editor), language (`en` default), active preset, grid/guides, `[Window]` geometry.
 - `EleriumUI\EleriumUI_UI.ini` — ImGui internal layout cache.
-- `EleriumUI\Presets\<PresetName>.json` — portable HUD layout/style/visibility/suppression presets.
-- `EleriumUI\Textures\` — user-supplied `.png` / `.dds` backgrounds, frames, and icons.
+- `EleriumUI\Presets\<PresetName>.json` — portable HUD layout/style/visibility/world-HUD/suppression presets.
+- `EleriumUI\Skins\<SkinName>.json` — decoupled visual style & color/texture packs.
+- `EleriumUI\Textures\` — user-supplied `.png` / `.dds` backgrounds and 9-slice frames.
+- `EleriumUI\Icons\` — custom `.png` / `.dds` category icons (`sword.png`, `magic_fire.png`, etc.) or FormID thumbnails (`form_<plugin>_<localFormID:08X>.png`).
