@@ -1,0 +1,18 @@
+# Build artifacts & IDE
+build/
+out/
+.vs/
+CMakeUserPresets.json
+*.user
+*.suo
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+*.tlog
+*.log
+*.tmp
+*.bak
+*.rar
+*.zip
