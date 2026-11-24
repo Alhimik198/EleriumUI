@@ -106,6 +106,8 @@ namespace Elerium::Game
 			pendingLoots_.clear();
 			recentHits_.fill({});
 			recentHitCursor_ = 0;
+			pinnedBossFormId_ = 0;
+			pinnedBossLabel_.clear();
 		}
 		{
 			std::scoped_lock lk(stateMutex_);
@@ -116,6 +118,8 @@ namespace Elerium::Game
 			notifications_.clear();
 			hitMarker_ = {};
 		}
+		hasBossFast_.store(false, std::memory_order_release);
+		hasCompanionsFast_.store(false, std::memory_order_release);
 		losCache_.clear();
 		lastHpMap_.clear();
 	}
@@ -296,10 +300,28 @@ namespace Elerium::Game
 		// 1. Drain pending damage & loot queues quickly
 		std::vector<PendingDamageEvent> newDamages;
 		std::vector<LootNotification>   newLoots;
+		RE::FormID                      pinnedBossId = 0;
+		std::string                     pinnedBossLbl;
 		{
 			std::scoped_lock lk(pendingMutex_);
 			if (!pendingDamages_.empty()) newDamages.swap(pendingDamages_);
 			if (!pendingLoots_.empty()) newLoots.swap(pendingLoots_);
+			pinnedBossId = pinnedBossFormId_;
+			pinnedBossLbl = pinnedBossLabel_;
+		}
+
+		// 1b. Resolve targetFormId coordinates for external damage events even when actor scanning is off
+		if (!newDamages.empty()) {
+			Utils::SafeStage("CombatTracker.ResolveExtDamage", 0, [&]() {
+				for (auto& ev : newDamages) {
+					if (ev.fromExternalApi && !ev.screenSpaceDemo && ev.targetId != 0 &&
+						ev.worldPos.x == 0.0f && ev.worldPos.y == 0.0f && ev.worldPos.z == 0.0f) {
+						if (auto* ta = RE::TESForm::LookupByID<RE::Actor>(ev.targetId); ta) {
+							ev.worldPos = ComputeActorTorsoWorldPos(ta);
+						}
+					}
+				}
+			});
 		}
 
 		// 2. Scan ProcessLists high actors if any consumer needs them
@@ -317,6 +339,26 @@ namespace Elerium::Game
 				const auto  playerPos = player->GetPosition();
 				const float maxD2 = a_cfg.enemyBars.maxDistance * a_cfg.enemyBars.maxDistance;
 				float       bestBossScore = -1.0f;
+
+				if (a_collectBoss && pinnedBossId != 0) {
+					if (auto* pa = RE::TESForm::LookupByID<RE::Actor>(pinnedBossId); pa && !pa->IsDisabled() && !pa->IsDead()) {
+						if (const auto* pav = pa->AsActorValueOwner(); pav) {
+							WorldActorInfo b;
+							b.formId = pinnedBossId;
+							b.name = pinnedBossLbl.empty() ? FormUtils::GetDisplayName(pa) : pinnedBossLbl;
+							b.level = pa->GetLevel();
+							b.hpCur = std::max(0.0f, pav->GetActorValue(RE::ActorValue::kHealth));
+							b.hpMax = std::max(1.0f, pa->GetActorValueMax(RE::ActorValue::kHealth));
+							b.isHostile = pa->IsHostileToActor(player);
+							b.isInCombat = pa->IsInCombat();
+							b.isBoss = true;
+							b.isCrosshairTarget = (pinnedBossId == a_crosshairTargetId);
+							b.distance = playerPos.GetDistance(pa->GetPosition());
+							scannedBoss = std::move(b);
+							bestBossScore = 1.0e9f;
+						}
+					}
+				}
 
 				for (const auto& handle : pl->highActorHandles) {
 					const auto actorPtr = handle.get();
@@ -468,6 +510,8 @@ namespace Elerium::Game
 			worldActors_ = std::move(scannedWorld);
 			companions_ = std::move(scannedCompanions);
 			activeBoss_ = std::move(scannedBoss);
+			hasBossFast_.store(activeBoss_.has_value(), std::memory_order_release);
+			hasCompanionsFast_.store(!companions_.empty(), std::memory_order_release);
 		}
 
 		auto nextRandFloat = [&]() -> float {
@@ -483,7 +527,7 @@ namespace Elerium::Game
 				hitMarker_.isKill = ev.killed;
 			}
 			if (!a_cfg.floatingDamage.enabled) continue;
-			if (ev.kind != DamageKind::Heal) {
+			if (!ev.fromExternalApi && ev.kind != DamageKind::Heal) {
 				if (ev.isPlayerTarget && !a_cfg.floatingDamage.showPlayerTaken) continue;
 				if (!ev.isPlayerTarget && ev.playerDealt && !a_cfg.floatingDamage.showPlayerDealt) continue;
 				if (!ev.isPlayerTarget && !ev.playerDealt && !a_cfg.floatingDamage.showNpcVsNpc) continue;
@@ -519,6 +563,7 @@ namespace Elerium::Game
 			p.durationSec = a_cfg.floatingDamage.durationSec;
 			p.isCrit = ev.isCrit;
 			p.isPlayerTarget = ev.isPlayerTarget;
+			p.screenSpaceDemo = ev.screenSpaceDemo;
 			p.velX = (nextRandFloat() - 0.5f) * 2.0f * a_cfg.floatingDamage.spreadX;
 			p.velY = a_cfg.floatingDamage.initialSpeedY * (0.85f + 0.30f * nextRandFloat());
 			p.offsetX = (nextRandFloat() - 0.5f) * 14.0f;
@@ -590,6 +635,77 @@ namespace Elerium::Game
 			popups_.push_back(p);
 		}
 		hitMarker_ = { 0.22f, 0.22f, true, false };
+	}
+
+	void CombatTracker::PushExternalNotification(
+		std::string  a_text,
+		std::int32_t a_count,
+		HUD::IconId  a_icon,
+		float        a_durationSec)
+	{
+		if (a_text.empty()) return;
+		LootNotification ln;
+		ln.text = std::move(a_text);
+		ln.count = std::max<std::int32_t>(1, a_count);
+		ln.icon = a_icon;
+		ln.durationSec = std::clamp(a_durationSec, 0.5f, 30.0f);
+
+		std::scoped_lock lk(pendingMutex_);
+		if (pendingLoots_.size() < 24) {
+			pendingLoots_.push_back(std::move(ln));
+		}
+	}
+
+	void CombatTracker::SpawnExternalDamage(
+		RE::NiPoint3 a_worldPos,
+		float        a_amount,
+		DamageKind   a_kind,
+		bool         a_isCrit,
+		RE::FormID   a_targetId)
+	{
+		HUD::IconId ico = HUD::IconId::Sword;
+		switch (a_kind) {
+		case DamageKind::Fire: ico = HUD::IconId::MagicFire; break;
+		case DamageKind::Frost: ico = HUD::IconId::MagicFrost; break;
+		case DamageKind::Shock: ico = HUD::IconId::MagicShock; break;
+		case DamageKind::Poison: ico = HUD::IconId::Poison; break;
+		case DamageKind::Magic: ico = HUD::IconId::MagicConjur; break;
+		case DamageKind::Heal: ico = HUD::IconId::MagicRestore; break;
+		case DamageKind::Sneak: ico = HUD::IconId::Dagger; break;
+		case DamageKind::Blocked: ico = HUD::IconId::Shield; break;
+		case DamageKind::PlayerTaken: ico = HUD::IconId::Health; break;
+		default: ico = HUD::IconId::Sword; break;
+		}
+
+		PendingDamageEvent ev{};
+		ev.worldPos = a_worldPos;
+		ev.targetId = a_targetId;
+		ev.amount = a_amount;
+		ev.kind = a_kind;
+		ev.icon = ico;
+		ev.isCrit = a_isCrit;
+		ev.isPlayerTarget = (a_kind == DamageKind::PlayerTaken);
+		ev.fromExternalApi = true;
+		ev.screenSpaceDemo = (a_targetId == 0 && a_worldPos.x == 0.0f && a_worldPos.y == 0.0f && a_worldPos.z == 0.0f);
+
+		std::scoped_lock lk(pendingMutex_);
+		if (pendingDamages_.size() < 64) {
+			pendingDamages_.push_back(std::move(ev));
+		}
+	}
+
+	void CombatTracker::SetPinnedBossActor(RE::FormID a_formId, std::string a_labelOverride)
+	{
+		std::scoped_lock lk(pendingMutex_);
+		pinnedBossFormId_ = a_formId;
+		pinnedBossLabel_ = std::move(a_labelOverride);
+	}
+
+	void CombatTracker::ClearPinnedBossActor()
+	{
+		std::scoped_lock lk(pendingMutex_);
+		pinnedBossFormId_ = 0;
+		pinnedBossLabel_.clear();
 	}
 
 	std::vector<WorldActorInfo> CombatTracker::GetWorldActorsCopy() const

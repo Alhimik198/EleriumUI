@@ -1,4 +1,5 @@
 #include "Game/GameTelemetry.h"
+#include "Game/CombatTracker.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
 
@@ -249,7 +250,7 @@ namespace Elerium::Game
 		return info;
 	}
 
-	void GameTelemetry::CollectOnMainThread(const HUD::HudPreset& a_preset)
+	void GameTelemetry::CollectOnMainThread(const HUD::HudPreset& a_preset, bool a_editorOpen)
 	{
 		const int backIdx = 1 - frontIdx_.load(std::memory_order_acquire);
 		HudTelemetrySnapshot& snap = buffers_[backIdx];
@@ -492,6 +493,22 @@ namespace Elerium::Game
 				}
 			}
 			snap.widgetBindings = cachedBindings_;
+
+			// Evaluate Boolean Condition Groups (every tick while Studio is open for live UI feedback, else every 4 ticks)
+			if (a_editorOpen || (tick % 4) == 0) {
+				cachedConditions_.clear();
+				auto*       ce = ConditionEvaluator::GetSingleton();
+				const bool  hasBoss = CombatTracker::GetSingleton()->HasBossFast();
+				const bool  hasComp = CombatTracker::GetSingleton()->HasCompanionsFast();
+				for (const auto& w : a_preset.widgets) {
+					if (!w.enabled && !a_editorOpen) continue;
+					if (w.visibility.conditions.enabled && !w.visibility.conditions.clauses.empty()) {
+						cachedConditions_.emplace(w.id,
+							ce->EvaluateGroup(player, w.visibility.conditions, snap, hasBoss, hasComp));
+					}
+				}
+			}
+			snap.widgetConditions = cachedConditions_;
 		});
 
 		frontIdx_.store(backIdx, std::memory_order_release);

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0] - 2026-11-24
+### Added
+- **Public C++ SDK (`EleriumAPI.h` + `API::EleriumApiServer`)**:
+  - Standalone ABI-safe C++17+ interface `EleriumAPI::IVersion1` accessible via SKSE Messaging (`kMessageRequestAPI = 'ELUI'`) and exported `Elerium_RequestPluginAPI` entry point.
+  - Supports third-party registration & live updates of custom widgets (`WidgetKind::ExternalPluginWidget = 21` inside preset JSONs), dynamic values/labels/colors/visibility, `NotificationFeed` push events, `SpawnFloatingDamage`, and `PinBossActor`.
+  - Added live SDK inspector & interactive **Demo SDK Widget / Event** test triggers in **Settings & Perf**, plus `docs/SDK_GUIDE.md`.
+- **Extended Compass with 3D Quest, Waypoint, Location & Hostile Markers (`Game::CompassTracker`, `HUD::CompassRenderer`)**:
+  - Reads active quest targets (`PlayerCharacter::GetQuestTargets()` / `GetQuestTargetsLock()` + matched displayed `BGSQuestObjective` text and teleport doors), player custom map waypoint (`playerMapMarker`), discovered/undiscovered `currentMapMarkers` (`ExtraMapMarker`), and in-combat hostile/boss actors.
+  - Renders distinct vector glyphs per category & `MARKER_TYPE`, elevation up/down indicators (`deltaZ`), distance in meters, and focused quest objective / location subtitles under the compass strip.
+  - Added `CompassOptions` inspector panel and preset JSON schema v3 persistence (backwards-compatible with v1/v2).
+- **Boolean Condition Engine (`Game::ConditionEvaluator`)**:
+  - Multi-clause `AND`/`OR` + `NOT` condition builder (`ConditionGroup`) inside `VisibilityRule` with 17 condition types: Combat, WeaponDrawn, Sneaking, Swimming, Underwater, Mounted, Sprinting, Target/Boss/Companion state, `HasPerk`, `HasSpell`, `HasEquippedForm`, `EquippedWeaponCategory`, `ActorValueCompare`, `GlobalCompare`, and `HasKeywordOnPlayer`.
+  - Real-time green/crimson `[PASS]`/`[FAIL]` and per-clause `[T]`/`[F]` indicators in Studio Inspector + cached form resolution.
+- **Character & Combat-Build Auto-Profiles (`Game::ProfileAutoSwitcher`)**:
+  - Persistent `Data\SKSE\Plugins\EleriumUI\AutoProfiles.json` mapping individual characters (`Bind Current Preset to Character`) and debounced combat builds (`Exploration`, `Melee`, `Archer`, `Mage`, `Stealth`, `Beastform`) to presets — paused cleanly while Studio Editor is open.
+  - Two new built-in showcase presets: `MageArcane` and `StealthArcher` (demonstrating boolean weapon-category visibility conditions).
+
 ## [0.2.0] - 2026-11-24
 ### Added
 - **21 Modular Widgets & Flexible Orientations**:

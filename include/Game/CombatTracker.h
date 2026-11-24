@@ -115,12 +115,20 @@ namespace Elerium::Game
 
 		void SpawnPreviewDamageBurst();
 
+		// Public SDK bridges (thread-safe)
+		void PushExternalNotification(std::string a_text, std::int32_t a_count, HUD::IconId a_icon, float a_durationSec);
+		void SpawnExternalDamage(RE::NiPoint3 a_worldPos, float a_amount, DamageKind a_kind, bool a_isCrit, RE::FormID a_targetId);
+		void SetPinnedBossActor(RE::FormID a_formId, std::string a_labelOverride);
+		void ClearPinnedBossActor();
+
 		std::vector<WorldActorInfo>      GetWorldActorsCopy() const;
 		std::vector<CompanionInfo>       GetCompanionsCopy() const;
 		std::optional<WorldActorInfo>    GetActiveBossCopy() const;
 		std::vector<FloatingDamagePopup> GetPopupsCopy() const;
 		std::vector<LootNotification>    GetNotificationsCopy() const;
 		HitMarkerState                   GetHitMarkerState() const noexcept;
+		bool                             HasBossFast() const noexcept { return hasBossFast_.load(std::memory_order_acquire); }
+		bool                             HasCompanionsFast() const noexcept { return hasCompanionsFast_.load(std::memory_order_acquire); }
 
 		RE::BSEventNotifyControl ProcessEvent(
 			const RE::TESHitEvent*                    a_event,
@@ -157,6 +165,8 @@ namespace Elerium::Game
 			bool         isPlayerTarget{ false };
 			bool         playerDealt{ false };
 			bool         killed{ false };
+			bool         fromExternalApi{ false };
+			bool         screenSpaceDemo{ false };
 		};
 
 		struct RecentHitRecord
@@ -200,5 +210,11 @@ namespace Elerium::Game
 		std::unordered_map<RE::FormID, float>          lastHpMap_;
 		std::uint64_t                                  tickCounter_{ 0 };
 		std::uint32_t                                  rngSeed_{ 0x9E3779B9u };
+
+		// Optional external SDK pinned boss override (guarded by pendingMutex_)
+		RE::FormID        pinnedBossFormId_{ 0 };
+		std::string       pinnedBossLabel_;
+		std::atomic<bool> hasBossFast_{ false };
+		std::atomic<bool> hasCompanionsFast_{ false };
 	};
 }

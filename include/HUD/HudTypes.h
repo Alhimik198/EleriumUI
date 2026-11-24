@@ -38,7 +38,8 @@ namespace Elerium::HUD
 		EquipSlotWidget,
 		CompanionBars,
 		BossBar,
-		NotificationFeed
+		NotificationFeed,
+		ExternalPluginWidget = 21
 	};
 
 	enum class FillDirection : std::uint8_t
@@ -169,6 +170,86 @@ namespace Elerium::HUD
 		StageAndValue
 	};
 
+	enum class ConditionKind : std::uint8_t
+	{
+		InCombat = 0,
+		WeaponDrawn,
+		Sneaking,
+		Swimming,
+		Underwater,
+		OnMount,
+		Sprinting,
+		HasTarget,
+		HasBoss,
+		HasCompanions,
+		HasPerk,
+		HasSpell,
+		HasEquippedForm,
+		EquippedWeaponCategory,
+		ActorValueCompare,
+		GlobalCompare,
+		HasKeywordOnPlayer
+	};
+
+	enum class CompareOp : std::uint8_t
+	{
+		Greater = 0,
+		GreaterEq,
+		Less,
+		LessEq,
+		Equal,
+		NotEqual
+	};
+
+	enum class WeaponCategory : std::uint8_t
+	{
+		AnyMelee = 0,
+		OneHanded,
+		TwoHanded,
+		BowOrCrossbow,
+		Spell,
+		Staff,
+		Shield,
+		Unarmed
+	};
+
+	struct ConditionClause
+	{
+		ConditionKind  kind{ ConditionKind::InCombat };
+		bool           negate{ false };
+		CompareOp      op{ CompareOp::GreaterEq };
+		float          compareValue{ 0.0f };
+		std::uint32_t  actorValueId{ 24 };  // RE::ActorValue::kHealth
+		WeaponCategory weaponCat{ WeaponCategory::AnyMelee };
+		std::string    formSpec;
+	};
+
+	struct ConditionGroup
+	{
+		bool                         enabled{ false };
+		bool                         matchAll{ true };  // true = AND, false = OR
+		std::vector<ConditionClause> clauses;
+	};
+
+	struct CompassOptions
+	{
+		float fovDeg{ 150.0f };
+		bool  showQuestMarkers{ true };
+		bool  showCustomWaypoint{ true };
+		bool  showLocations{ true };
+		bool  showUndiscoveredLocations{ true };
+		bool  showEnemies{ true };
+		bool  showDistanceMeters{ true };
+		bool  showElevationArrows{ true };
+		bool  showFocusedObjective{ true };
+		float maxLocationDistance{ 12000.0f };
+		float maxEnemyDistance{ 3500.0f };
+		float iconScale{ 1.0f };
+		int   maxMarkers{ 24 };
+
+		bool operator==(const CompassOptions&) const = default;
+	};
+
 	struct VisibilityRule
 	{
 		VisibilityMode mode{ VisibilityMode::Always };
@@ -179,6 +260,7 @@ namespace Elerium::HUD
 		float          fadeInSpeed{ 8.0f };
 		float          fadeOutSpeed{ 3.0f };
 		float          thresholdPct{ 0.75f };
+		ConditionGroup conditions{};
 	};
 
 	struct WidgetStyle
@@ -377,6 +459,9 @@ namespace Elerium::HUD
 
 		DataSourceBinding dataBinding{};
 		ItemWidgetOptions itemOpts{};
+		CompassOptions    compassOpts{};
+		std::string       externalPlugin;
+		std::string       externalKey;
 	};
 
 	struct HudPreset
@@ -423,6 +508,9 @@ namespace Elerium::HUD
 	const char* SurvivalPresetName(SurvivalPreset a_preset);
 	const char* ComputedStatName(ComputedStatKind a_stat);
 	const char* ValueFormatName(ValueFormat a_fmt);
+	const char* ConditionKindName(ConditionKind a_kind);
+	const char* CompareOpName(CompareOp a_op);
+	const char* WeaponCategoryName(WeaponCategory a_cat);
 
 	double         RoundFloatJson(float a_v);
 	nlohmann::json ColorToJson(const ImVec4& a_c);

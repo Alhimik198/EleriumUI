@@ -280,7 +280,7 @@ namespace Elerium::UI
 			HUD::WidgetKind::EquipmentSummary, HUD::WidgetKind::EquipSlotWidget,
 			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed,
 			HUD::WidgetKind::ActorValueBar, HUD::WidgetKind::SurvivalBar, HUD::WidgetKind::WeaponChargeBar,
-			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats
+			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats, HUD::WidgetKind::ExternalPluginWidget
 		};
 
 		ImGui::SetNextItemWidth(175.0f);
@@ -476,6 +476,18 @@ namespace Elerium::UI
 				}
 			}
 
+			if (edited.kind == HUD::WidgetKind::CompassStrip) {
+				if (ImGui::CollapsingHeader(Tr("Extended Compass & Markers", "Расширенный компас и метки"), ImGuiTreeNodeFlags_DefaultOpen)) {
+					EditorPanels::RenderCompassOptionsInspector(edited, dirtyEdit);
+				}
+			}
+
+			if (edited.kind == HUD::WidgetKind::ExternalPluginWidget) {
+				if (ImGui::CollapsingHeader(Tr("External Plugin Binding", "Внешний плагин (SDK)"), ImGuiTreeNodeFlags_DefaultOpen)) {
+					EditorPanels::RenderExternalWidgetInspector(edited, dirtyEdit);
+				}
+			}
+
 			if (ImGui::CollapsingHeader(Tr("Dynamic Visibility & Data", "Видимость и Данные"), ImGuiTreeNodeFlags_DefaultOpen)) {
 				int vIdx = static_cast<int>(edited.visibility.mode);
 				if (ImGui::BeginCombo(Tr("Show Condition", "Условие показа"), HUD::VisibilityModeName(edited.visibility.mode))) {
@@ -506,6 +518,7 @@ namespace Elerium::UI
 				    edited.kind == HUD::WidgetKind::WeaponChargeBar) {
 					EditorPanels::RenderDataBindingInspector(edited, dirtyEdit);
 				}
+				EditorPanels::RenderConditionBuilderInspector(edited, dirtyEdit);
 			}
 		}
 		ImGui::EndChild();
@@ -669,5 +682,8 @@ namespace Elerium::UI
 			Core::ConfigManager::GetSingleton()->Save();
 			Core::SessionManager::GetSingleton()->SetStatusToast(Tr("Saved EleriumUI.ini", "EleriumUI.ini сохранён"));
 		}
+
+		ImGui::Separator();
+		EditorPanels::RenderExternalApiPanel();
 	}
 }

@@ -1,10 +1,12 @@
 #include "PCH.h"
 
+#include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "Game/CombatTracker.h"
 #include "Game/DataBindingProvider.h"
 #include "Game/GameTelemetry.h"
+#include "Game/ProfileAutoSwitcher.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/SkinManager.h"
 #include "UI/HotkeyManager.h"
@@ -49,6 +51,7 @@ namespace
 				Elerium::Core::ConfigManager::GetSingleton()->Load();
 				Elerium::HUD::SkinManager::GetSingleton()->EnsureBuiltInSkinsExist();
 				Elerium::HUD::HudLayoutEngine::GetSingleton()->LoadActivePresetFromConfig();
+				Elerium::Game::ProfileAutoSwitcher::GetSingleton()->Load();
 				Elerium::UI::HotkeyManager::GetSingleton()->Install();
 				break;
 
@@ -113,6 +116,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	if (!messaging || !messaging->RegisterListener(MessageHandler)) {
 		logger::error("[Lifecycle] Failed to register SKSE messaging listener.");
 		return false;
+	}
+	if (!messaging->RegisterListener(nullptr, Elerium::API::EleriumApiServer::HandlePluginMessage)) {
+		logger::warn("[Lifecycle] Wildcard SKSE plugin API listener unsupported on this SKSE build; direct DLL API still active.");
 	}
 
 	return true;

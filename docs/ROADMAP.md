@@ -16,11 +16,13 @@
 - **`WorldHudRenderer` (`CameraProj`)**: World-to-screen projection with distance scaling, vertical anti-overlap stacking, boss/level color-coding, and optional MP/SP sub-bars.
 - **`CombatTracker`**: `Actor::HandleHealthDamage` (`0x104`) vtable hooks + `TESHitEvent` classification for physical, crit, sneak, power attack, blocked, elemental (`Fire`/`Frost`/`Shock`/`Poison`/`Magic`), healing, and player-taken floating numbers with ballistic arc physics, DoT aggregation, and reticle hit/crit/kill markers + `BossBar` & `CompanionBars`.
 
-## Phase 4: Public `EleriumAPI.h` C++ SDK & Expression Rules (v0.3.0)
-- Export SKSE messaging API (`EleriumAPI.h`) modeled after `TrueHUDAPI.h` and `SKSEMenuFramework`, allowing third-party SKSE plugins to register live widgets, custom progress meters, and status badges directly inside Elerium's WYSIWYG layout studio.
-- Multi-condition boolean rules (`AND`/`OR` combinations of `Perk`, `Spell`, `FormID`, `ActorValue`, `TESGlobal`) in JSON without writing C++.
-- Compass world/quest marker projection along `CompassStrip` (inspired by `Compass Navigation Overhaul`).
+## Phase 4: Public `EleriumAPI.h` C++ SDK, Extended Compass & Boolean Rule Engine (v0.3.0 — Implemented)
+- Exported ABI-safe SKSE messaging + direct DLL API (`EleriumAPI::IVersion1` / `Elerium_RequestPluginAPI`), allowing third-party SKSE plugins to register live widgets (`ExternalPluginWidget`), push notifications, spawn floating damage numbers, and pin boss bars (`docs/SDK_GUIDE.md`).
+- Multi-clause boolean visibility engine (`AND`/`OR`/`NOT`) supporting 17 condition primitives (`HasPerk`, `HasSpell`, `HasEquippedForm`, `EquippedWeaponCategory`, `ActorValueCompare`, `GlobalCompare`, `HasKeywordOnPlayer`, combat/stance states) with live evaluation badges in Studio.
+- Extended compass (`CompassTracker` + `CompassRenderer`) projecting active quest targets/doors, custom waypoints, discovered/undiscovered `MARKER_TYPE` locations, hostile NPCs, elevation arrows, distance meters, and focused objective titles.
+- Character & debounced combat-build auto-profile switcher (`ProfileAutoSwitcher` -> `AutoProfiles.json`) plus `MageArcane` & `StealthArcher` showcase presets.
 
 ## Phase 5: Full Gamepad Studio Navigation & Modpack Sharing UX (v0.4.0)
-- Gamepad D-pad / analog stick cursor movement and snapping inside the Visual Editor.
-- Per-character / per-save auto-profile binding and preset diff/partial merge browser (`Presets\*.json` inside MO2 mods/BSAs).
+- Gamepad D-pad / analog stick cursor movement, selection, and snapping inside the Visual Editor.
+- Preset diff/partial merge browser & Modpack import wizard (`Presets\*.json` inside MO2 mods/BSAs).
+- Interactive widget animations (bounce/shake/glow triggers on heal/crit/low-resource) and multi-line custom text templates (`{hp}`, `{armor}`, `{gold}`, `{global:EDID}`).

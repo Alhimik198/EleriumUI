@@ -67,27 +67,33 @@ namespace Elerium::Game
 			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable09), "Custom Variable09 (Mod AV)", "ModVars", 0.0f, 100.0f },
 			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable10), "Custom Variable10 (Mod AV)", "ModVars", 0.0f, 100.0f }
 		};
+	}
 
-		RE::TESForm* LookupFormBySpec(std::string_view a_spec)
-		{
-			const std::string clean = FormUtils::Trim(a_spec);
-			if (clean.empty()) return nullptr;
+	RE::TESForm* DataBindingProvider::LookupFormBySpec(std::string_view a_spec)
+	{
+		const std::string clean = FormUtils::Trim(a_spec);
+		if (clean.empty()) return nullptr;
 
-			const auto pipe = clean.find('|');
-			if (pipe != std::string::npos) {
-				const std::string modName = FormUtils::Trim(std::string_view(clean).substr(0, pipe));
-				std::string       idStr = FormUtils::Trim(std::string_view(clean).substr(pipe + 1));
-				if (idStr.starts_with("0x") || idStr.starts_with("0X")) idStr.erase(0, 2);
-				try {
-					const auto rawId = static_cast<RE::FormID>(std::stoul(idStr, nullptr, 16));
-					if (auto* dh = RE::TESDataHandler::GetSingleton(); dh) {
-						return dh->LookupForm(rawId, modName);
-					}
-				} catch (...) {}
-				return nullptr;
-			}
-			return RE::TESForm::LookupByEditorID(clean);
+		const auto pipe = clean.find('|');
+		if (pipe != std::string::npos) {
+			const std::string modName = FormUtils::Trim(std::string_view(clean).substr(0, pipe));
+			std::string       idStr = FormUtils::Trim(std::string_view(clean).substr(pipe + 1));
+			if (idStr.starts_with("0x") || idStr.starts_with("0X")) idStr.erase(0, 2);
+			try {
+				const auto rawId = static_cast<RE::FormID>(std::stoul(idStr, nullptr, 16));
+				if (auto* dh = RE::TESDataHandler::GetSingleton(); dh) {
+					return dh->LookupForm(rawId, modName);
+				}
+			} catch (...) {}
+			return nullptr;
 		}
+		if (clean.starts_with("0x") || clean.starts_with("0X")) {
+			try {
+				const auto rawId = static_cast<RE::FormID>(std::stoul(clean.substr(2), nullptr, 16));
+				return RE::TESForm::LookupByID(rawId);
+			} catch (...) {}
+		}
+		return RE::TESForm::LookupByEditorID(clean);
 	}
 
 	DataBindingProvider* DataBindingProvider::GetSingleton()

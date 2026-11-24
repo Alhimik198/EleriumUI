@@ -277,6 +277,7 @@ namespace Elerium::HUD
 		case WidgetKind::CompanionBars: return "Companion / Summon Bars";
 		case WidgetKind::BossBar: return "Boss Health Bar";
 		case WidgetKind::NotificationFeed: return "Loot / Event Feed";
+		case WidgetKind::ExternalPluginWidget: return "External Plugin Widget";
 		}
 		return "Widget";
 	}
@@ -455,6 +456,58 @@ namespace Elerium::HUD
 		return "Auto";
 	}
 
+	const char* ConditionKindName(ConditionKind a_kind)
+	{
+		switch (a_kind) {
+		case ConditionKind::InCombat: return "Player In Combat";
+		case ConditionKind::WeaponDrawn: return "Weapon / Magic Drawn";
+		case ConditionKind::Sneaking: return "Player Sneaking";
+		case ConditionKind::Swimming: return "Player Swimming";
+		case ConditionKind::Underwater: return "Player Underwater";
+		case ConditionKind::OnMount: return "Player On Mount";
+		case ConditionKind::Sprinting: return "Player Sprinting";
+		case ConditionKind::HasTarget: return "Has Crosshair / Combat Target";
+		case ConditionKind::HasBoss: return "Has Active Boss";
+		case ConditionKind::HasCompanions: return "Has Companions / Summons";
+		case ConditionKind::HasPerk: return "Has Perk (EDID / FormID)";
+		case ConditionKind::HasSpell: return "Knows Spell (EDID / FormID)";
+		case ConditionKind::HasEquippedForm: return "Has Equipped Item/Spell (EDID / FormID)";
+		case ConditionKind::EquippedWeaponCategory: return "Equipped Weapon / Hand Category";
+		case ConditionKind::ActorValueCompare: return "ActorValue Comparison";
+		case ConditionKind::GlobalCompare: return "TESGlobal Comparison";
+		case ConditionKind::HasKeywordOnPlayer: return "Player / Race Has Keyword";
+		}
+		return "Player In Combat";
+	}
+
+	const char* CompareOpName(CompareOp a_op)
+	{
+		switch (a_op) {
+		case CompareOp::Greater: return ">";
+		case CompareOp::GreaterEq: return ">=";
+		case CompareOp::Less: return "<";
+		case CompareOp::LessEq: return "<=";
+		case CompareOp::Equal: return "==";
+		case CompareOp::NotEqual: return "!=";
+		}
+		return ">=";
+	}
+
+	const char* WeaponCategoryName(WeaponCategory a_cat)
+	{
+		switch (a_cat) {
+		case WeaponCategory::AnyMelee: return "Any Melee Weapon";
+		case WeaponCategory::OneHanded: return "One-Handed Weapon";
+		case WeaponCategory::TwoHanded: return "Two-Handed Weapon";
+		case WeaponCategory::BowOrCrossbow: return "Bow or Crossbow";
+		case WeaponCategory::Spell: return "Equipped Spell";
+		case WeaponCategory::Staff: return "Equipped Staff";
+		case WeaponCategory::Shield: return "Equipped Shield";
+		case WeaponCategory::Unarmed: return "Unarmed";
+		}
+		return "Any Melee Weapon";
+	}
+
 	WidgetRect ComputeWidgetRect(
 		const HudWidgetConfig& a_w,
 		ImVec2                 a_displaySize,
@@ -500,6 +553,19 @@ namespace Elerium::HUD
 
 		const std::string& edidOut = !a_w.dataBinding.globalEdid.empty() ? a_w.dataBinding.globalEdid : a_w.customGlobalEdid;
 
+		nlohmann::json clausesArr = nlohmann::json::array();
+		for (const auto& cl : a_w.visibility.conditions.clauses) {
+			clausesArr.push_back({
+				{ "kind", static_cast<int>(cl.kind) },
+				{ "negate", cl.negate },
+				{ "op", static_cast<int>(cl.op) },
+				{ "compareValue", RoundFloatJson(cl.compareValue) },
+				{ "actorValueId", cl.actorValueId },
+				{ "weaponCat", static_cast<int>(cl.weaponCat) },
+				{ "formSpec", cl.formSpec }
+			});
+		}
+
 		return {
 			{ "id", a_w.id },
 			{ "label", a_w.label },
@@ -519,6 +585,8 @@ namespace Elerium::HUD
 			{ "customGlobalEdid", edidOut },
 			{ "customMin", RoundFloatJson(a_w.dataBinding.minVal) },
 			{ "customMax", RoundFloatJson(a_w.dataBinding.maxVal) },
+			{ "externalPlugin", a_w.externalPlugin },
+			{ "externalKey", a_w.externalKey },
 			{ "visibility", {
 				{ "mode", static_cast<int>(a_w.visibility.mode) },
 				{ "hideInMenus", a_w.visibility.hideInMenus },
@@ -527,7 +595,12 @@ namespace Elerium::HUD
 				{ "maxOpacity", RoundFloatJson(a_w.visibility.maxOpacity) },
 				{ "fadeInSpeed", RoundFloatJson(a_w.visibility.fadeInSpeed) },
 				{ "fadeOutSpeed", RoundFloatJson(a_w.visibility.fadeOutSpeed) },
-				{ "thresholdPct", RoundFloatJson(a_w.visibility.thresholdPct) }
+				{ "thresholdPct", RoundFloatJson(a_w.visibility.thresholdPct) },
+				{ "conditions", {
+					{ "enabled", a_w.visibility.conditions.enabled },
+					{ "matchAll", a_w.visibility.conditions.matchAll },
+					{ "clauses", std::move(clausesArr) }
+				}}
 			}},
 			{ "style", {
 				{ "fillColorStart", ColorToJson(a_w.style.fillColorStart) },
@@ -582,6 +655,21 @@ namespace Elerium::HUD
 				{ "showSchoolTag", a_w.itemOpts.showSchoolTag },
 				{ "showWeaponType", a_w.itemOpts.showWeaponType },
 				{ "customIconPath", a_w.itemOpts.customIconPath }
+			}},
+			{ "compassOpts", {
+				{ "fovDeg", RoundFloatJson(a_w.compassOpts.fovDeg) },
+				{ "showQuestMarkers", a_w.compassOpts.showQuestMarkers },
+				{ "showCustomWaypoint", a_w.compassOpts.showCustomWaypoint },
+				{ "showLocations", a_w.compassOpts.showLocations },
+				{ "showUndiscoveredLocations", a_w.compassOpts.showUndiscoveredLocations },
+				{ "showEnemies", a_w.compassOpts.showEnemies },
+				{ "showDistanceMeters", a_w.compassOpts.showDistanceMeters },
+				{ "showElevationArrows", a_w.compassOpts.showElevationArrows },
+				{ "showFocusedObjective", a_w.compassOpts.showFocusedObjective },
+				{ "maxLocationDistance", RoundFloatJson(a_w.compassOpts.maxLocationDistance) },
+				{ "maxEnemyDistance", RoundFloatJson(a_w.compassOpts.maxEnemyDistance) },
+				{ "iconScale", RoundFloatJson(a_w.compassOpts.iconScale) },
+				{ "maxMarkers", a_w.compassOpts.maxMarkers }
 			}}
 		};
 	}
@@ -592,7 +680,7 @@ namespace Elerium::HUD
 		if (!a_j.is_object()) return w;
 		w.id = a_j.value("id", "");
 		w.label = a_j.value("label", "Widget");
-		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::NotificationFeed)));
+		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::ExternalPluginWidget)));
 		w.enabled = a_j.value("enabled", true);
 		w.locked = a_j.value("locked", false);
 		w.zOrder = a_j.value("zOrder", 0);
@@ -609,6 +697,8 @@ namespace Elerium::HUD
 		w.customGlobalEdid = a_j.value("customGlobalEdid", "");
 		w.customMin = a_j.value("customMin", 0.0f);
 		w.customMax = a_j.value("customMax", 100.0f);
+		w.externalPlugin = a_j.value("externalPlugin", "");
+		w.externalKey = a_j.value("externalKey", "");
 
 		w.dataBinding.globalEdid = w.customGlobalEdid;
 		w.dataBinding.minVal = w.customMin;
@@ -627,6 +717,26 @@ namespace Elerium::HUD
 			w.visibility.fadeInSpeed = std::clamp(v.value("fadeInSpeed", 8.0f), 0.5f, 30.0f);
 			w.visibility.fadeOutSpeed = std::clamp(v.value("fadeOutSpeed", 3.0f), 0.2f, 30.0f);
 			w.visibility.thresholdPct = std::clamp(v.value("thresholdPct", 0.75f), 0.0f, 1.0f);
+			if (v.contains("conditions") && v["conditions"].is_object()) {
+				const auto& cg = v["conditions"];
+				w.visibility.conditions.enabled = cg.value("enabled", false);
+				w.visibility.conditions.matchAll = cg.value("matchAll", true);
+				if (cg.contains("clauses") && cg["clauses"].is_array()) {
+					w.visibility.conditions.clauses.clear();
+					for (const auto& cj : cg["clauses"]) {
+						if (!cj.is_object()) continue;
+						ConditionClause cl;
+						cl.kind = static_cast<ConditionKind>(std::clamp(cj.value("kind", 0), 0, static_cast<int>(ConditionKind::HasKeywordOnPlayer)));
+						cl.negate = cj.value("negate", false);
+						cl.op = static_cast<CompareOp>(std::clamp(cj.value("op", 1), 0, static_cast<int>(CompareOp::NotEqual)));
+						cl.compareValue = cj.value("compareValue", 0.0f);
+						cl.actorValueId = cj.value("actorValueId", 24u);
+						cl.weaponCat = static_cast<WeaponCategory>(std::clamp(cj.value("weaponCat", 0), 0, static_cast<int>(WeaponCategory::Unarmed)));
+						cl.formSpec = cj.value("formSpec", "");
+						w.visibility.conditions.clauses.push_back(std::move(cl));
+					}
+				}
+			}
 		}
 		if (a_j.contains("style") && a_j["style"].is_object()) {
 			const auto& s = a_j["style"];
@@ -698,6 +808,22 @@ namespace Elerium::HUD
 			w.itemOpts.showWeaponType = o.value("showWeaponType", false);
 			w.itemOpts.customIconPath = o.value("customIconPath", "");
 		}
+		if (a_j.contains("compassOpts") && a_j["compassOpts"].is_object()) {
+			const auto& c = a_j["compassOpts"];
+			w.compassOpts.fovDeg = std::clamp(c.value("fovDeg", w.compassOpts.fovDeg), 60.0f, 240.0f);
+			w.compassOpts.showQuestMarkers = c.value("showQuestMarkers", w.compassOpts.showQuestMarkers);
+			w.compassOpts.showCustomWaypoint = c.value("showCustomWaypoint", w.compassOpts.showCustomWaypoint);
+			w.compassOpts.showLocations = c.value("showLocations", w.compassOpts.showLocations);
+			w.compassOpts.showUndiscoveredLocations = c.value("showUndiscoveredLocations", w.compassOpts.showUndiscoveredLocations);
+			w.compassOpts.showEnemies = c.value("showEnemies", w.compassOpts.showEnemies);
+			w.compassOpts.showDistanceMeters = c.value("showDistanceMeters", w.compassOpts.showDistanceMeters);
+			w.compassOpts.showElevationArrows = c.value("showElevationArrows", w.compassOpts.showElevationArrows);
+			w.compassOpts.showFocusedObjective = c.value("showFocusedObjective", w.compassOpts.showFocusedObjective);
+			w.compassOpts.maxLocationDistance = std::clamp(c.value("maxLocationDistance", w.compassOpts.maxLocationDistance), 1000.0f, 40000.0f);
+			w.compassOpts.maxEnemyDistance = std::clamp(c.value("maxEnemyDistance", w.compassOpts.maxEnemyDistance), 400.0f, 8000.0f);
+			w.compassOpts.iconScale = std::clamp(c.value("iconScale", w.compassOpts.iconScale), 0.5f, 2.5f);
+			w.compassOpts.maxMarkers = std::clamp(c.value("maxMarkers", w.compassOpts.maxMarkers), 4, 64);
+		}
 		return w;
 	}
 
@@ -709,7 +835,7 @@ namespace Elerium::HUD
 		}
 		return {
 			{ "format", "EleriumUI-Preset" },
-			{ "version", 2 },
+			{ "version", 3 },
 			{ "name", a_p.name },
 			{ "author", a_p.author },
 			{ "savedAt", a_p.savedAt },

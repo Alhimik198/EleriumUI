@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/ConditionEvaluator.h"
 #include "Game/DataBindingProvider.h"
 #include "HUD/HudTypes.h"
 #include "HUD/IconRenderer.h"
@@ -113,6 +114,7 @@ namespace Elerium::Game
 		std::vector<ActiveEffectInfo>                       activeEffects;
 		std::unordered_map<std::string, float>              customGlobals;
 		std::unordered_map<std::string, ResolvedBindingValue> widgetBindings;
+		std::unordered_map<std::string, ConditionEvalResult> widgetConditions;
 	};
 
 	class GameTelemetry final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
@@ -121,7 +123,7 @@ namespace Elerium::Game
 		static GameTelemetry* GetSingleton();
 
 		void InstallMenuSink();
-		void CollectOnMainThread(const HUD::HudPreset& a_preset);
+		void CollectOnMainThread(const HUD::HudPreset& a_preset, bool a_editorOpen = false);
 
 		const HudTelemetrySnapshot& GetLatestSnapshot() const noexcept
 		{
@@ -169,5 +171,6 @@ namespace Elerium::Game
 		EquippedSlotInfo                                    cachedShout_{};
 		EquippedSlotInfo                                    cachedAmmo_{};
 		std::unordered_map<std::string, ResolvedBindingValue> cachedBindings_;
+		std::unordered_map<std::string, ConditionEvalResult> cachedConditions_;
 	};
 }

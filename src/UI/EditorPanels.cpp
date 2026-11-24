@@ -1,8 +1,11 @@
 #include "UI/EditorPanels.h"
+#include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "Game/CombatTracker.h"
 #include "Game/DataBindingProvider.h"
+#include "Game/GameTelemetry.h"
+#include "Game/ProfileAutoSwitcher.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/SkinManager.h"
 #include "UI/Localization.h"
@@ -241,6 +244,175 @@ namespace Elerium::UI::EditorPanels
 		}
 	}
 
+	void RenderCompassOptionsInspector(HUD::HudWidgetConfig& a_edited, bool& a_dirty)
+	{
+		auto& co = a_edited.compassOpts;
+		a_dirty |= ImGui::SliderFloat(Tr("Compass FOV (deg)", "Угол обзора (град)"), &co.fovDeg, 80.0f, 220.0f, "%.0f deg");
+		a_dirty |= ImGui::SliderFloat(Tr("Marker Icon Scale", "Масштаб меток"), &co.iconScale, 0.6f, 2.0f, "%.2fx");
+		a_dirty |= ImGui::SliderInt(Tr("Max Visible Markers", "Макс. меток"), &co.maxMarkers, 6, 48);
+
+		a_dirty |= ImGui::Checkbox(Tr("Quest Targets", "Метки квестов"), &co.showQuestMarkers);
+		ImGui::SameLine();
+		a_dirty |= ImGui::Checkbox(Tr("Custom Waypoint", "Свой маркер"), &co.showCustomWaypoint);
+		a_dirty |= ImGui::Checkbox(Tr("Map Locations", "Локации карты"), &co.showLocations);
+		ImGui::SameLine();
+		a_dirty |= ImGui::Checkbox(Tr("Undiscovered", "Неоткрытые"), &co.showUndiscoveredLocations);
+		a_dirty |= ImGui::Checkbox(Tr("Hostile Enemies", "Враги в бою"), &co.showEnemies);
+		ImGui::SameLine();
+		a_dirty |= ImGui::Checkbox(Tr("Elevation Arrows", "Стрелки высоты"), &co.showElevationArrows);
+		a_dirty |= ImGui::Checkbox(Tr("Distance (m)", "Дистанция (м)"), &co.showDistanceMeters);
+		ImGui::SameLine();
+		a_dirty |= ImGui::Checkbox(Tr("Focused Objective Title", "Текст цели в фокусе"), &co.showFocusedObjective);
+
+		a_dirty |= ImGui::SliderFloat(Tr("Location Range (u)", "Дальность локаций"), &co.maxLocationDistance, 2000.0f, 30000.0f, "%.0f");
+		a_dirty |= ImGui::SliderFloat(Tr("Enemy Range (u)", "Дальность врагов"), &co.maxEnemyDistance, 500.0f, 7000.0f, "%.0f");
+	}
+
+	void RenderConditionBuilderInspector(HUD::HudWidgetConfig& a_edited, bool& a_dirty)
+	{
+		auto& cg = a_edited.visibility.conditions;
+		const auto& snap = Game::GameTelemetry::GetSingleton()->GetLatestSnapshot();
+		const auto evalIt = snap.widgetConditions.find(a_edited.id);
+
+		ImGui::Separator();
+		a_dirty |= ImGui::Checkbox(Tr("Boolean Rule Engine (AND/OR)", "Булевы правила видимости (AND/OR)"), &cg.enabled);
+		if (cg.enabled && !cg.clauses.empty() && evalIt != snap.widgetConditions.end()) {
+			ImGui::SameLine();
+			const bool ok = evalIt->second.passed;
+			ImGui::TextColored(ok ? Theme::kGood : Theme::kBad, ok ? "[PASS]" : "[FAIL]");
+		}
+
+		if (!cg.enabled) return;
+
+		int modeIdx = cg.matchAll ? 0 : 1;
+		const char* modes[2] = {
+			Tr("ALL clauses must match (AND)", "ВСЕ условия (И / AND)"),
+			Tr("ANY clause matches (OR)", "ХОТЯ БЫ ОДНО (ИЛИ / OR)")
+		};
+		if (ImGui::Combo(Tr("Logic Operator", "Логика"), &modeIdx, modes, 2)) {
+			cg.matchAll = (modeIdx == 0);
+			a_dirty = true;
+		}
+
+		int removeIdx = -1;
+		for (int i = 0; i < static_cast<int>(cg.clauses.size()); ++i) {
+			ImGui::PushID(i);
+			auto& cl = cg.clauses[static_cast<std::size_t>(i)];
+
+			if (evalIt != snap.widgetConditions.end() && i < 32) {
+				const bool cp = (evalIt->second.clausePassMask & (1u << static_cast<std::uint32_t>(i))) != 0;
+				ImGui::TextColored(cp ? Theme::kGood : Theme::kBad, cp ? "[T]" : "[F]");
+				ImGui::SameLine();
+			}
+			a_dirty |= ImGui::Checkbox("NOT", &cl.negate);
+			ImGui::SameLine();
+			ImGui::SetNextItemWidth(210.0f);
+			if (ImGui::BeginCombo("##ckind", HUD::ConditionKindName(cl.kind))) {
+				for (int k = 0; k <= static_cast<int>(HUD::ConditionKind::HasKeywordOnPlayer); ++k) {
+					const auto ck = static_cast<HUD::ConditionKind>(k);
+					if (ImGui::Selectable(HUD::ConditionKindName(ck), ck == cl.kind)) {
+						cl.kind = ck;
+						a_dirty = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+			ImGui::SameLine();
+			if (ImGui::SmallButton("X##delcl")) removeIdx = i;
+
+			if (cl.kind == HUD::ConditionKind::HasPerk ||
+			    cl.kind == HUD::ConditionKind::HasSpell ||
+			    cl.kind == HUD::ConditionKind::HasEquippedForm ||
+			    cl.kind == HUD::ConditionKind::HasKeywordOnPlayer) {
+				a_dirty |= ImGui::InputTextWithHint(Tr("EditorID or Mod|Hex", "EditorID или Mod|0xHex"),
+					"Skyrim.esm|0x12F1A or EDID", &cl.formSpec);
+			} else if (cl.kind == HUD::ConditionKind::EquippedWeaponCategory) {
+				ImGui::SetNextItemWidth(190.0f);
+				if (ImGui::BeginCombo(Tr("Weapon / Hand", "Категория оружия"), HUD::WeaponCategoryName(cl.weaponCat))) {
+					for (int c = 0; c <= static_cast<int>(HUD::WeaponCategory::Unarmed); ++c) {
+						const auto wc = static_cast<HUD::WeaponCategory>(c);
+						if (ImGui::Selectable(HUD::WeaponCategoryName(wc), wc == cl.weaponCat)) {
+							cl.weaponCat = wc;
+							a_dirty = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+			} else if (cl.kind == HUD::ConditionKind::ActorValueCompare || cl.kind == HUD::ConditionKind::GlobalCompare) {
+				if (cl.kind == HUD::ConditionKind::GlobalCompare) {
+					a_dirty |= ImGui::InputTextWithHint(Tr("Global EDID / FormID", "Global EDID / FormID"),
+						"TimeScale", &cl.formSpec);
+				} else {
+					const auto cat = Game::DataBindingProvider::GetActorValueCatalog();
+					const char* avName = "ActorValue";
+					for (const auto& item : cat) {
+						if (item.id == cl.actorValueId) { avName = item.name; break; }
+					}
+					if (ImGui::BeginCombo(Tr("ActorValue", "Параметр AV"), avName)) {
+						for (const auto& item : cat) {
+							if (ImGui::Selectable(item.name, item.id == cl.actorValueId)) {
+								cl.actorValueId = item.id;
+								a_dirty = true;
+							}
+						}
+						ImGui::EndCombo();
+					}
+				}
+				ImGui::SetNextItemWidth(70.0f);
+				if (ImGui::BeginCombo("##op", HUD::CompareOpName(cl.op))) {
+					for (int o = 0; o <= static_cast<int>(HUD::CompareOp::NotEqual); ++o) {
+						const auto op = static_cast<HUD::CompareOp>(o);
+						if (ImGui::Selectable(HUD::CompareOpName(op), op == cl.op)) {
+							cl.op = op;
+							a_dirty = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(110.0f);
+				a_dirty |= ImGui::InputFloat("##cmpval", &cl.compareValue, 1.0f, 10.0f, "%.2f");
+			}
+
+			ImGui::Separator();
+			ImGui::PopID();
+		}
+
+		if (removeIdx >= 0) {
+			cg.clauses.erase(cg.clauses.begin() + removeIdx);
+			a_dirty = true;
+		}
+		if (cg.clauses.size() < 32 && ImGui::SmallButton(Tr("+ Add Condition Clause", "+ Добавить условие"))) {
+			cg.clauses.push_back({});
+			a_dirty = true;
+		}
+	}
+
+	void RenderExternalWidgetInspector(HUD::HudWidgetConfig& a_edited, bool& a_dirty)
+	{
+		ImGui::Separator();
+		ImGui::TextColored(Theme::kAccent, "%s", Tr("External SKSE Plugin Widget Binding", "Привязка к внешнему SKSE-плагину"));
+		const auto regList = API::EleriumApiServer::GetSingleton()->GetAllRegisteredWidgets();
+		if (!regList.empty()) {
+			const std::string curPreview = std::format("{}::{}", a_edited.externalPlugin, a_edited.externalKey);
+			if (ImGui::BeginCombo(Tr("Registered API Widgets", "Зарегистрированные виджеты SDK"), curPreview.c_str())) {
+				for (const auto& item : regList) {
+					const std::string optLbl = std::format("{}::{} ({})", item.pluginName, item.widgetKey, item.label);
+					const bool selected = FormUtils::IEquals(item.pluginName, a_edited.externalPlugin) &&
+					                      FormUtils::IEquals(item.widgetKey, a_edited.externalKey);
+					if (ImGui::Selectable(optLbl.c_str(), selected)) {
+						a_edited.externalPlugin = item.pluginName;
+						a_edited.externalKey = item.widgetKey;
+						a_dirty = true;
+					}
+				}
+				ImGui::EndCombo();
+			}
+		}
+		a_dirty |= ImGui::InputTextWithHint(Tr("Plugin Name", "Имя плагина"), "MySKSEPlugin", &a_edited.externalPlugin);
+		a_dirty |= ImGui::InputTextWithHint(Tr("Widget Key", "Ключ виджета"), "arcane_resonance", &a_edited.externalKey);
+	}
+
 	void RenderWorldHudTab()
 	{
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
@@ -380,6 +552,58 @@ namespace Elerium::UI::EditorPanels
 		}
 
 		ImGui::Separator();
+		if (ImGui::CollapsingHeader(Tr("Character & Combat-Build Auto-Profiles", "Авто-профили по персонажу и стилю боя"))) {
+			auto* sw = Game::ProfileAutoSwitcher::GetSingleton();
+			auto  apCfg = sw->GetConfigCopy();
+			bool  apChanged = false;
+
+			const std::string activeChar = sw->GetActiveCharacterName();
+			ImGui::Text(Tr("Active Character: %s  |  Detected Build: %s", "Персонаж: %s  |  Определённый стиль: %s"),
+				activeChar.empty() ? "<Not In Game>" : activeChar.c_str(),
+				Game::CombatBuildSlotName(sw->GetDetectedBuild()));
+
+			if (ImGui::Button(Tr("Bind Current Preset to Character", "Привязать текущий пресет к персонажу"))) {
+				sw->BindCurrentPresetToCharacter(a_feedback);
+				apCfg = sw->GetConfigCopy();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("Unbind Character", "Отвязать"))) {
+				sw->UnbindCurrentCharacter(a_feedback);
+				apCfg = sw->GetConfigCopy();
+			}
+
+			apChanged |= ImGui::Checkbox(Tr("Auto-load character preset on save load", "Загружать пресет персонажа при загрузке"), &apCfg.enableCharacterBinding);
+			apChanged |= ImGui::Checkbox(Tr("Dynamic combat/build auto-switching", "Авто-смена пресета по боевому стилю"), &apCfg.enableBuildAutoSwitch);
+			if (apCfg.enableBuildAutoSwitch) {
+				apChanged |= ImGui::SliderFloat(Tr("Switch Debounce (s)", "Задержка переключения (сек)"), &apCfg.debounceSeconds, 0.2f, 4.0f, "%.1fs");
+				const auto allPresets = engine->ListPresets();
+				for (std::size_t i = 0; i < static_cast<std::size_t>(Game::CombatBuildSlot::Count); ++i) {
+					const auto slot = static_cast<Game::CombatBuildSlot>(i);
+					std::string& bound = apCfg.buildPresets[i];
+					const char* preview = bound.empty() ? Tr("(No Auto-Switch)", "(Не переключать)") : bound.c_str();
+					ImGui::PushID(static_cast<int>(i));
+					if (ImGui::BeginCombo(Game::CombatBuildSlotName(slot), preview)) {
+						if (ImGui::Selectable(Tr("(No Auto-Switch)", "(Не переключать)"), bound.empty())) {
+							bound.clear();
+							apChanged = true;
+						}
+						for (const auto& pn : allPresets) {
+							if (ImGui::Selectable(pn.c_str(), FormUtils::IEquals(pn, bound))) {
+								bound = pn;
+								apChanged = true;
+							}
+						}
+						ImGui::EndCombo();
+					}
+					ImGui::PopID();
+				}
+			}
+			if (apChanged) {
+				sw->SetConfig(apCfg);
+			}
+		}
+
+		ImGui::Separator();
 		if (ImGui::CollapsingHeader(Tr("Theme / Skin Packs (Preserve Layout)", "Пакеты скинов (не сбивают позиции)"), ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::SetNextItemWidth(190.0f);
 			ImGui::InputTextWithHint("##skinName", Tr("Skin pack name...", "Имя скина..."), &a_newSkinName);
@@ -444,5 +668,43 @@ namespace Elerium::UI::EditorPanels
 			}
 		}
 		ImGui::EndChild();
+	}
+
+	void RenderExternalApiPanel()
+	{
+		if (ImGui::CollapsingHeader(Tr("Public SDK (EleriumAPI v1) & External Widgets", "Публичный SDK (EleriumAPI v1) и Внешние виджеты"))) {
+			auto* api = API::EleriumApiServer::GetSingleton();
+			const auto list = api->GetAllRegisteredWidgets();
+			ImGui::TextColored(Theme::kAccent, "EleriumAPI::IVersion1 active | Registered Widgets: %zu", list.size());
+
+			const bool demoOn = api->IsDemoWidgetActive();
+			if (demoOn) Theme::PushActiveButtonStyle();
+			if (ImGui::Button(demoOn ? Tr("Stop Demo SDK Widget", "Остановить Demo SDK виджет")
+			                         : Tr("Register Demo SDK Widget", "Создать Demo SDK виджет"))) {
+				api->ToggleDemoWidget();
+			}
+			if (demoOn) Theme::PopActiveButtonStyle();
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("Send Demo SDK Notification + Damage", "Отправить Demo событие SDK"))) {
+				api->FireDemoEvent();
+			}
+
+			if (!list.empty() && ImGui::BeginTable("ExtApiTbl", 3, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
+				ImGui::TableSetupColumn("Plugin::Key");
+				ImGui::TableSetupColumn("Label");
+				ImGui::TableSetupColumn("Value");
+				ImGui::TableHeadersRow();
+				for (const auto& w : list) {
+					ImGui::TableNextRow();
+					ImGui::TableSetColumnIndex(0);
+					ImGui::Text("%s::%s", w.pluginName.c_str(), w.widgetKey.c_str());
+					ImGui::TableSetColumnIndex(1);
+					ImGui::TextUnformatted(w.label.c_str());
+					ImGui::TableSetColumnIndex(2);
+					ImGui::Text("%.1f / %.1f%s", w.curVal, w.maxVal, w.visible ? "" : " (hidden)");
+				}
+				ImGui::EndTable();
+			}
+		}
 	}
 }

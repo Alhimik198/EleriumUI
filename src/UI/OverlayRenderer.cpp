@@ -1,9 +1,12 @@
 #include "UI/OverlayRenderer.h"
+#include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Core/PatchGuard.h"
 #include "Core/PerfMonitor.h"
 #include "Game/CombatTracker.h"
+#include "Game/CompassTracker.h"
 #include "Game/GameTelemetry.h"
+#include "Game/ProfileAutoSwitcher.h"
 #include "Game/VanillaHudSuppressor.h"
 #include "HUD/HudCanvasRenderer.h"
 #include "HUD/HudLayoutEngine.h"
@@ -430,11 +433,15 @@ namespace Elerium::UI
 		if (pub) {
 			Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread(pub->preset.vanillaHud, hudEnabled);
 			auto* tel = Game::GameTelemetry::GetSingleton();
-			tel->CollectOnMainThread(pub->preset);
+			tel->CollectOnMainThread(pub->preset, editorOpen);
 			const auto& snap = tel->GetLatestSnapshot();
 			Game::CombatTracker::GetSingleton()->UpdateOnMainThread(
 				dt, pub->preset.worldHud, snap.targetFormId, snap.inGame, snap.isPaused,
 				pub->needsWorldActors, pub->needsCompanions, pub->needsBoss);
+			Game::CompassTracker::GetSingleton()->UpdateOnMainThread(
+				pub->activeCompassOpts, snap.inGame, pub->needsCompass);
+			Game::ProfileAutoSwitcher::GetSingleton()->UpdateOnMainThread(dt, snap, editorOpen);
+			API::EleriumApiServer::GetSingleton()->TickDemoWidget(dt);
 		}
 		self->lastTelemetryUs_ = static_cast<std::uint64_t>(
 			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - tel0).count());

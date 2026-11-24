@@ -49,6 +49,7 @@ namespace Elerium::Game
 
 		RE::TESGlobal*      ResolveGlobalCached(std::string_view a_spec);
 		RE::TESBoundObject* ResolveItemCached(std::string_view a_spec);
+		static RE::TESForm* LookupFormBySpec(std::string_view a_spec);
 
 		ResolvedBindingValue EvaluateBinding(
 			RE::PlayerCharacter*        a_player,

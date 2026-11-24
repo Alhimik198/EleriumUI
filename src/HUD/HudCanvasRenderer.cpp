@@ -1,9 +1,12 @@
 #include "HUD/HudCanvasRenderer.h"
+#include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Core/PerfMonitor.h"
 #include "Game/CombatTracker.h"
+#include "Game/CompassTracker.h"
 #include "Game/GameTelemetry.h"
 #include "HUD/BarPrimitives.h"
+#include "HUD/CompassRenderer.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/IconRenderer.h"
 #include "HUD/TextureManager.h"
@@ -27,6 +30,12 @@ namespace Elerium::HUD
 			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return false;
 			if (a_w.visibility.hideInMenus && a_snap.hideForMenu && !a_snap.isInDialogue) return false;
 
+			if (a_w.visibility.conditions.enabled && !a_w.visibility.conditions.clauses.empty()) {
+				if (const auto it = a_snap.widgetConditions.find(a_w.id); it != a_snap.widgetConditions.end()) {
+					return it->second.passed;
+				}
+			}
+
 			switch (a_w.visibility.mode) {
 			case VisibilityMode::Always: return true;
 			case VisibilityMode::InCombat: return a_snap.isInCombat;
@@ -48,81 +57,6 @@ namespace Elerium::HUD
 			case VisibilityMode::HasCompanions: return a_hasCompanions;
 			}
 			return true;
-		}
-
-		void DrawCompassStripWidget(
-			ImDrawList*            a_dl,
-			const HudWidgetConfig& a_w,
-			ImVec2                 a_min,
-			ImVec2                 a_max,
-			float                  a_alpha,
-			float                  a_headingDeg,
-			std::string_view       a_location)
-		{
-			const float w = a_max.x - a_min.x;
-			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
-
-			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
-			if (a_w.style.borderThickness > 0.05f) {
-				a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);
-			}
-
-			a_dl->PushClipRect(ImVec2(a_min.x + 4.0f, a_min.y), ImVec2(a_max.x - 4.0f, a_max.y), true);
-			ImFont*     font = ImGui::GetFont();
-			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.92f, 0.55f, 2.0f);
-			const float cx = (a_min.x + a_max.x) * 0.5f;
-			const float pxPerDeg = w / 150.0f;
-
-			struct Cardinal { float deg; const char* lbl; bool major; };
-			static constexpr Cardinal kDirs[] = {
-				{ 0.0f, "N", true }, { 45.0f, "NE", false }, { 90.0f, "E", true }, { 135.0f, "SE", false },
-				{ 180.0f, "S", true }, { 225.0f, "SW", false }, { 270.0f, "W", true }, { 315.0f, "NW", false }
-			};
-
-			const ImU32 tickCol = ColWithAlpha(a_w.style.borderColor, a_alpha);
-			const ImU32 majorCol = ColWithAlpha(a_w.style.fillColorStart, a_alpha);
-			const ImU32 minorCol = ColWithAlpha(a_w.style.textColor, a_alpha * 0.85f);
-
-			for (int d = 0; d < 360; d += 15) {
-				float delta = static_cast<float>(d) - a_headingDeg;
-				while (delta > 180.0f) delta -= 360.0f;
-				while (delta < -180.0f) delta += 360.0f;
-				if (std::abs(delta) > 85.0f) continue;
-				const float x = cx + delta * pxPerDeg;
-				a_dl->AddLine(ImVec2(x, a_min.y + 3.0f), ImVec2(x, a_min.y + 9.0f), tickCol, 1.0f);
-			}
-
-			for (const auto& dir : kDirs) {
-				float delta = dir.deg - a_headingDeg;
-				while (delta > 180.0f) delta -= 360.0f;
-				while (delta < -180.0f) delta += 360.0f;
-				if (std::abs(delta) > 82.0f) continue;
-				const float x = cx + delta * pxPerDeg;
-				const ImVec2 sz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, dir.lbl);
-				DrawShadowText(a_dl, font, fontSize, ImVec2(x - sz.x * 0.5f, a_min.y + 9.0f),
-					dir.major ? majorCol : minorCol, a_w.style.showTextShadow, dir.lbl);
-			}
-			a_dl->PopClipRect();
-
-			const ImU32 ptrCol = ColWithAlpha(a_w.style.fillColorEnd, a_alpha);
-			const ImVec2 tri[3] = {
-				{ cx, a_min.y + 8.0f },
-				{ cx - 5.0f, a_min.y + 1.0f },
-				{ cx + 5.0f, a_min.y + 1.0f }
-			};
-			a_dl->AddTriangleFilled(tri[0], tri[1], tri[2], ptrCol);
-
-			char capBuf[160];
-			if (a_location.empty()) {
-				std::snprintf(capBuf, sizeof(capBuf), "%.0f deg", a_headingDeg);
-			} else {
-				const std::string loc(a_location);
-				std::snprintf(capBuf, sizeof(capBuf), "%.0f deg  |  %s", a_headingDeg, loc.c_str());
-			}
-			const float smallSz = fontSize * 0.85f;
-			const ImVec2 csz = font->CalcTextSizeA(smallSz, FLT_MAX, 0.0f, capBuf);
-			DrawShadowText(a_dl, font, smallSz, ImVec2(cx - csz.x * 0.5f, a_max.y - csz.y - 3.0f),
-				ColWithAlpha(a_w.style.textColor, a_alpha * 0.9f), a_w.style.showTextShadow, capBuf);
 		}
 
 		void DrawStealthWidget(
@@ -820,9 +754,44 @@ namespace Elerium::HUD
 				Game::DataBindingProvider::FormatBindingText(w.dataBinding, w.style, val, rBuf, sizeof(rBuf));
 			}
 
+			std::optional<API::ExternalWidgetState> extState;
+			bool extHiddenByApi = false;
+			if (w.kind == WidgetKind::ExternalPluginWidget) {
+				extState = API::EleriumApiServer::GetSingleton()->GetWidgetState(w.externalPlugin, w.externalKey);
+				if (extState) {
+					if (!extState->visible && !preview) extHiddenByApi = true;
+					maxV = std::max(0.001f, extState->maxVal);
+					curV = extState->curVal;
+					pct = (extState->visualKind == EleriumAPI::WidgetVisualKind::TextBadge)
+					          ? 1.0f
+					          : std::clamp(curV / maxV, 0.0f, 1.0f);
+					if (!extState->label.empty()) {
+						std::snprintf(lBuf, sizeof(lBuf), "%s", extState->label.c_str());
+					}
+					if (!extState->textOverride.empty()) {
+						std::snprintf(rBuf, sizeof(rBuf), "%s", extState->textOverride.c_str());
+					} else if (extState->visualKind != EleriumAPI::WidgetVisualKind::TextBadge) {
+						formatStandardNums();
+					}
+					if (extState->hasColorOverride) {
+						fillStart = extState->fillStart;
+						fillEnd = extState->fillEnd;
+					}
+				} else if (preview) {
+					curV = 68.0f;
+					maxV = 100.0f;
+					pct = 0.68f;
+					formatStandardNums();
+				} else {
+					extHiddenByApi = true;
+					pct = 0.0f;
+					std::snprintf(rBuf, sizeof(rBuf), "offline");
+				}
+			}
+
 			// Animate fade & phantom bar
 			auto& anim = animStates_[w.id];
-			bool  wantShow = preview || EvaluateVisibilityCondition(w, a_snap, pct, activeBoss.has_value(), !companions.empty());
+			bool  wantShow = preview || (!extHiddenByApi && EvaluateVisibilityCondition(w, a_snap, pct, activeBoss.has_value(), !companions.empty()));
 			if (!preview && a_editorOpen && w.id == selectedId) {
 				wantShow = true;
 			}
@@ -859,14 +828,19 @@ namespace Elerium::HUD
 			case WidgetKind::WeaponChargeBar:
 			case WidgetKind::OxygenBar:
 			case WidgetKind::XpProgressBar:
+			case WidgetKind::ExternalPluginWidget:
 				BarPrimitives::DrawProgressBar(
 					bg, w, wr.min, wr.max, drawAlpha, anim.smoothPct, anim.phantomPct,
 					fillStart, fillEnd, lBuf, rBuf, ResolveIconForBarWidget(w), w.itemOpts.customIconPath);
 				break;
-			case WidgetKind::CompassStrip:
-				DrawCompassStripWidget(bg, w, wr.min, wr.max, drawAlpha, a_snap.headingDeg,
-					preview ? "Whiterun" : std::string_view(a_snap.locationName));
+			case WidgetKind::CompassStrip: {
+				const auto compassSnap = preview
+				                             ? Game::CompassTracker::BuildPreviewSnapshot(a_snap.headingDeg)
+				                             : Game::CompassTracker::GetSingleton()->GetSnapshotCopy();
+				CompassRenderer::DrawCompassStrip(bg, w, wr.min, wr.max, drawAlpha, a_snap.headingDeg,
+					preview ? "Whiterun" : std::string_view(a_snap.locationName), compassSnap);
 				break;
+			}
 			case WidgetKind::StealthIndicator:
 				DrawStealthWidget(bg, w, wr.min, wr.max, drawAlpha,
 					preview ? prevVals.sneakLevel : a_snap.stealthLevel,

@@ -281,6 +281,17 @@ namespace Elerium::HUD
 			w.height = 170.0f;
 			w.style.fillColorStart = ImVec4(0.24f, 0.82f, 0.96f, 1.0f);
 			break;
+		case WidgetKind::ExternalPluginWidget:
+			w.anchor = AnchorPoint::MiddleLeft;
+			w.offsetX = 32.0f;
+			w.offsetY = -120.0f;
+			w.width = 220.0f;
+			w.height = 18.0f;
+			w.style.fillColorStart = ImVec4(0.42f, 0.74f, 1.00f, 1.0f);
+			w.style.fillColorEnd = ImVec4(0.22f, 0.44f, 0.88f, 1.0f);
+			w.externalPlugin = "EleriumDemo";
+			w.externalKey = "arcane_resonance";
+			break;
 		}
 		return w;
 	}
@@ -433,6 +444,145 @@ namespace Elerium::HUD
 		return p;
 	}
 
+	HudPreset HudLayoutEngine::CreateMageArcanePreset()
+	{
+		HudPreset p = CreateDefaultPreset();
+		p.name = "MageArcane";
+		p.activeSkin = "ArcaneSegmented";
+		p.vanillaHud.hideHealth = true;
+		p.vanillaHud.hideMagicka = true;
+		p.vanillaHud.hideStamina = true;
+		p.vanillaHud.hideCompass = true;
+		p.vanillaHud.hideEnemyHealth = true;
+
+		for (auto& w : p.widgets) {
+			if (w.kind == WidgetKind::MagickaBar) {
+				w.anchor = AnchorPoint::BottomCenter;
+				w.offsetX = 0.0f;
+				w.offsetY = -88.0f;
+				w.width = 340.0f;
+				w.height = 18.0f;
+				w.fillDir = FillDirection::CenterOut;
+				w.barShape = BarShape::Segmented;
+				w.style.segments = 12;
+				w.style.fillColorStart = ImVec4(0.24f, 0.68f, 1.00f, 1.0f);
+				w.style.fillColorEnd = ImVec4(0.46f, 0.28f, 0.96f, 1.0f);
+				w.visibility.mode = VisibilityMode::Always;
+			} else if (w.kind == WidgetKind::HealthBar) {
+				w.anchor = AnchorPoint::BottomCenter;
+				w.offsetX = -190.0f;
+				w.offsetY = -58.0f;
+				w.width = 180.0f;
+				w.height = 13.0f;
+			} else if (w.kind == WidgetKind::StaminaBar) {
+				w.anchor = AnchorPoint::BottomCenter;
+				w.offsetX = 190.0f;
+				w.offsetY = -58.0f;
+				w.width = 180.0f;
+				w.height = 13.0f;
+			} else if (w.kind == WidgetKind::ActiveEffectsList) {
+				w.anchor = AnchorPoint::TopRight;
+				w.offsetX = -24.0f;
+				w.offsetY = 24.0f;
+				w.width = 250.0f;
+				w.height = 190.0f;
+				w.itemOpts.displayMode = DisplayMode::IconOnly;
+				w.itemOpts.iconSize = 32.0f;
+			} else if (w.kind == WidgetKind::EquipmentSummary) {
+				w.kind = WidgetKind::EquipSlotWidget;
+				w.anchor = AnchorPoint::BottomRight;
+				w.offsetX = -28.0f;
+				w.offsetY = -32.0f;
+				w.width = 280.0f;
+				w.height = 78.0f;
+				w.itemOpts.slotTarget = EquipSlotTarget::AllSummary;
+				w.itemOpts.horizontalLayout = true;
+				w.itemOpts.displayMode = DisplayMode::IconAndText;
+				w.itemOpts.showSchoolTag = true;
+				w.itemOpts.showMagickaCost = true;
+				w.visibility.mode = VisibilityMode::Always;
+			}
+		}
+
+		auto mr = CreateDefaultWidget(WidgetKind::ActorValueBar, "magic_resist", "Magic Resist", 48);
+		mr.anchor = AnchorPoint::TopLeft;
+		mr.offsetX = 28.0f;
+		mr.offsetY = 104.0f;
+		mr.width = 190.0f;
+		mr.height = 14.0f;
+		mr.dataBinding.actorValueId = static_cast<std::uint32_t>(RE::ActorValue::kResistMagic);
+		mr.dataBinding.maxVal = 85.0f;
+		mr.style.fillColorStart = ImVec4(0.56f, 0.42f, 0.98f, 1.0f);
+		mr.style.fillColorEnd = ImVec4(0.28f, 0.72f, 0.96f, 1.0f);
+		p.widgets.push_back(std::move(mr));
+		return p;
+	}
+
+	HudPreset HudLayoutEngine::CreateStealthArcherPreset()
+	{
+		HudPreset p = CreateDefaultPreset();
+		p.name = "StealthArcher";
+		p.activeSkin = "UntarnishedMinimal";
+		p.vanillaHud.hideHealth = true;
+		p.vanillaHud.hideMagicka = true;
+		p.vanillaHud.hideStamina = true;
+		p.vanillaHud.hideCompass = true;
+		p.vanillaHud.hideStealth = true;
+		p.vanillaHud.hideEnemyHealth = true;
+
+		for (auto& w : p.widgets) {
+			w.barShape = BarShape::Sharp;
+			w.style.skewDeg = 0.0f;
+			if (w.kind == WidgetKind::StealthIndicator) {
+				w.anchor = AnchorPoint::Center;
+				w.offsetX = 0.0f;
+				w.offsetY = 46.0f;
+				w.width = 170.0f;
+				w.height = 20.0f;
+				w.visibility.mode = VisibilityMode::Sneaking;
+			} else if (w.kind == WidgetKind::HealthBar ||
+			           w.kind == WidgetKind::StaminaBar ||
+			           w.kind == WidgetKind::MagickaBar) {
+				w.visibility.mode = VisibilityMode::InCombatOrDamaged;
+			} else if (w.kind == WidgetKind::EquipmentSummary) {
+				w.kind = WidgetKind::EquipSlotWidget;
+				w.label = "Quiver";
+				w.anchor = AnchorPoint::BottomRight;
+				w.offsetX = -32.0f;
+				w.offsetY = -42.0f;
+				w.width = 210.0f;
+				w.height = 56.0f;
+				w.itemOpts.slotTarget = EquipSlotTarget::Ammo;
+				w.itemOpts.displayMode = DisplayMode::IconAndText;
+				w.itemOpts.showAmmoCount = true;
+				w.visibility.conditions.enabled = true;
+				w.visibility.conditions.matchAll = true;
+				w.visibility.conditions.clauses = {
+					{ ConditionKind::WeaponDrawn },
+					{ ConditionKind::EquippedWeaponCategory, false, CompareOp::GreaterEq, 0.0f, 24u, WeaponCategory::BowOrCrossbow, "" }
+				};
+			}
+		}
+
+		auto bowTile = CreateDefaultWidget(WidgetKind::EquipSlotWidget, "bow_slot", "Bow / Crossbow", 42);
+		bowTile.anchor = AnchorPoint::BottomRight;
+		bowTile.offsetX = -32.0f;
+		bowTile.offsetY = -106.0f;
+		bowTile.width = 210.0f;
+		bowTile.height = 56.0f;
+		bowTile.barShape = BarShape::Sharp;
+		bowTile.itemOpts.slotTarget = EquipSlotTarget::RightHand;
+		bowTile.itemOpts.displayMode = DisplayMode::IconAndText;
+		bowTile.visibility.conditions.enabled = true;
+		bowTile.visibility.conditions.matchAll = true;
+		bowTile.visibility.conditions.clauses = {
+			{ ConditionKind::WeaponDrawn },
+			{ ConditionKind::EquippedWeaponCategory, false, CompareOp::GreaterEq, 0.0f, 24u, WeaponCategory::BowOrCrossbow, "" }
+		};
+		p.widgets.push_back(std::move(bowTile));
+		return p;
+	}
+
 	void HudLayoutEngine::EnsureBuiltInPresetsExist()
 	{
 		const auto dir = GetPresetsDirectory();
@@ -450,6 +600,8 @@ namespace Elerium::HUD
 		ensureFile(CreateMinimalistCenterPreset());
 		ensureFile(CreateUltrawideSafePreset());
 		ensureFile(CreateVerticalSidebarsPreset());
+		ensureFile(CreateMageArcanePreset());
+		ensureFile(CreateStealthArcherPreset());
 		InvalidatePresetList();
 	}
 
@@ -484,6 +636,10 @@ namespace Elerium::HUD
 			}
 			if (w.kind == WidgetKind::CompanionBars) pub->needsCompanions = true;
 			if (w.kind == WidgetKind::BossBar) pub->needsBoss = true;
+			if (w.kind == WidgetKind::CompassStrip && !pub->needsCompass) {
+				pub->needsCompass = true;
+				pub->activeCompassOpts = w.compassOpts;
+			}
 		}
 		pub->needsWorldActors = preset_.worldHud.enemyBars.enabled;
 

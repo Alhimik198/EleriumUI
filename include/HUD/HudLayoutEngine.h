@@ -24,6 +24,8 @@ namespace Elerium::HUD
 		bool                     needsWorldActors{ false };
 		bool                     needsCompanions{ false };
 		bool                     needsBoss{ false };
+		bool                     needsCompass{ false };
+		CompassOptions           activeCompassOpts{};
 	};
 
 	class HudLayoutEngine
@@ -83,6 +85,8 @@ namespace Elerium::HUD
 		static HudPreset             CreateMinimalistCenterPreset();
 		static HudPreset             CreateUltrawideSafePreset();
 		static HudPreset             CreateVerticalSidebarsPreset();
+		static HudPreset             CreateMageArcanePreset();
+		static HudPreset             CreateStealthArcherPreset();
 		static HudWidgetConfig       CreateDefaultWidget(WidgetKind a_kind, std::string_view a_id, std::string_view a_label, int a_zOrder);
 		static std::filesystem::path GetPresetsDirectory();
 

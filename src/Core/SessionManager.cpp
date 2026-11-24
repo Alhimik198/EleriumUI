@@ -1,7 +1,10 @@
 #include "Core/SessionManager.h"
 #include "Core/Config.h"
 #include "Game/CombatTracker.h"
+#include "Game/CompassTracker.h"
+#include "Game/ConditionEvaluator.h"
 #include "Game/DataBindingProvider.h"
+#include "Game/ProfileAutoSwitcher.h"
 #include "Game/VanillaHudSuppressor.h"
 #include "HUD/HudLayoutEngine.h"
 #include "UI/EditorWindow.h"
@@ -91,20 +94,29 @@ namespace Elerium::Core
 		UI::OverlayRenderer::GetSingleton()->ResetGameControlsOnLoad();
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
+		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
+		Game::ProfileAutoSwitcher::GetSingleton()->OnPreLoadGame();
 	}
 
 	void SessionManager::OnPostLoadGame()
 	{
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
+		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
+		Game::ProfileAutoSwitcher::GetSingleton()->OnCharacterLoaded();
 	}
 
 	void SessionManager::OnNewGame()
 	{
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
+		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
+		Game::ProfileAutoSwitcher::GetSingleton()->OnCharacterLoaded();
 	}
 
 	void SessionManager::SetStatusToast(std::string a_msg)
