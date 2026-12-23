@@ -1,12 +1,13 @@
 #include "Game/SurvivalNeeds.h"
 #include "UI/Localization.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::Game
 {
 	namespace
 	{
-		std::filesystem::path FilePath() { return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "survival_needs.json"; }
+		constexpr const char* kFile = "survival_needs.json";
 
 		// Survival Mode's globals and the effects that show each stage (read from ccQDRSSE001-SurvivalMode.esl)
 		constexpr const char* kDefault = R"({
@@ -75,16 +76,13 @@ namespace Elerium::Game
 	void SurvivalNeeds::Load()
 	{
 		loaded_ = true;
-		std::error_code ec;
-		std::string     text;
-		if (std::filesystem::exists(FilePath(), ec)) {
-			std::ifstream in(FilePath(), std::ios::binary);
+		std::string text;
+		if (UserFiles::Exists(kFile)) {
+			std::ifstream in(UserFiles::Find(kFile), std::ios::binary);
 			text.assign(std::istreambuf_iterator<char>(in), {});
 		} else {
 			text = kDefault;
-			std::filesystem::create_directories(FilePath().parent_path(), ec);
-			std::ofstream out(FilePath(), std::ios::binary | std::ios::trunc);
-			out << kDefault;
+			FormUtils::WriteTextFileAtomic(UserFiles::Own(kFile), kDefault);
 		}
 		try {
 			const auto j = nlohmann::json::parse(text, nullptr, true, true);

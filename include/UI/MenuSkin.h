@@ -160,6 +160,7 @@ namespace Elerium::UI
 		static void              DeriveTween(MenuSkin& a_s);            // the Tab menu's look from the skin's own colours
 		static MenuSkin          BuiltIn(std::string_view a_name);     // Hearth, Stone, Minimal, Slate
 		static bool              IsBuiltIn(std::string_view a_name);
+		void                     InvalidateList() { cacheValid_ = false; }  // files were added
 		static bool              Peek(std::string_view a_name, MenuSkin& a_out);  // a skin's values, without making it active
 
 	private:

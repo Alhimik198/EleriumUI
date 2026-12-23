@@ -51,6 +51,21 @@ configure_file(
     @ONLY
 )
 
+# the names of the presets, skins and layouts in data/: the player's own files are told from them (UserFiles)
+set(ELERIUM_SHIPPED "")
+foreach(_dir Presets Skins MenuSkins InventoryLayouts)
+    file(GLOB _files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/EleriumUI/${_dir}/*.json")
+    foreach(_f ${_files})
+        get_filename_component(_n "${_f}" NAME_WLE)
+        string(APPEND ELERIUM_SHIPPED "\t\t\"${_dir}/${_n}\",\n")
+    endforeach()
+endforeach()
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ShippedFiles.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/ShippedFiles.h
+    @ONLY
+)
+
 add_commonlibsse_plugin(
     ${PROJECT_NAME}
     NAME "EleriumUI"

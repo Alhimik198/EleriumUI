@@ -190,7 +190,7 @@ namespace Elerium::UI
 			// out of the way while something is dragged under them
 			const bool faded = canvas->IsDraggingOwn() || !extDragKey_.empty();
 			if (faded) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.25f);
-			RenderList();
+			if (!Core::ConfigManager::GetSingleton()->Get().simpleMode) RenderList();
 			RenderPanel();
 			if (faded) ImGui::PopStyleVar();
 		}
@@ -256,17 +256,19 @@ namespace Elerium::UI
 			ImGui::BeginDisabled(!engine->CanRedo());
 			if (ImGui::Button(Tr("Redo", "Повтор"))) engine->Redo();
 			ImGui::EndDisabled();
-			ImGui::SameLine();
-			if (ImGui::Button(Tr("+ Widget", "+ Виджет"))) ImGui::OpenPopup("##addwidget");
-			if (ImGui::BeginPopup("##addwidget")) {
-				for (const auto kind : kKinds) {
-					if (ImGui::MenuItem(HUD::WidgetKindTitle(kind))) {
-						engine->AddWidget(kind);
-						view_ = View::Widget;
-						listFollow_ = true;
+			if (!cfg.simpleMode) {
+				ImGui::SameLine();
+				if (ImGui::Button(Tr("+ Widget", "+ Виджет"))) ImGui::OpenPopup("##addwidget");
+				if (ImGui::BeginPopup("##addwidget")) {
+					for (const auto kind : kKinds) {
+						if (ImGui::MenuItem(HUD::WidgetKindTitle(kind))) {
+							engine->AddWidget(kind);
+							view_ = View::Widget;
+							listFollow_ = true;
+						}
 					}
+					ImGui::EndPopup();
 				}
-				ImGui::EndPopup();
 			}
 			ImGui::SameLine();
 			{
@@ -282,20 +284,29 @@ namespace Elerium::UI
 				}
 				if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", Tr("The HUD preset", "Пресет HUD"));
 			}
-			ImGui::SameLine();
-			if (ImGui::Button(Tr("Canvas", "Холст"))) ImGui::OpenPopup("##canvasopts");
-			if (ImGui::BeginPopup("##canvasopts")) {
-				bool snap = cfg.snapToGrid, guides = cfg.showGuides, other = cfg.studioOtherHuds, paused = session->IsGamePaused();
-				if (ImGui::Checkbox(Tr("Snap to the grid", "Привязка к сетке"), &snap)) cm->Update([snap](Core::PluginConfig& c) { c.snapToGrid = snap; });
-				if (ImGui::Checkbox(Tr("Alignment guides", "Линии выравнивания"), &guides)) cm->Update([guides](Core::PluginConfig& c) { c.showGuides = guides; });
-				if (ImGui::Checkbox(Tr("Other mods' HUDs on the canvas", "HUD других модов на холсте"), &other)) cm->Update([other](Core::PluginConfig& c) { c.studioOtherHuds = other; });
-				if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Show other mods' HUD elements (SkyUI widgets, HUD menus) on the canvas to move and scale them.",
-					"Показать на холсте элементы HUD других модов (виджеты SkyUI, HUD-меню), чтобы двигать и масштабировать их."));
-				if (ImGui::Checkbox(Tr("The game is paused", "Игра на паузе"), &paused)) session->SetGamePaused(paused);
-				ImGui::EndPopup();
+			if (!cfg.simpleMode) {
+				ImGui::SameLine();
+				if (ImGui::Button(Tr("Canvas", "Холст"))) ImGui::OpenPopup("##canvasopts");
+				if (ImGui::BeginPopup("##canvasopts")) {
+					bool snap = cfg.snapToGrid, guides = cfg.showGuides, other = cfg.studioOtherHuds, paused = session->IsGamePaused();
+					if (ImGui::Checkbox(Tr("Snap to the grid", "Привязка к сетке"), &snap)) cm->Update([snap](Core::PluginConfig& c) { c.snapToGrid = snap; });
+					if (ImGui::Checkbox(Tr("Alignment guides", "Линии выравнивания"), &guides)) cm->Update([guides](Core::PluginConfig& c) { c.showGuides = guides; });
+					if (ImGui::Checkbox(Tr("Other mods' HUDs on the canvas", "HUD других модов на холсте"), &other)) cm->Update([other](Core::PluginConfig& c) { c.studioOtherHuds = other; });
+					if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Show other mods' HUD elements (SkyUI widgets, HUD menus) on the canvas to move and scale them.",
+						"Показать на холсте элементы HUD других модов (виджеты SkyUI, HUD-меню), чтобы двигать и масштабировать их."));
+					if (ImGui::Checkbox(Tr("The game is paused", "Игра на паузе"), &paused)) session->SetGamePaused(paused);
+					ImGui::EndPopup();
+				}
 			}
 			ImGui::SameLine();
-			if (Toggle(Tr("Settings", "Настройки"), settingsOpen_, Tr("Everything besides the HUD: language, inventory, menus, keys...", "Всё, кроме HUD: язык, инвентарь, меню, клавиши..."))) settingsOpen_ = !settingsOpen_;
+			if (Toggle(Tr("Settings", "Настройки"), settingsOpen_, Tr("Everything besides the HUD: language, inventory, menus, keys...", "Всё, кроме HUD: язык, инвентарь, меню, клавиши..."))) {
+				settingsOpen_ = !settingsOpen_;
+				if (settingsOpen_ && cfg.simpleMode) SettingsCenter::GetSingleton()->OpenFirstPage();
+			}
+			ImGui::SameLine();
+			if (Toggle(Tr("Simple mode", "Простой режим"), cfg.simpleMode, Tr("Only the main choices, here and in the settings. Nothing you have set is lost.", "Только главное, здесь и в настройках. Ваши настройки не теряются."))) {
+				SettingsCenter::GetSingleton()->SetSimple(!cfg.simpleMode);
+			}
 			ImGui::SameLine();
 			if (Toggle(Tr("Panels", "Панели"), !cfg.compactBar, Tr("Hide or show the panels on the left and right.", "Спрятать или показать панели слева и справа."))) {
 				cm->Update([on = !cfg.compactBar](Core::PluginConfig& c) { c.compactBar = on; });
@@ -395,6 +406,16 @@ namespace Elerium::UI
 		ImGui::SetNextWindowPos(ImVec2(disp.x - w - 10.0f, top), g_place);
 		ImGui::SetNextWindowSize(ImVec2(w, std::min(Px(760.0f), disp.y - top - Px(40.0f))), g_place);
 		ImGui::SetNextWindowSizeConstraints(ImVec2(Px(330.0f), Px(260.0f)), ImVec2(disp.x * 0.7f, disp.y));
+		const bool simple = Core::ConfigManager::GetSingleton()->Get().simpleMode;
+		if (simple && view_ != View::Widget) {
+			if (ImGui::Begin(Tr("Main###EleriumStudioPanel", "Главное###EleriumStudioPanel"), nullptr, ImGuiWindowFlags_NoCollapse)) {
+				Wrapped(Theme::kMuted, Tr("Drag anything on the screen to move it, its handles to resize it. A click on it: its own settings.",
+					"Тащите всё, что видно на экране, чтобы сдвинуть, за ручки - чтобы изменить размер. Щелчок - настройки этого элемента."));
+				SettingsCenter::GetSingleton()->DrawSimple(true);
+			}
+			ImGui::End();
+			return;
+		}
 		const char* title = view_ == View::Widget ? Tr("Widget###EleriumStudioPanel", "Виджет###EleriumStudioPanel")
 		                    : view_ == View::Elements ? Tr("Who draws what###EleriumStudioPanel", "Кто что рисует###EleriumStudioPanel")
 		                    : view_ == View::World ? Tr("Bars over heads, damage###EleriumStudioPanel", "Шкалы над головами, урон###EleriumStudioPanel")
@@ -402,7 +423,10 @@ namespace Elerium::UI
 		if (ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoCollapse)) {
 			ImGui::PushID(static_cast<int>(view_));
 			switch (view_) {
-			case View::Widget: RenderInspector(); break;
+			case View::Widget:
+				if (simple && ImGui::Button(Tr("< Main", "< Главное"))) view_ = View::Presets;
+				RenderInspector();
+				break;
 			case View::Elements: RenderElements(); break;
 			case View::World:
 				ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.42f);  // the names beside the sliders are long

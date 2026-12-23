@@ -233,6 +233,9 @@ namespace Elerium::UI::Smf
 				Tip(T("The text and controls of every Elerium window, and the text on the HUD. For a 4K screen: 150 - 200 %.", "Текст и элементы всех окон Elerium и текст на HUD. Для экрана 4K: 150 - 200 %."));
 			}
 
+			Check("simple", T("Simple mode", "Простой режим"), &Cfg::simpleMode);
+			Tip(T("Elerium's settings window and Studio show only the main choices. Nothing you have set is lost.", "Окно настроек Elerium и Студия показывают только главное. Ваши настройки не теряются."));
+
 			ImGui::SeparatorText(T("The HUD editor (Studio)", "Редактор HUD (Студия)"));
 			Check("pause", T("Pause game while editor is open", "Пауза мира при открытом редакторе"), &Cfg::pauseInEditor);
 			Check("guides", T("Show magnetic alignment guides", "Показывать линии выравнивания"), &Cfg::showGuides);
@@ -604,6 +607,9 @@ namespace Elerium::UI::Smf
 			if (ImGui::Button(Id(T("Re-capture all icons (after retexture mods)", "Перерисовать все значки (после смены текстур)"), "recapture").c_str())) RecaptureIcons();
 			Tip(T("The icons made so far are deleted and made again as they are needed.", "Готовые значки удаляются и создаются заново по мере надобности."));
 			ImGui::SeparatorText(T("Files", "Файлы"));
+			if (ImGui::Button(Id(T("Your files: open the folder", "Ваши файлы: открыть папку"), "myfiles").c_str())) OpenMyFiles();
+			Tip(T("Your presets, skins, layouts and a copy of the settings. An update of the mod, or its removal, does not touch them.",
+				"Ваши пресеты, скины, макеты и копия настроек. Обновление или удаление мода их не затрагивает."));
 			if (ImGui::Button(Id(T("Reload custom textures", "Перезагрузить текстуры"), "tex").c_str())) ReloadTextures();
 			Tip(T("Pictures changed on disk while the game runs (Textures, Icons) show without a restart.",
 				"Картинки, изменённые на диске во время игры (Textures, Icons), появятся без перезапуска."));

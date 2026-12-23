@@ -1,6 +1,7 @@
 #include "Core/Config.h"
 #include "Utils/FormUtils.h"
 #include "Utils/KeyCodes.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::Core
 {
@@ -20,6 +21,20 @@ namespace Elerium::Core
 			const auto hash = a_sv.find('#');
 			const auto cut = std::min(semi, hash);
 			return cut != std::string_view::npos ? a_sv.substr(0, cut) : a_sv;
+		}
+
+		// has the line "personal = true" (outside comments)
+		bool IsPersonal(const std::string& a_ini)
+		{
+			std::istringstream in(a_ini);
+			for (std::string line; std::getline(in, line);) {
+				const std::string t = FormUtils::Trim(StripInlineComment(line));
+				const auto        eq = t.find('=');
+				if (eq != std::string::npos && FormUtils::ToLower(FormUtils::Trim(std::string_view(t).substr(0, eq))) == "personal") {
+					return ParseBool(std::string_view(t).substr(eq + 1), false);
+				}
+			}
+			return false;
 		}
 
 		void TryParseFloatClamped(std::string_view a_val, float& a_out, float a_min, float a_max)
@@ -48,18 +63,32 @@ namespace Elerium::Core
 	void ConfigManager::Load()
 	{
 		const auto path = GetIniPath();
-		std::error_code ec;
-		if (!std::filesystem::exists(path, ec)) {
+		auto read = [](const std::filesystem::path& a_p, std::string& a_out) {
+			std::ifstream in(a_p);
+			if (!in.is_open()) return false;
+			a_out.assign(std::istreambuf_iterator<char>(in), {});
+			return true;
+		};
+		std::string text, kept;
+		const bool  have = read(path, text);
+		// The mod's archive brings an EleriumUI.ini with the defaults: an update put it over the player's.
+		// Ours always carries "personal = true"; one without it is fresh, and the player's copy goes back.
+		const bool  fresh = !have || !IsPersonal(text);
+		const bool  restored = fresh && read(UserFiles::Own("EleriumUI.ini"), kept) && IsPersonal(kept);
+		if (restored) {
+			text = std::move(kept);
+			logger::info("[Config] EleriumUI.ini is {}: your settings are taken from {}.", have ? "a fresh one" : "missing", FormUtils::PathToUtf8(UserFiles::Own("EleriumUI.ini")));
+		} else if (!have) {
+			std::error_code ec;
+			if (std::filesystem::exists(path, ec)) {
+				logger::warn("[Config] Could not open {}; using defaults.", FormUtils::PathToUtf8(path));
+				return;
+			}
 			logger::info("[Config] {} not found; creating default EleriumUI.ini.", FormUtils::PathToUtf8(path));
 			Save();
 			return;
 		}
-
-		std::ifstream ifs(path);
-		if (!ifs.is_open()) {
-			logger::warn("[Config] Could not open {}; using defaults.", FormUtils::PathToUtf8(path));
-			return;
-		}
+		std::istringstream ifs(text);
 
 		PluginConfig loaded{};
 		std::string  section;
@@ -150,6 +179,8 @@ namespace Elerium::Core
 					loaded.hearthSkinApplied = ParseBool(val, loaded.hearthSkinApplied);
 				} else if (key == "setup_done") {
 					loaded.setupDone = ParseBool(val, loaded.setupDone);
+				} else if (key == "simple_mode") {
+					loaded.simpleMode = ParseBool(val, loaded.simpleMode);
 				} else if (key == "smf_language") {
 					loaded.smfRussian = FormUtils::ToLower(val) == "ru";
 				}
@@ -251,6 +282,7 @@ namespace Elerium::Core
 			SyncFastAtomicsLocked(config_);
 		}
 		dirty_.store(false, std::memory_order_release);
+		if (fresh) Save(true);  // marked as the player's, and the copy made; at once: Load() runs twice at start
 		logger::info("[Config] Loaded {} (editorKey={}, hudEnabled={}, lang={}, preset={}).",
 			FormUtils::PathToUtf8(path),
 			Utils::KeyCodes::ScanCodeToName(static_cast<int>(config_.toggleEditorKey)),
@@ -268,7 +300,7 @@ namespace Elerium::Core
 		showNewFast_.store(a_cfg.inventoryShowNew, std::memory_order_release);
 	}
 
-	bool ConfigManager::Save()
+	bool ConfigManager::Save(bool a_now)
 	{
 		const PluginConfig cfg = Get();
 		std::ostringstream ss;
@@ -306,6 +338,11 @@ namespace Elerium::Core
 		}
 		ss << "\n"
 		   << "[General]\n"
+		   << "; these are your settings: a copy is kept in Documents/My Games/.../EleriumUI and put back when an update brings a\n"
+		   << "; fresh EleriumUI.ini (one without this line). To start over from the defaults, delete both.\n"
+		   << "personal = true\n"
+		   << "; the settings window and Studio show only the main choices, the rest under Advanced\n"
+		   << "simple_mode = " << (cfg.simpleMode ? "true" : "false") << "\n"
 		   << "hud_enabled = " << (cfg.hudEnabled ? "true" : "false") << "\n"
 		   << "; with TrueHUD installed: the target a lock-on mod sets, bosses and the special bar mods give TrueHUD show in Elerium's HUD too\n"
 		   << "; (off by default: it wraps entries of TrueHUD's own interface; turn on to try it)\n"
@@ -444,7 +481,12 @@ namespace Elerium::Core
 		// Written off-thread: Save() is reached from the frame hook (MaybeAutoSave). A failed write
 		// is logged by the writer and no longer retried every frame.
 		dirty_.store(false, std::memory_order_release);
-		FormUtils::WriteTextFileAtomicAsync(GetIniPath(), ss.str());
+		std::vector<std::filesystem::path> files{ GetIniPath() };
+		if (UserFiles::Root() != UserFiles::ModRoot()) files.push_back(UserFiles::Own("EleriumUI.ini"));
+		for (const auto& f : files) {
+			if (a_now) FormUtils::WriteTextFileAtomic(f, ss.str());
+			else FormUtils::WriteTextFileAtomicAsync(f, ss.str());
+		}
 		return true;
 	}
 

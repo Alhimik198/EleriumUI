@@ -206,10 +206,10 @@ namespace Elerium::UI
 				}
 				if (ImGui::MenuItem(Tr("All Elerium settings...", "Все настройки Elerium..."))) {
 					if (settingsPanel_) {
-						SettingsCenter::GetSingleton()->SetPage(SettingsPage::General);
+						SettingsCenter::GetSingleton()->OpenFirstPage();
 					} else {
 						openSettings_ = true;
-						pendingPage_ = static_cast<int>(SettingsPage::General);
+						pendingPage_ = static_cast<int>(Core::ConfigManager::GetSingleton()->Get().simpleMode ? SettingsPage::Simple : SettingsPage::General);
 					}
 				}
 				ImGui::EndPopup();

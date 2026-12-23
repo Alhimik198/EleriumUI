@@ -4,6 +4,7 @@
 #include "UI/Localization.h"
 #include "UI/OverlayRenderer.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::Game
 {
@@ -161,17 +162,16 @@ namespace Elerium::Game
 			return FormUtils::ToLower(std::format("{}|0x{:06X}", file->GetFilename(), a_f->GetLocalFormID()));
 		}
 
-		std::filesystem::path FavoritesPath() { return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "craft_favorites.json"; }
+		constexpr const char* kFavoritesFile = "craft_favorites.json";
 	}
 
 	void CraftModel::LoadFavorites()
 	{
 		favoritesLoaded_ = true;
 		favorites_.clear();
-		std::error_code ec;
-		if (!std::filesystem::exists(FavoritesPath(), ec)) return;
+		if (!UserFiles::Exists(kFavoritesFile)) return;
 		try {
-			std::ifstream in(FavoritesPath(), std::ios::binary);
+			std::ifstream in(UserFiles::Find(kFavoritesFile), std::ios::binary);
 			const auto    j = nlohmann::json::parse(in, nullptr, true, true);
 			if (j.contains("recipes") && j["recipes"].is_array()) {
 				for (const auto& e : j["recipes"]) {
@@ -189,7 +189,7 @@ namespace Elerium::Game
 		std::ranges::sort(list);
 		nlohmann::json j;
 		j["recipes"] = list;
-		FormUtils::WriteTextFileAtomicAsync(FavoritesPath(), j.dump(2));
+		FormUtils::WriteTextFileAtomicAsync(UserFiles::Own(kFavoritesFile), j.dump(2));
 	}
 
 	void CraftModel::ToggleFavorite(const RE::BGSConstructibleObject* a_cobj)

@@ -1,6 +1,7 @@
 #include "UI/DollLayout.h"
 #include "UI/Localization.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 #include <nlohmann/json.hpp>
 
 namespace Elerium::UI
@@ -18,10 +19,7 @@ namespace Elerium::UI
 		// never offered as a cell of their own: the game's dismemberment slots
 		constexpr std::uint32_t kNeverOffer = Bit(50) | Bit(51);
 
-		std::filesystem::path LayoutPath()
-		{
-			return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "doll_layout.json";
-		}
+		constexpr const char* kLayoutFile = "doll_layout.json";
 
 		const char* KindName(DollCellKind a_k)
 		{
@@ -86,7 +84,7 @@ namespace Elerium::UI
 	{
 		loaded_ = true;
 		ResetToDefault();
-		std::ifstream in(LayoutPath(), std::ios::binary);
+		std::ifstream in(UserFiles::Find(kLayoutFile), std::ios::binary);
 		if (!in) return;
 		const std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 		const auto        j = nlohmann::json::parse(raw, nullptr, false, true);
@@ -133,7 +131,7 @@ namespace Elerium::UI
 		for (const auto& c : cells_) {
 			arr.push_back({ { "id", c.id }, { "name", c.name }, { "kind", KindName(c.kind) }, { "slots", c.slots }, { "col", c.col }, { "row", c.row } });
 		}
-		FormUtils::WriteTextFileAtomicAsync(LayoutPath(), j.dump(1));
+		FormUtils::WriteTextFileAtomicAsync(UserFiles::Own(kLayoutFile), j.dump(1));
 	}
 
 	int DollLayout::CellForBit(int a_bit) const

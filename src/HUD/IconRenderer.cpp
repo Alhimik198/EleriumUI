@@ -2,6 +2,7 @@
 #include "Core/Config.h"
 #include "HUD/ItemCapture.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::HUD
 {
@@ -338,7 +339,7 @@ namespace Elerium::HUD
 		{
 			static EffectIconRules rules = [] {
 				EffectIconRules r;
-				const auto path = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "effect_icons.json";
+				const auto path = UserFiles::Find("effect_icons.json");
 				std::error_code ec;
 				if (!std::filesystem::exists(path, ec)) return r;
 				try {

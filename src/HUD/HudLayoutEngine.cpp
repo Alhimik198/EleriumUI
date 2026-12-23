@@ -3,8 +3,10 @@
 #include "Game/DataBindingProvider.h"
 #include "Game/ProfileAutoSwitcher.h"
 #include "HUD/SkinManager.h"
+#include "HUD/TextureManager.h"
 #include "UI/Localization.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::HUD
 {
@@ -21,7 +23,7 @@ namespace Elerium::HUD
 
 	std::filesystem::path HudLayoutEngine::GetPresetsDirectory()
 	{
-		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "Presets";
+		return UserFiles::ModRoot() / "Presets";
 	}
 
 	HudWidgetConfig HudLayoutEngine::CreateDefaultWidget(
@@ -1302,9 +1304,9 @@ namespace Elerium::HUD
 				std::unique_lock lk(mutex_);
 				migrate = cfg.uiTheme == 0 && !preset_.stock && preset_.name == "EleriumDefault" && preset_.activeSkin == "EleriumObsidian";
 				if (migrate) {
-					const auto dir = GetPresetsDirectory();
 					std::error_code ec;
-					std::filesystem::copy_file(dir / "EleriumDefault.json", dir / "EleriumDefault_Obsidian_backup.json",
+					std::filesystem::create_directories(UserFiles::Own("Presets"), ec);
+					std::filesystem::copy_file(UserFiles::Find("Presets/EleriumDefault.json"), UserFiles::Own("Presets/EleriumDefault_Obsidian_backup.json"),
 						std::filesystem::copy_options::skip_existing, ec);
 					for (const auto& s : SkinManager::BuildInSkins()) {
 						if (s.name == "EleriumHearth") {
@@ -1317,7 +1319,7 @@ namespace Elerium::HUD
 				}
 			}
 			if (migrate) {
-				FormUtils::WriteTextFileAtomic(GetPresetsDirectory() / "EleriumDefault.json", PresetToJson(copy).dump(2));
+				FormUtils::WriteTextFileAtomic(UserFiles::Own("Presets/EleriumDefault.json"), PresetToJson(copy).dump(2));
 				InvalidatePresetList();
 				logger::info("[HudLayoutEngine] Default preset moved to the Hearth skin (backup: EleriumDefault_Obsidian_backup.json).");
 			}
@@ -1513,7 +1515,7 @@ namespace Elerium::HUD
 		if (name != a_from.name) {
 			// the other preset's last changes are written before it is left
 			if (!a_from.stock && dirty_.exchange(false, std::memory_order_acq_rel)) {
-				FormUtils::WriteTextFileAtomicAsync(GetPresetsDirectory() / FormUtils::Utf8ToPath(FormUtils::SanitizeFilename(a_from.name) + ".json"),
+				FormUtils::WriteTextFileAtomicAsync(UserFiles::Own(UserFiles::Json("Presets", FormUtils::SanitizeFilename(a_from.name))),
 					PresetToJson(a_from).dump(2));
 			}
 			// a step back over a preset load brings the other preset back: it is the active one again
@@ -1930,7 +1932,7 @@ namespace Elerium::HUD
 			PublishLocked();
 			copy = preset_;
 		}
-		const auto path = GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json");
+		const auto path = UserFiles::Own(UserFiles::Json("Presets", clean));
 		if (!FormUtils::WriteTextFileAtomic(path, PresetToJson(copy).dump(2))) {
 			a_outMsg = UI::Tr("The preset file could not be written.", "Не удалось записать файл пресета.");
 			return false;
@@ -1956,7 +1958,7 @@ namespace Elerium::HUD
 			a_outMsg = "Empty preset name.";
 			return false;
 		}
-		std::ifstream ifs(GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json"), std::ios::binary);
+		std::ifstream ifs(UserFiles::Find(UserFiles::Json("Presets", clean)), std::ios::binary);
 		if (!ifs.is_open()) {
 			a_outMsg = std::format("Preset '{}' not found.", clean);
 			return false;
@@ -1983,7 +1985,7 @@ namespace Elerium::HUD
 			a_outMsg = "Empty preset name.";
 			return false;
 		}
-		const auto path = GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json");
+		const auto path = UserFiles::Find(UserFiles::Json("Presets", clean));
 		std::ifstream ifs(path, std::ios::binary);
 		if (!ifs.is_open()) {
 			a_outMsg = std::format("Preset '{}' not found.", clean);
@@ -2008,6 +2010,14 @@ namespace Elerium::HUD
 			a_outMsg = std::format("Preset '{}' has no widgets.", clean);
 			return false;
 		}
+		{
+			std::vector<std::string> pics;
+			for (const auto& w : loaded.widgets) {
+				pics.push_back(w.style.bgTexturePath);
+				pics.push_back(w.style.frameTexturePath);
+			}
+			TextureManager::GetSingleton()->Preload(std::move(pics));
+		}
 		loaded.name = clean;  // a file copied by hand carries the other one's name: saving would go there
 		{
 			std::unique_lock lk(mutex_);
@@ -2031,8 +2041,7 @@ namespace Elerium::HUD
 		const std::string clean = FormUtils::SanitizeFilename(a_name);
 		if (clean.empty() || IsStockPreset(clean)) return false;
 		if (FormUtils::IEquals(clean, GetPresetCopy().name)) return false;  // the one in use would be written again
-		std::error_code ec;
-		const bool removed = std::filesystem::remove(GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json"), ec);
+		const bool removed = UserFiles::Erase(UserFiles::Json("Presets", clean));
 		if (removed) InvalidatePresetList();
 		return removed;
 	}
@@ -2042,20 +2051,7 @@ namespace Elerium::HUD
 		std::scoped_lock lk(listMutex_);
 		if (presetListValid_) return cachedPresetList_;
 
-		cachedPresetList_.clear();
-		const auto dir = GetPresetsDirectory();
-		std::error_code ec;
-		if (std::filesystem::exists(dir, ec)) {
-			for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
-				if (ec || !e.is_regular_file(ec)) continue;
-				if (FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(e.path().extension()), ".json")) {
-					cachedPresetList_.push_back(FormUtils::PathToUtf8(e.path().stem()));
-				}
-			}
-			std::ranges::sort(cachedPresetList_, [](const std::string& a, const std::string& b) {
-				return FormUtils::ToLower(a) < FormUtils::ToLower(b);
-			});
-		}
+		cachedPresetList_ = UserFiles::Names("Presets");
 		presetListValid_ = true;
 		return cachedPresetList_;
 	}
@@ -2066,7 +2062,7 @@ namespace Elerium::HUD
 		const std::string key = FormUtils::ToLower(clean);
 		std::scoped_lock  lk(listMutex_);
 		if (const auto it = stockKnown_.find(key); it != stockKnown_.end()) return it->second;
-		std::ifstream ifs(GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json"), std::ios::binary);
+		std::ifstream ifs(UserFiles::Find(UserFiles::Json("Presets", clean)), std::ios::binary);
 		if (!ifs.is_open()) return false;  // no such file (yet): not remembered
 		const std::string raw((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
 		const auto        at = raw.find("\"stock\"");
@@ -2083,8 +2079,7 @@ namespace Elerium::HUD
 	{
 		const std::string mine = UI::Tr("mine", "моя");
 		std::string       name = std::format("{} ({})", a_base, mine);
-		std::error_code   ec;
-		for (int n = 2; n < 999 && std::filesystem::exists(GetPresetsDirectory() / FormUtils::Utf8ToPath(FormUtils::SanitizeFilename(name) + ".json"), ec); ++n) {
+		for (int n = 2; n < 999 && UserFiles::Exists(UserFiles::Json("Presets", FormUtils::SanitizeFilename(name))); ++n) {
 			name = std::format("{} ({} {})", a_base, mine, n);
 		}
 		return FormUtils::SanitizeFilename(name);
@@ -2227,7 +2222,7 @@ namespace Elerium::HUD
 		const auto p = GetPresetCopy();
 		if (p.stock) return;
 		const std::string clean = FormUtils::SanitizeFilename(p.name.empty() ? "EleriumDefault" : p.name);
-		const auto path = GetPresetsDirectory() / FormUtils::Utf8ToPath(clean + ".json");
+		const auto path = UserFiles::Own(UserFiles::Json("Presets", clean));
 		FormUtils::WriteTextFileAtomicAsync(path, PresetToJson(p).dump(2));
 	}
 }

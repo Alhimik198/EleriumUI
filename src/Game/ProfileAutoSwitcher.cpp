@@ -2,6 +2,7 @@
 #include "Game/GameTelemetry.h"
 #include "HUD/HudLayoutEngine.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 #include "Utils/SafeStage.h"
 #include "UI/Localization.h"
 
@@ -28,12 +29,12 @@ namespace Elerium::Game
 
 	std::filesystem::path ProfileAutoSwitcher::GetConfigPath()
 	{
-		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "AutoProfiles.json";
+		return "AutoProfiles.json";  // UserFiles
 	}
 
 	void ProfileAutoSwitcher::Load()
 	{
-		const auto path = GetConfigPath();
+		const auto path = UserFiles::Find(GetConfigPath());
 		std::error_code ec;
 		if (!std::filesystem::exists(path, ec)) {
 			return;
@@ -104,11 +105,7 @@ namespace Elerium::Game
 			{ "buildPresets", std::move(buildArr) }
 		};
 
-		const auto path = GetConfigPath();
-		std::error_code ec;
-		if (path.has_parent_path()) {
-			std::filesystem::create_directories(path.parent_path(), ec);
-		}
+		const auto path = UserFiles::Own(GetConfigPath());
 		FormUtils::WriteTextFileAtomic(path, out.dump(2));
 	}
 

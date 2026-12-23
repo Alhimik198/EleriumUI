@@ -152,6 +152,54 @@ namespace Elerium::UI
 		return ok;
 	}
 
+	void BundleManager::DrawTiles()
+	{
+		const auto& list = List();
+		const auto  active = Core::ConfigManager::GetSingleton()->Get().activeBundle;
+		const bool  ru = Ru();
+		const float gap = ImGui::GetStyle().ItemSpacing.x;
+		const float avail = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ScrollbarSize;
+		const int   cols = std::max(2, static_cast<int>((avail + gap) / (150.0f * ImGui::GetFontSize() / 17.5f + gap)));
+		const float w = std::floor((avail - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols));
+		const ImVec2 pic(w, std::floor(w * 9.0f / 16.0f));
+		const float  text = ImGui::GetTextLineHeight();
+		const float  tile = pic.y + text + 6.0f;
+		const BundleInfo* chosen = nullptr;
+		if (ImGui::BeginChild("##tiles", ImVec2(0.0f, (tile + ImGui::GetStyle().ItemSpacing.y) * 2.3f), ImGuiChildFlags_ResizeY)) {
+			int i = 0;
+			for (const auto& b : list) {
+				if (i++ % cols) ImGui::SameLine();
+				ImGui::PushID(b.id.c_str());
+				const ImVec2 p = ImGui::GetCursorScreenPos();
+				if (ImGui::InvisibleButton("##tile", ImVec2(w, tile))) chosen = &b;
+				const bool hov = ImGui::IsItemHovered(), on = b.id == active;
+				auto*      dl = ImGui::GetWindowDrawList();
+				const ImVec2 q(p.x + pic.x, p.y + pic.y);
+				dl->AddRectFilled(p, q, IM_COL32(12, 11, 10, 220), 3.0f);
+				if (const auto tex = b.preview.empty() ? HUD::CachedTexture{} : HUD::TextureManager::GetSingleton()->GetIfReady(b.preview); tex.srv) dl->AddImage(tex.texId, p, q);
+				ImVec4 edge = on || hov ? Theme::kAccent : Theme::kMuted;
+				edge.w = on ? 1.0f : hov ? 0.8f : 0.3f;
+				dl->AddRect(p, q, ImGui::ColorConvertFloat4ToU32(edge), 3.0f, 0, on ? 2.5f : 1.0f);
+				const char* name = ru ? b.nameRu.c_str() : b.nameEn.c_str();
+				dl->PushClipRect(ImVec2(p.x, q.y), ImVec2(q.x, p.y + tile + 2.0f), true);
+				dl->AddText(ImVec2(p.x + 2.0f, q.y + 3.0f), ImGui::ColorConvertFloat4ToU32(on ? Theme::kAccent : Theme::kText), name);
+				dl->PopClipRect();
+				if (hov) {
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+					ImGui::TextUnformatted(name);
+					ImGui::TextColored(Theme::kMuted, "%s", ru ? b.descRu.c_str() : b.descEn.c_str());
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndChild();
+		if (chosen) Apply(*chosen, msg_);
+		if (!msg_.empty()) ImGui::TextColored(Theme::kGood, "%s", msg_.c_str());
+	}
+
 	void BundleManager::DrawPanel()
 	{
 		const auto& list = List();
@@ -183,7 +231,7 @@ namespace Elerium::UI
 			const bool active = b.id == cfg.activeBundle;
 			ImGui::BeginGroup();
 			if (!b.preview.empty()) {
-				const auto tex = HUD::TextureManager::GetSingleton()->GetOrLoad(b.preview);
+				const auto tex = HUD::TextureManager::GetSingleton()->GetIfReady(b.preview);
 				if (tex.srv) {
 					ImGui::Image(tex.texId, ImVec2(160.0f * unit, 90.0f * unit));
 					ImGui::SameLine();

@@ -1,5 +1,6 @@
 #include "HUD/SkinManager.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::HUD
 {
@@ -113,7 +114,7 @@ namespace Elerium::HUD
 
 	std::filesystem::path SkinManager::GetSkinsDirectory()
 	{
-		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "Skins";
+		return UserFiles::ModRoot() / "Skins";
 	}
 
 	std::vector<SkinPack> SkinManager::BuildInSkins()
@@ -539,7 +540,7 @@ namespace Elerium::HUD
 	{
 		const std::string clean = FormUtils::SanitizeFilename(a_name);
 		if (clean.empty()) return false;
-		const auto path = GetSkinsDirectory() / FormUtils::Utf8ToPath(clean + ".json");
+		const auto path = UserFiles::Find(UserFiles::Json("Skins", clean));
 		std::ifstream ifs(path, std::ios::binary);
 		if (!ifs.is_open()) return false;
 		std::string raw((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
@@ -607,10 +608,7 @@ namespace Elerium::HUD
 			}
 		}
 
-		const auto dir = GetSkinsDirectory();
-		std::error_code ec;
-		std::filesystem::create_directories(dir, ec);
-		if (!FormUtils::WriteTextFileAtomic(dir / FormUtils::Utf8ToPath(clean + ".json"), SkinToJson(s).dump(2))) {
+		if (!FormUtils::WriteTextFileAtomic(UserFiles::Own(UserFiles::Json("Skins", clean)), SkinToJson(s).dump(2))) {
 			a_outMsg = "Failed to write skin pack file.";
 			return false;
 		}
@@ -721,20 +719,7 @@ namespace Elerium::HUD
 		std::scoped_lock lk(mutex_);
 		if (listValid_) return cachedList_;
 
-		cachedList_.clear();
-		const auto dir = GetSkinsDirectory();
-		std::error_code ec;
-		if (std::filesystem::exists(dir, ec)) {
-			for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
-				if (ec || !e.is_regular_file(ec)) continue;
-				if (FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(e.path().extension()), ".json")) {
-					cachedList_.push_back(FormUtils::PathToUtf8(e.path().stem()));
-				}
-			}
-			std::ranges::sort(cachedList_, [](const std::string& a, const std::string& b) {
-				return FormUtils::ToLower(a) < FormUtils::ToLower(b);
-			});
-		}
+		cachedList_ = UserFiles::Names("Skins");
 		listValid_ = true;
 		return cachedList_;
 	}

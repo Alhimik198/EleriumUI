@@ -40,6 +40,7 @@ namespace Elerium::UI
 
 		View        view_{ View::Presets };
 		bool        settingsOpen_{ false };
+		bool        allOfWidget_{ false };  // the simple mode: every setting of the widget asked for
 		bool        undoArmed_{ true };  // the next change in the inspector starts a new undo step
 		bool        suppressCanvasDrag_{ false };
 		bool        listFollow_{ false };  // the list scrolls to the widget clicked on the canvas

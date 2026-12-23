@@ -10,6 +10,7 @@
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/SkinManager.h"
 #include "UI/Localization.h"
+#include "UI/ShareSet.h"
 #include "UI/Theme.h"
 #include "Utils/FormUtils.h"
 #include "UI/WheelCombo.h"
@@ -915,6 +916,9 @@ namespace Elerium::UI::EditorPanels
 		// --- other looks
 		if (ImGui::CollapsingHeader(Tr("Ready-made bundles (HUD + window skin)", "Готовые наборы (HUD + скин окон)"), ImGuiTreeNodeFlags_DefaultOpen)) {
 			BundleManager::GetSingleton()->DrawPanel();
+		}
+		if (ImGui::CollapsingHeader(Tr("Everything in one file: keep, move, share", "Всё одним файлом: сохранить, перенести, поделиться"))) {
+			ShareSet::GetSingleton()->DrawPanel();
 		}
 		if (ImGui::CollapsingHeader(Tr("Only the colours: HUD skins", "Только цвета: скины HUD"))) {
 			ImGui::PushTextWrapPos(0.0f);

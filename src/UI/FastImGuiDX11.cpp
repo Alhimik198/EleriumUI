@@ -52,8 +52,23 @@ namespace Elerium::UI::FastImGuiDX11
 			PublicRenderState renderState{};
 		};
 
-		constexpr int kInitialVbVertices = 262144;
-		constexpr int kInitialIbIndices = 524288;
+		// Rings, begun anew (DISCARD) when full: the driver then finds another piece of memory of the whole size.
+		// The HUD draws about 3000 vertices a frame; a ring of 5 MB made that rare but large. These are 640 KB and
+		// 128 KB; Studio and the inventory get larger ones when they need them.
+		constexpr int kInitialVbVertices = 32768;
+		constexpr int kInitialIbIndices = 65536;
+
+		Stages g_stages;
+
+		struct StageClock
+		{
+			std::chrono::steady_clock::time_point at{ std::chrono::steady_clock::now() };
+			std::uint32_t                         Next()
+			{
+				const auto now = std::chrono::steady_clock::now();
+				return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::microseconds>(now - std::exchange(at, now)).count());
+			}
+		};
 
 		BackendState* GetBackend() noexcept
 		{
@@ -434,6 +449,8 @@ float4 main(PS_INPUT input) : SV_Target
 		delete bd;
 	}
 
+	const Stages& LastStages() noexcept { return g_stages; }
+
 	void NewFrame()
 	{
 		BackendState* bd = GetBackend();
@@ -446,12 +463,19 @@ float4 main(PS_INPUT input) : SV_Target
 		BackendState* bd = GetBackend();
 		if (!bd || !bd->device || !bd->context) return;
 
+		g_stages = {};
+		StageClock clock;
 		if (a_drawData->Textures != nullptr) {
 			for (ImTextureData* tex : *a_drawData->Textures) {
-				if (tex && tex->Status != ImTextureStatus_OK) UpdateTexture(bd, tex);
+				if (tex && tex->Status != ImTextureStatus_OK) {
+					if (tex->Status == ImTextureStatus_WantCreate) ++g_stages.texturesMade;
+					else if (tex->Status == ImTextureStatus_WantUpdates) g_stages.textureParts += tex->Updates.Size;
+					UpdateTexture(bd, tex);
+				}
 			}
 		}
 
+		g_stages.texturesUs = clock.Next();
 		if (a_drawData->TotalVtxCount <= 0 || a_drawData->TotalIdxCount <= 0) return;
 
 		if (!bd->vb || bd->vbCapacity < a_drawData->TotalVtxCount) {
@@ -462,6 +486,7 @@ float4 main(PS_INPUT input) : SV_Target
 				return;
 			}
 			bd->vbCapacity = newCap;
+			g_stages.fresh = true;
 			bd->vbCursor = 0;
 		}
 		if (!bd->ib || bd->ibCapacity < a_drawData->TotalIdxCount) {
@@ -472,6 +497,7 @@ float4 main(PS_INPUT input) : SV_Target
 				return;
 			}
 			bd->ibCapacity = newCap;
+			g_stages.fresh = true;
 			bd->ibCursor = 0;
 		}
 
@@ -483,6 +509,7 @@ float4 main(PS_INPUT input) : SV_Target
 			frameVtxOffset = bd->vbCursor;
 		} else {
 			vbMapType = D3D11_MAP_WRITE_DISCARD;
+			g_stages.fresh = true;
 			bd->vbCursor = 0;
 		}
 
@@ -501,6 +528,7 @@ float4 main(PS_INPUT input) : SV_Target
 			frameIdxOffset = bd->ibCursor;
 		} else {
 			ibMapType = D3D11_MAP_WRITE_DISCARD;
+			g_stages.fresh = true;
 			bd->ibCursor = 0;
 		}
 
@@ -530,6 +558,7 @@ float4 main(PS_INPUT input) : SV_Target
 		ctx->Unmap(bd->ib, 0);
 		bd->vbCursor = frameVtxOffset + a_drawData->TotalVtxCount;
 		bd->ibCursor = frameIdxOffset + a_drawData->TotalIdxCount;
+		g_stages.buffersUs = clock.Next();
 
 		struct MinimalBackupState
 		{
@@ -579,6 +608,7 @@ float4 main(PS_INPUT input) : SV_Target
 		ctx->IAGetVertexBuffers(0, 1, &old.VertexBuffer, &old.VertexBufferStride, &old.VertexBufferOffset);
 		ctx->IAGetInputLayout(&old.InputLayout);
 
+		g_stages.saveUs = clock.Next();
 		SetupRenderState(bd, a_drawData, true, old.GS != nullptr, old.HS != nullptr, old.DS != nullptr);
 
 		bd->renderState.Device = bd->device;
@@ -640,6 +670,7 @@ float4 main(PS_INPUT input) : SV_Target
 			globalVtxOffset += drawList->VtxBuffer.Size;
 		}
 		platformIO.Renderer_RenderState = nullptr;
+		g_stages.commandsUs = clock.Next();
 
 		ctx->RSSetScissorRects(old.ScissorRectsCount, old.ScissorRects);
 		ctx->RSSetViewports(old.ViewportsCount, old.Viewports);
@@ -669,5 +700,6 @@ float4 main(PS_INPUT input) : SV_Target
 		if (old.VertexBuffer) old.VertexBuffer->Release();
 		ctx->IASetInputLayout(old.InputLayout);
 		if (old.InputLayout) old.InputLayout->Release();
+		g_stages.restoreUs = clock.Next();
 	}
 }

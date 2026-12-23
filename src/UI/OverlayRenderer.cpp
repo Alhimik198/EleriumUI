@@ -29,6 +29,7 @@
 #include "UI/FastImGuiDX11.h"
 #include "UI/Theme.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -205,19 +206,20 @@ namespace Elerium::UI
 		ImGuiIO& io = ImGui::GetIO();
 		static std::string s_uiIniPath;
 		{
-			const auto uiIniFs = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "EleriumUI_UI.ini";
+			const auto uiIniFs = UserFiles::Find("EleriumUI_UI.ini");
 			std::error_code ec;
-			if (uiIniFs.has_parent_path()) {
-				std::filesystem::create_directories(uiIniFs.parent_path(), ec);
-			}
 			s_uiIniPath = FormUtils::PathToUtf8(uiIniFs);
-			uiIniPath_ = uiIniFs;
+			uiIniPath_ = UserFiles::Own("EleriumUI_UI.ini");
 			io.IniFilename = nullptr;
 			if (std::filesystem::exists(uiIniFs, ec)) {
 				ImGui::LoadIniSettingsFromDisk(s_uiIniPath.c_str());
 			}
 		}
 		io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+		// letters are added to the font picture as they are first seen; one that starts small is made anew, twice
+		// the size and all of it sent to the card, in the middle of play
+		io.Fonts->TexMinWidth = 1024;
+		io.Fonts->TexMinHeight = 1024;
 
 		// the system font folder: Windows is not always on C: (ImGui opens UTF-8 paths as wide on Windows)
 		const std::filesystem::path fontDir = [] {
@@ -566,6 +568,14 @@ namespace Elerium::UI
 				logger::warn("[Perf] slow overlay frame {:.1f} ms: telemetry {:.1f}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms; {} bars, {} popups, {} vtx.",
 					totalUs / 1000.0, lastTelemetryUs_ / 1000.0, worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0,
 					activeWorldBars, activeDamagePopups, vtxCount);
+				if (dx11Us > 3000) {
+					// "elsewhere": finding the target; a thread that had to wait shows in whatever stage it was in
+					const auto& d = FastImGuiDX11::LastStages();
+					const auto  known = static_cast<std::uint64_t>(d.texturesUs) + d.buffersUs + d.saveUs + d.commandsUs + d.restoreUs;
+					logger::warn("[Perf]   its draw: textures {:.1f} ({} made, {} parts), buffers {:.1f}{}, state saved {:.1f}, {} commands {:.1f}, state put back {:.1f}, elsewhere {:.1f} ms.",
+						d.texturesUs / 1000.0, d.texturesMade, d.textureParts, d.buffersUs / 1000.0, d.fresh ? " (begun anew)" : "", d.saveUs / 1000.0, cmdCount, d.commandsUs / 1000.0,
+						d.restoreUs / 1000.0, (dx11Us > known ? dx11Us - known : 0) / 1000.0);
+				}
 			}
 		}
 	}

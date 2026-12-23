@@ -24,6 +24,7 @@
 #include "UI/InventoryWindow.h"
 #include "UI/OverlayRenderer.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace
 {
@@ -101,6 +102,7 @@ namespace
 			case SKSE::MessagingInterface::kPostPostLoad:
 				logger::info("[Lifecycle] kPostPostLoad - loading EleriumUI.ini, skins, presets & input hook...");
 				Elerium::Core::ConfigManager::GetSingleton()->Load();
+				Elerium::UserFiles::Adopt();  // before anything of the player's is read
 				Elerium::HUD::SkinManager::GetSingleton()->EnsureBuiltInSkinsExist();
 				Elerium::HUD::HudLayoutEngine::GetSingleton()->LoadActivePresetFromConfig();
 				Elerium::Game::ProfileAutoSwitcher::GetSingleton()->Load();

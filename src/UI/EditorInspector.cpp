@@ -1,4 +1,5 @@
 #include "UI/EditorWindow.h"
+#include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/HudTypes.h"
@@ -258,6 +259,16 @@ namespace Elerium::UI
 			RenderWidgetMenu(*it);
 			ImGui::EndPopup();
 		}
+		// the simple mode: how large and how see-through; the rest when asked for
+		const bool simple = Core::ConfigManager::GetSingleton()->Get().simpleMode;
+		if (simple) {
+			ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.48f);
+			dirtyEdit |= ImGui::SliderFloat(Tr("Scale##brief", "Масштаб##brief"), &edited.scale, 0.4f, 3.0f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
+			dirtyEdit |= ImGui::SliderFloat(Tr("Font Scale##brief", "Размер шрифта##brief"), &edited.style.fontScale, 0.5f, 2.5f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
+			ImGui::PopItemWidth();
+			ImGui::Checkbox(Tr("Every setting of this widget", "Все настройки этого виджета"), &allOfWidget_);
+		}
+		if (!simple || allOfWidget_) {
 		ImGui::BeginChild("##inspector", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
 		ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.48f);
 
@@ -601,6 +612,7 @@ namespace Elerium::UI
 		}
 		ImGui::PopItemWidth();
 		ImGui::EndChild();
+		}
 
 		if (dirtyEdit) {
 			engine->WithPresetWrite([&edited](HUD::HudPreset& p) {

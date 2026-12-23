@@ -4,7 +4,9 @@
 #include "Core/PerfMonitor.h"
 #include "Core/SessionManager.h"
 #include "Game/Loadouts.h"
+#include "HUD/HudLayoutEngine.h"
 #include "HUD/TextureManager.h"
+#include "UI/Bundles.h"
 #include "UI/EditorPanels.h"
 #include "UI/HotkeyManager.h"
 #include "UI/InventoryWindow.h"
@@ -12,13 +14,17 @@
 #include "UI/LootPanel.h"
 #include "UI/MenuSkin.h"
 #include "UI/OverlayRenderer.h"
+#include "UI/ScreenElements.h"
+#include "UI/ShareSet.h"
 #include "UI/Theme.h"
 #include "UI/SettingsItems.h"
 #include "UI/SetupWizard.h"
 #include "UI/SleepWaitWindow.h"
 #include "UI/TweenWindow.h"
 #include "UI/WheelCombo.h"
+#include "Utils/FormUtils.h"
 #include "Utils/KeyCodes.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::UI
 {
@@ -40,6 +46,7 @@ namespace Elerium::UI
 		const char* PageName(SettingsPage a_p)
 		{
 			switch (a_p) {
+			case SettingsPage::Simple: return Tr("Main", "Главное");
 			case SettingsPage::General: return Tr("General", "Общее");
 			case SettingsPage::Inventory: return Tr("Inventory", "Инвентарь");
 			case SettingsPage::Menus: return Tr("Menus and looting", "Меню и лут");
@@ -53,6 +60,7 @@ namespace Elerium::UI
 		const char* PageHint(SettingsPage a_p)
 		{
 			switch (a_p) {
+			case SettingsPage::Simple: return Tr("The style, the size and what is on the screen. Everything else is under Advanced on the left.", "Стиль, размер и что видно на экране. Всё остальное - слева, в «Расширенных».");
 			case SettingsPage::General: return Tr("The language, the size of everything, the setup wizard, the HUD editor.", "Язык, размер всего интерфейса, мастер настройки, редактор HUD.");
 			case SettingsPage::Inventory: return Tr("The window, the character in the middle, the bag, the icons.", "Окно, персонаж в центре, сумка, значки.");
 			case SettingsPage::Menus: return Tr("Which of the game's menus Elerium replaces. Off: the game's own menu.", "Какие меню игры заменяет Elerium. Выкл: родное меню игры.");
@@ -99,13 +107,14 @@ namespace Elerium::UI
 				return { TrP("Render icons for the whole inventory", "Отрендерить значки всего инвентаря"), TrP("Generate icons for every item of the game", "Сгенерировать значки для всех предметов игры"),
 					TrP("Re-capture all icons (after retexture mods)", "Перерисовать все значки (после смены текстур)"), TrP("Icons for nearby items in the background", "Фоновые значки для предметов вокруг"),
 					TrP("Reload Custom Textures", "Перезагрузить текстуры (.png/.dds)"), TrP("Save EleriumUI.ini", "Сохранить EleriumUI.ini"),
+					TrP("Your files", "Ваши файлы"), TrP("Everything in one file: keep, move, share", "Всё одним файлом: сохранить, перенести, поделиться"),
 					TrP("Performance", "Производительность"), TrP("For developers", "Для разработчиков") };
 			default:
 				return {};
 			}
 		}
 
-		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced; }
+		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced && a_p != SettingsPage::Simple; }
 
 		void Help(const char* a_text)
 		{
@@ -157,11 +166,29 @@ namespace Elerium::UI
 		ImGui::BeginChild("##setpages", ImVec2(listW, 0), ImGuiChildFlags_Borders);
 		ImGui::SetNextItemWidth(-1);
 		ImGui::InputTextWithHint("##setsearch", Tr("Search settings...", "Поиск настроек..."), &search_);
+		const bool simple = Core::ConfigManager::GetSingleton()->Get().simpleMode;
+		{
+			bool on = simple;
+			if (ImGui::Checkbox(Tr("Simple mode", "Простой режим"), &on)) SetSimple(on);
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+				ImGui::SetTooltip("%s", Tr("Only the main choices, here and in Studio. Nothing you have set is lost.", "Только главное, здесь и в Студии. Ваши настройки не теряются."));
+			}
+		}
+		if (!simple && page_ == SettingsPage::Simple) page_ = SettingsPage::General;
 		ImGui::Spacing();
 		const std::wstring q = Lower(search_);
 		bool anyShown = false;
-		for (int i = 0; i < static_cast<int>(SettingsPage::COUNT); ++i) {
+		bool folded = false;
+		if (simple) {
+			if (ImGui::Selectable(PageName(SettingsPage::Simple), page_ == SettingsPage::Simple, 0, ImVec2(0, ImGui::GetFontSize() * 1.5f))) SetPage(SettingsPage::Simple);
+			anyShown = true;
+			// a page of these open (a link, the inventory's gear): not hidden under the fold
+			if (!q.empty() || page_ != SettingsPage::Simple) ImGui::SetNextItemOpen(true);
+			folded = !ImGui::CollapsingHeader(Tr("Advanced###advpages", "Расширенные###advpages"));
+		}
+		for (int i = 0; i < static_cast<int>(SettingsPage::COUNT) && !folded; ++i) {
 			const auto p = static_cast<SettingsPage>(i);
+			if (p == SettingsPage::Simple) continue;
 			const bool pageHit = Lower(PageName(p)).find(q) != std::wstring::npos;
 			std::vector<std::string> hits;  // the settings found on this page
 			if (!q.empty()) {
@@ -228,6 +255,7 @@ namespace Elerium::UI
 		ImGui::Separator();
 		ImGui::BeginChild("##setbody", ImVec2(0, 0), ImGuiChildFlags_None);
 		switch (page_) {
+		case SettingsPage::Simple: DrawSimple(false); break;
 		case SettingsPage::General: DrawGeneral(); break;
 		case SettingsPage::Inventory: InventoryWindow::GetSingleton()->DrawSettingsInventory(); break;
 		case SettingsPage::Menus: DrawMenus(); break;
@@ -241,10 +269,9 @@ namespace Elerium::UI
 	}
 
 	// ------------------------------------------------------------------ general
-	void SettingsCenter::DrawGeneral()
+	void SettingsCenter::DrawLanguage()
 	{
 		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
-		ImGui::SeparatorText(Tr("Language", "Язык"));
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s:", Tr("UI Language", "Язык интерфейса"));
 		SI::Spot::Item(Tr("UI Language", "Язык интерфейса"));
@@ -286,7 +313,11 @@ namespace Elerium::UI
 			}
 		}
 
-		ImGui::SeparatorText(Tr("Size and style", "Размер и стиль"));
+	}
+
+	void SettingsCenter::DrawScale()
+	{
+		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 		{
 			// applied when the slider is let go: the window under the pointer must not change its size meanwhile
 			float pct = (scaleEdit_ > 0.0f ? scaleEdit_ : cfg.uiScale) * 100.0f;
@@ -301,6 +332,95 @@ namespace Elerium::UI
 			Help(Tr("The text and controls of every Elerium window, and the text on the HUD. For a 4K screen: 150 - 200 %.",
 				"Текст и элементы всех окон Elerium и текст на HUD. Для экрана 4K: 150 - 200 %."));
 		}
+	}
+
+	// ------------------------------------------------------------------ the simple mode
+	void SettingsCenter::SetSimple(bool a_on)
+	{
+		Core::ConfigManager::GetSingleton()->Update([a_on](Core::PluginConfig& c) { c.simpleMode = a_on; });
+		Core::ConfigManager::GetSingleton()->FlushIfDirty();
+		OpenFirstPage();
+	}
+
+	void SettingsCenter::OpenFirstPage()
+	{
+		SetPage(Core::ConfigManager::GetSingleton()->Get().simpleMode ? SettingsPage::Simple : SettingsPage::General);
+	}
+
+	void SettingsCenter::DrawElements()
+	{
+		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
+		const auto preset = engine->GetPresetCopy();
+		const bool hud = Core::ConfigManager::GetSingleton()->Get().hudEnabled;
+		if (!ImGui::BeginTable("##whattoshow", 2, ImGuiTableFlags_SizingStretchSame)) return;
+		int row = 0;
+		for (const auto& e : ScreenElements()) {
+			ImGui::TableNextColumn();
+			ImGui::PushID(row++);
+			// with Elerium's HUD off the game draws everything: nothing here has an effect
+			ImGui::BeginDisabled(!hud);
+			bool on = GetScreenState(preset, e) != ScreenState::Hidden;
+			// the short name (what is in brackets goes to the tip), whole in the tip when it does not fit
+			const std::string full = e.name();
+			const std::string brief = full.substr(0, full.find(" ("));
+			const float       room = ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight() - ImGui::GetStyle().ItemInnerSpacing.x;
+			const bool        hit = ImGui::Checkbox(brief.c_str(), &on);
+			if ((brief != full || ImGui::CalcTextSize(brief.c_str()).x > room) && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", full.c_str());
+			if (hit) SetScreenState(e, !on ? ScreenState::Hidden : e.kind ? ScreenState::Elerium : ScreenState::Game);
+			ImGui::EndDisabled();
+			ImGui::PopID();
+		}
+		// what only Elerium has: quick slots, effects, the clock...
+		for (const auto& w : preset.widgets) {
+			if (std::ranges::any_of(ScreenElements(), [&](const ScreenElement& e) { return e.kind && *e.kind == w.kind; })) continue;
+			ImGui::TableNextColumn();
+			ImGui::PushID(w.id.c_str());
+			ImGui::BeginDisabled(!hud);
+			bool on = w.enabled;
+			if (ImGui::Checkbox(HUD::WidgetLabel(w.label), &on)) {
+				engine->WithPresetWrite([id = w.id, on](HUD::HudPreset& p) {
+					for (auto& x : p.widgets) {
+						if (x.id == id) x.enabled = on;
+					}
+				});
+			}
+			ImGui::EndDisabled();
+			ImGui::PopID();
+		}
+		ImGui::EndTable();
+	}
+
+	void SettingsCenter::DrawSimple(bool a_studio)
+	{
+		auto*      cm = Core::ConfigManager::GetSingleton();
+		const auto cfg = cm->Get();
+		ImGui::SeparatorText(Tr("Style", "Стиль"));
+		BundleManager::GetSingleton()->DrawTiles();
+		ImGui::SeparatorText(Tr("Size", "Размер"));
+		DrawScale();
+		ImGui::SeparatorText(Tr("What to show", "Что показывать"));
+		if (!a_studio) {  // Studio has it on its bar
+			bool hud = cfg.hudEnabled;
+			if (ImGui::Checkbox(Tr("Elerium's HUD", "HUD Elerium"), &hud)) Core::SessionManager::GetSingleton()->ToggleHudMaster();
+			ImGui::SameLine();
+			bool menus = cfg.inventoryEnabled;
+			if (ImGui::Checkbox(Tr("Elerium's inventory and menus", "Инвентарь и меню Elerium"), &menus)) cm->Update([menus](Core::PluginConfig& c) { c.inventoryEnabled = menus; });
+			ImGui::Separator();
+		}
+		DrawElements();
+		if (!a_studio) {
+			ImGui::SeparatorText(Tr("Language", "Язык"));
+			DrawLanguage();
+		}
+	}
+
+	void SettingsCenter::DrawGeneral()
+	{
+		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
+		ImGui::SeparatorText(Tr("Language", "Язык"));
+		DrawLanguage();
+		ImGui::SeparatorText(Tr("Size and style", "Размер и стиль"));
+		DrawScale();
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s:", Tr("Window style", "Стиль окон"));
 		SI::Spot::Item(Tr("Window style", "Стиль окон"));
@@ -641,6 +761,15 @@ namespace Elerium::UI
 			}
 			Help(Tr("Settings are saved by themselves; this writes them at once.", "Настройки сохраняются сами; кнопка записывает их сразу."));
 		}
+		if (SI::Header(Tr("Your files", "Ваши файлы"), true)) {
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextColored(Theme::kMuted, "%s", Tr("Your presets, skins, layouts and a copy of the settings. An update of the mod, or its removal, does not touch them.",
+				"Ваши пресеты, скины, макеты и копия настроек. Обновление или удаление мода их не затрагивает."));
+			ImGui::TextUnformatted(FormUtils::PathToUtf8(UserFiles::Root()).c_str());
+			ImGui::PopTextWrapPos();
+			if (ImGui::Button(Tr("Open this folder", "Открыть эту папку"))) UserFiles::OpenFolder(UserFiles::Root());
+		}
+		if (SI::Header(Tr("Everything in one file: keep, move, share", "Всё одним файлом: сохранить, перенести, поделиться"))) ShareSet::GetSingleton()->DrawPanel();
 		if (SI::Header(Tr("Performance", "Производительность"))) DrawPerf();
 		if (SI::Header(Tr("For developers", "Для разработчиков"))) EditorPanels::RenderExternalApiPanel();
 	}

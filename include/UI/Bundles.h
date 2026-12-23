@@ -26,6 +26,7 @@ namespace Elerium::UI
 		bool                           Apply(const BundleInfo& a_b, std::string& a_msg);
 		static std::vector<std::string> IconPacks();       // folders under IconPacks/
 		static void                     SetIconPack(std::string_view a_pack);  // "" = Icons/ as it is
+		void                            DrawTiles();       // the simple mode: a picture and a name each, a click applies
 		void                            DrawPanel();       // Studio: the list, apply, the icon pack
 
 	private:

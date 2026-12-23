@@ -5,6 +5,7 @@
 #include "UI/Localization.h"
 #include "UI/Theme.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 #include "UI/WheelCombo.h"
 
 namespace Elerium::UI
@@ -130,7 +131,7 @@ namespace Elerium::UI
 		return &instance;
 	}
 
-	std::filesystem::path MenuSkinManager::Dir() { return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "MenuSkins"; }
+	std::filesystem::path MenuSkinManager::Dir() { return UserFiles::ModRoot() / "MenuSkins"; }
 
 	bool MenuSkinManager::IsBuiltIn(std::string_view a_name)
 	{
@@ -247,12 +248,7 @@ namespace Elerium::UI
 	std::vector<std::string> MenuSkinManager::List() const
 	{
 		if (cacheValid_) return cache_;
-		cache_.clear();
-		std::error_code ec;
-		for (const auto& e : std::filesystem::directory_iterator(Dir(), ec)) {
-			if (e.is_regular_file() && FormUtils::ToLower(FormUtils::PathToUtf8(e.path().extension())) == ".json") cache_.push_back(FormUtils::PathToUtf8(e.path().stem()));
-		}
-		std::ranges::sort(cache_);
+		cache_ = UserFiles::Names("MenuSkins");
 		cacheValid_ = true;
 		return cache_;
 	}
@@ -267,7 +263,7 @@ namespace Elerium::UI
 		const std::string& name = a_name;
 		MenuSkin          s = BuiltIn(name);  // a built-in base under the file: fields a file lacks keep sane values
 		s.name = name;
-		const auto        p = Dir() / (name + ".json");
+		const auto        p = UserFiles::Find(UserFiles::Json("MenuSkins", name));
 		std::error_code   ec;
 		bool              tweenInFile = IsBuiltIn(name);
 		if (std::filesystem::exists(p, ec)) {
@@ -322,7 +318,7 @@ namespace Elerium::UI
 			return false;
 		}
 		g_skin.name = name;
-		FormUtils::WriteTextFileAtomicAsync(Dir() / (name + ".json"), ToJson(g_skin).dump(2));
+		FormUtils::WriteTextFileAtomicAsync(UserFiles::Own(UserFiles::Json("MenuSkins", name)), ToJson(g_skin).dump(2));
 		cacheValid_ = false;
 		Core::ConfigManager::GetSingleton()->Update([name](Core::PluginConfig& c) { c.menuSkin = name; });
 		if (!tweenName_.empty() && FormUtils::ToLower(tweenName_) == FormUtils::ToLower(name)) CopyGroup(g_skin, g_tweenSkin, "tween");  // the same file
@@ -469,7 +465,7 @@ namespace Elerium::UI
 				if (!Read(name, file)) file = g_tweenSkin;
 				CopyGroup(g_tweenSkin, file, "tween");
 				file.name = name;
-				FormUtils::WriteTextFileAtomicAsync(Dir() / (name + ".json"), ToJson(file).dump(2));
+				FormUtils::WriteTextFileAtomicAsync(UserFiles::Own(UserFiles::Json("MenuSkins", name)), ToJson(file).dump(2));
 				cacheValid_ = false;
 				if (FormUtils::ToLower(name) == FormUtils::ToLower(g_skin.name)) CopyGroup(g_tweenSkin, g_skin, "tween");
 				g_tweenSkin = file;

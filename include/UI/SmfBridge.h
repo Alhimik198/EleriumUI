@@ -128,6 +128,7 @@ namespace Elerium::UI::Smf
 	void OpenInventory();
 	void OpenSetupWizard();
 	void ReloadTextures();
+	void OpenMyFiles();  // the player's folder, in Explorer
 	void RenderBagIcons();
 	void RecaptureIcons();
 	void SaveNow();

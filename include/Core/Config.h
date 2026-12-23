@@ -10,6 +10,7 @@ namespace Elerium::Core
 		bool        hudEnabled{ true };
 		bool        trueHudBridge{ false };  // opt-in: wraps TrueHUD's interface (another DLL's vtable)  // with TrueHUD installed: its lock-on target, bosses, special bar in Elerium's HUD too
 		bool        pauseInEditor{ false };
+		bool          simpleMode{ false };  // the settings and Studio: only the main choices
 		float       uiScale{ 1.00f };
 		std::string language{ "en" };
 		bool        smfRussian{ false };  // the SKSE Menu Framework page in Russian (its font may lack Cyrillic: English by default)
@@ -132,7 +133,7 @@ namespace Elerium::Core
 		static ConfigManager* GetSingleton();
 
 		void         Load();
-		bool         Save();
+		bool         Save(bool a_now = false);  // a_now: written before it returns
 		void         FlushIfDirty();
 		void         MaybeAutoSave();
 		PluginConfig Get() const;

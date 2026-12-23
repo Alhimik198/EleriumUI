@@ -54,6 +54,10 @@ namespace Elerium::HUD
 		void          Shutdown();
 		void          ClearCache();
 		CachedTexture GetOrLoad(std::string_view a_path);
+		// Read and decoded on a thread of its own, so that a picture shown for the first time costs the frame nothing.
+		// The icons of the pack in use come by themselves; this adds what a preset names.
+		void          Preload(std::vector<std::string> a_paths);
+		CachedTexture GetIfReady(std::string_view a_path);  // asks for it in the background; empty until it is there
 		std::uint64_t GetRevision() const noexcept { return cacheRevision_.load(std::memory_order_acquire); }
 
 		static std::filesystem::path GetTexturesDirectory();
@@ -64,13 +68,18 @@ namespace Elerium::HUD
 	private:
 		TextureManager() = default;
 
-		std::filesystem::path ResolveTexturePath(std::string_view a_trimmed) const;
-		CachedTexture         LoadFromDiskLocked(std::string_view a_trimmed);
+		static std::filesystem::path ResolveTexturePath(std::string_view a_trimmed, const std::string& a_pack);
+		static CachedTexture         LoadFromDisk(ID3D11Device* a_device, std::string_view a_trimmed, const std::string& a_pack);
+		void                         StartPreloadLocked();
+		void                         PreloadThread();
 
 		mutable std::shared_mutex                                                    mutex_;
 		ID3D11Device*                                                                device_{ nullptr };
 		std::unordered_map<std::string, CachedTexture, TransparentIHash, TransparentIEqual> cache_;
 		std::atomic<std::uint64_t>                                                   cacheRevision_{ 1 };
 		std::string                                                                  iconPack_;  // guarded by mutex_
+		std::vector<std::string>                                                     wanted_;    // what presets name; guarded by mutex_
+		bool                                                                         preloading_{ false };
+		bool                                                                         preloadAgain_{ false };
 	};
 }

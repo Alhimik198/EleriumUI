@@ -18,6 +18,7 @@
 #include "UI/OverlayRenderer.h"
 #include "UI/ScreenElements.h"
 #include "UI/SettingsCenter.h"
+#include "Utils/UserFiles.h"
 #include "UI/SetupWizard.h"
 #include "Utils/KeyCodes.h"
 
@@ -382,6 +383,8 @@ namespace Elerium::UI::Smf
 	{
 		Core::QueueMainTask([]() { HUD::TextureManager::GetSingleton()->ClearCache(); });
 	}
+
+	void OpenMyFiles() { UserFiles::OpenFolder(UserFiles::Root()); }
 
 	void RenderBagIcons()
 	{

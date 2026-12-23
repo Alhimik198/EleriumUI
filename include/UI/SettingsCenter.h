@@ -14,6 +14,7 @@ namespace Elerium::UI
 		Look,         // the window skin, the Tab menu, sleep / wait
 		Keys,         // every key in one list
 		Advanced,     // the icons' upkeep, files, the profiler, the SDK
+		Simple,       // the simple mode: the style, the size, what is on the screen
 		COUNT
 	};
 
@@ -27,6 +28,10 @@ namespace Elerium::UI
 
 		void SetPage(SettingsPage a_p) { page_ = a_p; }
 		void CancelKeyCapture();
+		// the simple mode's page; a_studio: as Studio's panel (what is not of the HUD left out)
+		void DrawSimple(bool a_studio);
+		void SetSimple(bool a_on);
+		void OpenFirstPage();  // the settings opened as a whole: the main page of the mode
 		void ResetPage(SettingsPage a_p);  // the page's settings back to their defaults
 
 	private:
@@ -34,6 +39,9 @@ namespace Elerium::UI
 
 		void DrawBody();
 		void DrawGeneral();
+		void DrawLanguage();
+		void DrawScale();
+		void DrawElements();
 		void DrawKeys();
 		void DrawMenus();
 		void DrawLoot();

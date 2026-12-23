@@ -60,9 +60,12 @@ Keys (EleriumUI.ini, [Hotkeys])
   Shift+F8  HUD on / off
   F7        the Elerium inventory
 
-Files the mod writes while you play (keep them when updating, delete them to start over):
-  SKSE/Plugins/EleriumUI.ini, SKSE/Plugins/EleriumUI/Presets/<your presets>.json,
-  ItemIcons/ (3D icon cache), inventory_order.json, doll_layout.json, craft_favorites.json
+Your files (presets, skins, layouts, a copy of the settings) are apart from the mod, so an update
+or its removal does not touch them:
+  Documents/My Games/<Skyrim>/EleriumUI/<the game's folder>/
+  In the game: Settings > Advanced > Your files. "Everything in one file" there saves the HUD, the
+  skins and the inventory layout as one .elerium file, to move or to share.
+In the mod's folder only SKSE/Plugins/EleriumUI.ini and ItemIcons/ (the 3D icon cache) are written.
 
 License: GPL-3.0 (LICENSE.txt). Third-party code and credits: THIRD_PARTY.md.
 The source code is published next to this archive (EleriumUI-{version}-source.zip).

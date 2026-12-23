@@ -2,6 +2,7 @@
 #include "Core/Config.h"
 #include "UI/Localization.h"
 #include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
 
 namespace Elerium::UI
 {
@@ -33,7 +34,7 @@ namespace Elerium::UI
 
 	std::filesystem::path InventoryLayouts::Dir()
 	{
-		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "InventoryLayouts";
+		return UserFiles::ModRoot() / "InventoryLayouts";
 	}
 
 	const char* InventoryLayouts::BlockName(InvBlock a_b)
@@ -67,25 +68,13 @@ namespace Elerium::UI
 		return i >= 0 && i < static_cast<int>(InvTab::COUNT) ? k[i] : "";
 	}
 
-	std::vector<std::string> InventoryLayouts::List()
-	{
-		std::vector<std::string> out;
-		std::error_code          ec;
-		for (const auto& e : std::filesystem::directory_iterator(Dir(), ec)) {
-			if (!e.is_regular_file(ec)) continue;
-			const auto p = e.path();
-			if (FormUtils::ToLower(FormUtils::PathToUtf8(p.extension())) != ".json") continue;
-			out.push_back(FormUtils::PathToUtf8(p.stem()));
-		}
-		std::ranges::sort(out, [](const std::string& a, const std::string& b) { return FormUtils::ToLower(a) < FormUtils::ToLower(b); });
-		return out;
-	}
+	std::vector<std::string> InventoryLayouts::List() { return UserFiles::Names("InventoryLayouts"); }
 
 	bool InventoryLayouts::Read(std::string_view a_name, InvLayout& a_out) const
 	{
 		const std::string name = FormUtils::SanitizeFilename(a_name);
 		if (name.empty()) return false;
-		std::ifstream in(Dir() / (name + ".json"), std::ios::binary);
+		std::ifstream in(UserFiles::Find(UserFiles::Json("InventoryLayouts", name)), std::ios::binary);
 		if (!in) return false;
 		const std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 		const auto        j = nlohmann::json::parse(raw, nullptr, false, true);
@@ -225,9 +214,7 @@ namespace Elerium::UI
 				if (!((a_l.tabs[0] | a_l.tabs[1]) & TabBit(static_cast<InvTab>(t)))) hid.push_back(TabKey(static_cast<InvTab>(t)));
 			}
 		}
-		std::error_code ec;
-		std::filesystem::create_directories(Dir(), ec);
-		const bool ok = FormUtils::WriteTextFileAtomic(Dir() / (name + ".json"), j.dump(2));
+		const bool ok = FormUtils::WriteTextFileAtomic(UserFiles::Own(UserFiles::Json("InventoryLayouts", name)), j.dump(2));
 		if (ok) {
 			cached_ = a_l;
 			cached_.name = name;

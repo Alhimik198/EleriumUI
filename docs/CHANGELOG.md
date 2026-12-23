@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- **Simple mode** (`[General] simple_mode`, off by default; a box in the settings, on Studio's bar and in SKSE Menu Framework): one page with the style (pictures, one click), the size and what is on the screen; Studio without its lists, a widget with its size only. Everything else is one click away, nothing set is lost.
+- **Your files apart from the mod**: presets, skins, layouts and a copy of the settings live in `Documents/My Games/<Skyrim>/EleriumUI/<the game's folder>/`. What was in the mod's folder is copied there once (the originals stay). An `EleriumUI.ini` replaced or removed by an update gets your settings back.
+- **Everything in one file**: the HUD preset, the skins, the icon pack and the inventory layout saved as one `.elerium` file and taken from one; your own files are never overwritten by it.
 - **Own renderer for the 3D item icons** (`[Inventory] icon_renderer = native`, the default): the icons are drawn on a Direct3D 11 device of Elerium's own on a thread of its own, from the item's .nif (read through the game's files, loose or archived, with its texture swaps), without the engine's item scene. Icons are made at any time - in the loot panel, the HUD and trade too, not only while the inventory is open - and none of the item-scene troubles (vanilla menus taking the scene, `End3D`) can touch them. The engine's scene is begun only for the live 3D preview. `icon_renderer = engine` brings back the old way; it is also used when the own renderer cannot start. Modelled on Mesh Rendering Framework (QTR-Modding, GPL-3.0); reads models with nifly (GPL-3.0).
 - **SKSE Menu Framework pages** (only when it is installed): an *Elerium UI* section with Elerium's settings - general, keys, which menus are replaced, the inventory, looting, the look of the windows (skins, the Tab menu's and the sleep / wait panel's place), performance, and what of the game's and other mods' HUD is hidden. They are the same settings as in Elerium's own windows, which keep them too. Laying out by mouse and the skins' colours stay in Studio and the inventory. The pages have their own language, English by default (`[General] smf_language = en | ru`).
 - **Hide all of other mods' HUD elements at once**: one box over their list, in Studio and in SKSE Menu Framework. *Show All Vanilla* no longer drops what was hidden or moved of other mods.
@@ -13,6 +16,7 @@
 - **Right-click menu on a widget** in Studio: hide, lock, duplicate, copy / paste the look, to the front / back, as it was in the ready-made preset, delete.
 
 ### Changed
+- **Smoother**: icons and textures are read in the background before they are first shown; smaller vertex buffers, a font atlas that need not grow while you play. A slow frame's log line now says which stage of the drawing took the time.
 - **Ready-made presets are never overwritten.** The first change makes a copy "<name> (mine)"; *As it was* makes the copy look as the original again. Files of ready-made presets carry `"stock": true`.
 - **Studio has a new layout**: a bar on top, the list of widgets on the left, the chosen widget (or the presets) on the right, the screen free in the middle. The panels fade while something is dragged and can be hidden.
 - **A widget's settings**: the main ones first, the rest under *In detail*.
