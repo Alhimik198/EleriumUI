@@ -561,6 +561,12 @@ namespace Elerium::UI
 
 		// a frame of ours that costs a lot is written down (at most every 3 s), with where it went
 		{
+			if (totalUs > 6000) {
+				pm->RecordSlow(totalUs, [&]() {
+					return std::format("telemetry {:.1f}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms",
+						lastTelemetryUs_ / 1000.0, worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0);
+				});
+			}
 			static auto s_lastSlowLog = std::chrono::steady_clock::time_point{};
 			const auto  now = std::chrono::steady_clock::now();
 			if (totalUs > 6000 && now - s_lastSlowLog > std::chrono::seconds(3)) {

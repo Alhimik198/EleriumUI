@@ -148,13 +148,17 @@ namespace Elerium::Core
 		bool  IsShowNewItemsFast() const noexcept { return showNewFast_.load(std::memory_order_acquire); }
 
 		static std::filesystem::path GetIniPath();
+		std::vector<std::string>     IniNotes() const;  // lines of EleriumUI.ini not understood when it was read
+		std::string                  IniText() const { return Render(Get()); }
 
 	private:
 		ConfigManager() = default;
+		static std::string Render(const PluginConfig& cfg);
 		void SyncFastAtomicsLocked(const PluginConfig& a_cfg) noexcept;
 
 		mutable std::shared_mutex             mutex_;
 		PluginConfig                          config_{};
+		std::vector<std::string>              iniNotes_;
 		std::atomic<bool>                     hudEnabledFast_{ true };
 		std::atomic<std::uint8_t>             langFast_{ 0 };
 		std::atomic<bool>                     snapToGridFast_{ true };

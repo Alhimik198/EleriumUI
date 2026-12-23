@@ -476,6 +476,63 @@ namespace Elerium::Game
 		bounds_ = std::move(bounds);
 	}
 
+	void VanillaHudSuppressor::RequestWatch(int a_frames)
+	{
+		{
+			std::scoped_lock lk(scanLock_);
+			watchDone_.reset();
+		}
+		watchNew_.store(true, std::memory_order_release);
+		watchLeft_.store(a_frames, std::memory_order_release);
+	}
+
+	std::optional<std::vector<VanillaHudSuppressor::Watched>> VanillaHudSuppressor::WatchResult() const
+	{
+		std::scoped_lock lk(scanLock_);
+		return watchDone_;
+	}
+
+	void VanillaHudSuppressor::Watch(RE::GFxMovieView* a_hud, const HUD::VanillaHudFlags& a_eff)
+	{
+		if (watchNew_.exchange(false, std::memory_order_acq_rel)) watch_.clear();
+		auto seen = [](RE::GFxValue& a_clip) {
+			RE::GFxValue v;
+			if (a_clip.GetMember("_visible", &v) && v.IsBool() && !v.GetBool()) return false;
+			return !(a_clip.GetMember("_alpha", &v) && v.IsNumber()) || v.GetNumber() > 1.0;
+		};
+		auto count = [&](const std::string& a_key, bool HUD::VanillaHudFlags::*a_flag, bool a_shown) {
+			auto it = std::ranges::find_if(watch_, [&](const Watched& w) { return w.flag == a_flag && w.key == a_key; });
+			if (it == watch_.end()) it = watch_.insert(watch_.end(), Watched{ a_key, a_flag });
+			++it->frames;
+			it->shown += a_shown;
+		};
+		for (std::size_t i = 0; i < std::size(kClips); ++i) {
+			if (!(a_eff.*(kClips[i].flag)) || !slotHidden_[i]) continue;
+			auto& slot = cachedSlots_[i];
+			bool  any = false, shown = false;
+			for (std::uint8_t k = 0; k < slot.count; ++k) {
+				if (!slot.clips[k].IsDisplayObject()) continue;
+				any = true;
+				shown |= seen(slot.clips[k]);
+			}
+			if (any) count({}, kClips[i].flag, shown);
+		}
+		if (a_eff.hiddenExternal.empty()) return;
+		auto wants = [&](const std::string& a_key) { return std::ranges::find(a_eff.hiddenExternal, a_key) != a_eff.hiddenExternal.end(); };
+		ForEachSkyUIWidget(a_hud, [&](const std::string& a_swf, RE::GFxValue& a_clip) {
+			if (const std::string key = "skyui:" + a_swf; wants(key)) count(key, nullptr, seen(a_clip));
+		});
+		if (auto* ui = RE::UI::GetSingleton()) {
+			for (const auto& k : a_eff.hiddenExternal) {
+				if (!k.starts_with("menu:")) continue;
+				const auto name = std::string_view(k).substr(5);
+				const auto menu = ui->GetMenu(name);
+				if (!menu || !menu->uiMovie || !ui->IsMenuOpen(name)) continue;
+				count(k, nullptr, menu->uiMovie->GetVisible() && RootShown(menu->uiMovie.get()));
+			}
+		}
+	}
+
 	void VanillaHudSuppressor::ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled)
 	{
 		auto* ui = RE::UI::GetSingleton();
@@ -515,7 +572,17 @@ namespace Elerium::Game
 		}
 
 		const bool flagsChanged = (eff != lastApplied_);
-		const bool periodicReassert = ((++reassertTick_ % 10) == 0);
+		const bool again = hideAgain_.exchange(false, std::memory_order_acq_rel);
+		const bool periodicReassert = ((++reassertTick_ % 10) == 0) || again;
+		if (const int left = watchLeft_.load(std::memory_order_acquire); left > 0 && !movieChanged && !flagsChanged) {
+			// a frame in which something was just hidden or let go says nothing: skipped above
+			Utils::SafeStage("VanillaHud.Watch", 0, [&]() { Watch(movie, eff); });
+			if (left == 1) {
+				std::scoped_lock lk(scanLock_);
+				watchDone_ = watch_;
+			}
+			watchLeft_.store(left - 1, std::memory_order_release);
+		}
 		bool       anyHidden = !eff.hiddenExternal.empty();
 		for (const auto& c : kClips) anyHidden |= eff.*(c.flag);
 

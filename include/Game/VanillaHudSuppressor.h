@@ -35,8 +35,23 @@ namespace Elerium::Game
 		std::unordered_map<std::string, ImVec4> ExternalBounds() const;
 		void SetMeasuring(bool a_on) noexcept { measuring_.store(a_on, std::memory_order_release); }  // Studio open: keep the bounds fresh
 
+		// Diagnostics: is what should be hidden out of sight? Looked at right before each frame's own hiding, so
+		// that something showing it again in between is seen.
+		struct Watched
+		{
+			std::string                 key;            // of another mod's element (as ExternalElement); empty: the game's
+			bool HUD::VanillaHudFlags::*flag{ nullptr };
+			int                         frames{ 0 };    // it was there; 0: never
+			int                         shown{ 0 };     // and seen
+		};
+		void RequestWatch(int a_frames);
+		bool WatchBusy() const noexcept { return watchLeft_.load(std::memory_order_acquire) > 0; }
+		std::optional<std::vector<Watched>> WatchResult() const;  // empty: not finished (no HUD: not in the game)
+		void HideAgain() noexcept { hideAgain_.store(true, std::memory_order_release); }
+
 	private:
 		VanillaHudSuppressor() = default;
+		void Watch(RE::GFxMovieView* a_hud, const HUD::VanillaHudFlags& a_eff);
 		void Scan(RE::GFxMovieView* a_hud);
 		void ApplyExternal(RE::GFxMovieView* a_hud, const std::vector<std::string>& a_hidden, bool a_force);
 		bool HiddenMovieReplaced() const;
@@ -66,6 +81,11 @@ namespace Elerium::Game
 		std::unordered_map<std::string, double> externalWasAlpha_;  // and their alpha
 		std::unordered_map<std::string, const void*> hiddenMovies_;  // the movie each hidden menu had, only compared
 		std::atomic<bool>                  scanRequested_{ false };
+		std::atomic<int>                   watchLeft_{ 0 };
+		std::atomic<bool>                  watchNew_{ false };
+		std::atomic<bool>                  hideAgain_{ false };
+		std::vector<Watched>               watch_;      // main thread only
+		std::optional<std::vector<Watched>> watchDone_;  // guarded by scanLock_
 		mutable std::mutex                 scanLock_;
 		std::vector<ExternalElement>       scan_;
 		struct Base { double x{ 0 }, y{ 0 }, xs{ 100 }, ys{ 100 }; };

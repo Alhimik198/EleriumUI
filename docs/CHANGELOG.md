@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Diagnostics page** in the settings: is what should be hidden really out of sight (60 frames watched), what is drawn twice, which menus were not replaced and why, damaged or missing files, lines of `EleriumUI.ini` that were not understood, slow frames - most with a button that puts it right. *Save a report* writes it all to one text file in your folder, without your Windows name or the character's.
 - **Simple mode** (`[General] simple_mode`, off by default; a box in the settings, on Studio's bar and in SKSE Menu Framework): one page with the style (pictures, one click), the size and what is on the screen; Studio without its lists, a widget with its size only. Everything else is one click away, nothing set is lost.
 - **Your files apart from the mod**: presets, skins, layouts and a copy of the settings live in `Documents/My Games/<Skyrim>/EleriumUI/<the game's folder>/`. What was in the mod's folder is copied there once (the originals stay). An `EleriumUI.ini` replaced or removed by an update gets your settings back.
 - **Everything in one file**: the HUD preset, the skins, the icon pack and the inventory layout saved as one `.elerium` file and taken from one; your own files are never overwritten by it.

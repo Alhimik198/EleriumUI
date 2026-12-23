@@ -35,6 +35,16 @@ namespace Elerium::Core
 			int           a_damagePopups) noexcept;
 		void RecordMainTask(std::uint64_t a_us) noexcept;
 
+		// frames in which Elerium's own work took long, since the game was started
+		struct Slow
+		{
+			int           count{ 0 };
+			std::uint64_t worstUs{ 0 };
+			std::string   worstWhere;
+		};
+		void RecordSlow(std::uint64_t a_us, const std::function<std::string()>& a_where);
+		Slow GetSlow() const;
+
 		float        GetMeasuredFps() const noexcept;
 		PerfSnapshot GetSnapshot() const noexcept;
 
@@ -44,6 +54,8 @@ namespace Elerium::Core
 		void MaybeRollWindow(std::int64_t a_nowMs) noexcept;
 		static std::int64_t NowUs() noexcept;
 
+		mutable std::mutex         slowLock_;
+		Slow                       slow_;
 		std::atomic<std::int64_t>  lastFrameUs_{ 0 };
 		std::atomic<std::uint64_t> frameIntervalEmaUs_{ 0 };
 		std::atomic<std::uint32_t> lastFpsBits_{ 0 };

@@ -37,6 +37,60 @@ namespace Elerium::Core
 			return false;
 		}
 
+		using IniLines = std::vector<std::pair<std::string, std::string>>;  // "section / key", value
+		IniLines ReadIniLines(const std::string& a_text)
+		{
+			IniLines           out;
+			std::string        section, line;
+			std::istringstream in(a_text);
+			bool               first = true;
+			while (std::getline(in, line)) {
+				if (std::exchange(first, false) && line.starts_with("\xEF\xBB\xBF")) line.erase(0, 3);
+				const auto t = FormUtils::Trim(StripInlineComment(line));
+				if (t.empty()) continue;
+				if (t.front() == '[' && t.back() == ']') {
+					section = FormUtils::ToLower(FormUtils::Trim(std::string_view(t).substr(1, t.size() - 2)));
+				} else if (const auto eq = t.find('='); eq != std::string::npos) {
+					out.emplace_back("[" + section + "] " + FormUtils::ToLower(FormUtils::Trim(std::string_view(t).substr(0, eq))), FormUtils::Trim(std::string_view(t).substr(eq + 1)));
+				}
+			}
+			return out;
+		}
+
+		// the same value written in another way: 80 and 80.0, yes and true, f8 and F8
+		bool SameValue(const std::string& a_a, const std::string& a_b, bool a_key)
+		{
+			if (FormUtils::IEquals(a_a, a_b)) return true;
+			if (a_key) {
+				const auto code = [](const std::string& s) { return static_cast<int>(Utils::KeyCodes::ParseKeyNameOrCode(s).value_or(0)); };
+				const auto none = [](const std::string& s) { return s.empty() || s == "0" || FormUtils::IEquals(s, "none"); };
+				if (none(a_a) && none(a_b)) return true;
+				return code(a_a) != 0 && code(a_a) == code(a_b);
+			}
+			const bool ta = ParseBool(a_a, true), tb = ParseBool(a_b, true);
+			if (ta == ParseBool(a_a, false) && tb == ParseBool(a_b, false) && ta == tb) return true;
+			try {
+				std::size_t  na = 0, nb = 0;
+				const double x = std::stod(a_a, &na), y = std::stod(a_b, &nb);
+				return na == a_a.size() && nb == a_b.size() && std::abs(x - y) <= 0.0051 * std::max(1.0, std::abs(y));
+			} catch (...) {
+				return false;
+			}
+		}
+
+		// what of an ini was not taken: lines nobody knows, values that were read as something else
+		std::vector<std::string> CompareIni(const std::string& a_read, const std::string& a_ours)
+		{
+			std::vector<std::string> out;
+			const auto               ours = ReadIniLines(a_ours);
+			for (const auto& [key, value] : ReadIniLines(a_read)) {
+				const auto it = std::ranges::find(ours, key, &std::pair<std::string, std::string>::first);
+				if (it == ours.end()) out.push_back(std::format("{} = {}  ?", key, value));
+				else if (!SameValue(value, it->second, key.starts_with("[hotkeys]") || key.starts_with("[loot] key_"))) out.push_back(std::format("{} = {}  ->  {}", key, value, it->second));
+			}
+			return out;
+		}
+
 		void TryParseFloatClamped(std::string_view a_val, float& a_out, float a_min, float a_max)
 		{
 			try {
@@ -276,8 +330,14 @@ namespace Elerium::Core
 			}
 		}
 
+		auto notes = CompareIni(text, Render(loaded));
+		for (const auto& n : notes) logger::warn("[Config] EleriumUI.ini: {}", n);
 		{
 			std::unique_lock lk(mutex_);
+			// kept from the first reading: a fresh ini is written anew after it, without those lines
+			for (auto& n : notes) {
+				if (std::ranges::find(iniNotes_, n) == iniNotes_.end()) iniNotes_.push_back(std::move(n));
+			}
 			config_ = std::move(loaded);
 			SyncFastAtomicsLocked(config_);
 		}
@@ -300,9 +360,8 @@ namespace Elerium::Core
 		showNewFast_.store(a_cfg.inventoryShowNew, std::memory_order_release);
 	}
 
-	bool ConfigManager::Save(bool a_now)
+	std::string ConfigManager::Render(const PluginConfig& cfg)
 	{
-		const PluginConfig cfg = Get();
 		std::ostringstream ss;
 		ss << "; ---------------------------------------------------------------------------\n"
 		   << "; Elerium UI - Universal Native DX11 Skyrim HUD & Visual Layout Studio\n"
@@ -478,16 +537,28 @@ namespace Elerium::Core
 		   << "key_take_all = " << Utils::KeyCodes::ScanCodeToName(static_cast<int>(cfg.lootKeyTakeAll)) << "\n"
 		   << "key_open = " << Utils::KeyCodes::ScanCodeToName(static_cast<int>(cfg.lootKeyOpen)) << "\n";
 
+		return ss.str();
+	}
+
+	bool ConfigManager::Save(bool a_now)
+	{
+		const std::string text = Render(Get());
 		// Written off-thread: Save() is reached from the frame hook (MaybeAutoSave). A failed write
 		// is logged by the writer and no longer retried every frame.
 		dirty_.store(false, std::memory_order_release);
 		std::vector<std::filesystem::path> files{ GetIniPath() };
 		if (UserFiles::Root() != UserFiles::ModRoot()) files.push_back(UserFiles::Own("EleriumUI.ini"));
 		for (const auto& f : files) {
-			if (a_now) FormUtils::WriteTextFileAtomic(f, ss.str());
-			else FormUtils::WriteTextFileAtomicAsync(f, ss.str());
+			if (a_now) FormUtils::WriteTextFileAtomic(f, text);
+			else FormUtils::WriteTextFileAtomicAsync(f, text);
 		}
 		return true;
+	}
+
+	std::vector<std::string> ConfigManager::IniNotes() const
+	{
+		std::shared_lock lk(mutex_);
+		return iniNotes_;
 	}
 
 	void ConfigManager::FlushIfDirty()

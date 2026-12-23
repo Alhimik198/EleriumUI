@@ -18,6 +18,7 @@
 #include "UI/OverlayRenderer.h"
 #include "UI/TweenWindow.h"
 #include "UI/SleepWaitWindow.h"
+#include "UI/Diagnostics.h"
 #include "Core/MainTask.h"
 #include "Utils/FormUtils.h"
 #include "UI/Localization.h"
@@ -59,14 +60,19 @@ namespace Elerium::UI
 		{
 			if (!a_event) return RE::BSEventNotifyControl::kContinue;
 			InventoryMenu::TrackOtherMenu(*a_event);
+			if (a_event->opening && a_event->menuName == MENU_NAME) Diagnostics::GetSingleton()->Opened();
 			if (InventoryMenu::VanillaMenus() && !InventoryMenu::IsOpen()) {
 				// F11: the vanilla menus stay as they are (closing ours still has to be noticed below - nothing pending then)
-				if (a_event->opening) return RE::BSEventNotifyControl::kContinue;
+				if (a_event->opening) {
+					Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Switched);
+					return RE::BSEventNotifyControl::kContinue;
+				}
 			}
 			if (a_event->menuName == RE::InventoryMenu::MENU_NAME) {
 				if (a_event->opening) {
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceVanillaInventory && !InventoryMenu::IsOpen()) {
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 						pendingOpenAfterVanilla_.store(true, std::memory_order_release);
 						QueueUiMessage(RE::InventoryMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 					}
@@ -91,10 +97,12 @@ namespace Elerium::UI
 							pendingContainer_ = ref->GetHandle();
 							pendingPickpocket_ = pick && ref->As<RE::Actor>() != nullptr;
 							pendingFollower_ = mate && ref->As<RE::Actor>() != nullptr;
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							pendingContainerAfterVanilla_.store(true, std::memory_order_release);
 							QueueUiMessage(RE::ContainerMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 							logger::info("[InventoryMenu] container menu on {:08X} -> Elerium loot window.", ref->GetFormID());
 						} else {
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::NoTarget);
 							logger::info("[InventoryMenu] container menu kept vanilla (target {}).", ref ? "not a container" : "not found");
 						}
 					} else if (a_event->opening) {
@@ -121,6 +129,7 @@ namespace Elerium::UI
 						if (yieldTo) {
 							// the mod plays its own scene over the vanilla menu here; both taking it at once
 							// left two paused menus fighting over the keys (the game looked frozen)
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Yielded, yieldTo);
 							logger::info("[InventoryMenu] bench {:08X} left vanilla for {} (yield_to_handcraft_mods).", bench->GetFormID(), yieldTo);
 						} else if (bench && cfg.replaceCraftingMenu && Game::CraftModel::Handles(bench) && menu && menu->uiMovie) {
 							// the vanilla menu stays open underneath, unseen, and closes with ours: the player
@@ -129,9 +138,11 @@ namespace Elerium::UI
 							pendingBench_ = bench->GetFormID();
 							menu->uiMovie->SetVisible(false);
 							pendingCraftHidden_ = true;
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 						} else if (bench && cfg.replaceCraftingMenu && Game::CraftModel::Handles(bench)) {
 							pendingBench_ = bench->GetFormID();
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							pendingCraftAfterVanilla_.store(true, std::memory_order_release);
 							QueueUiMessage(RE::CraftingMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 							logger::info("[InventoryMenu] crafting menu at {:08X} -> Elerium crafting page.", bench->GetFormID());
@@ -140,6 +151,7 @@ namespace Elerium::UI
 							// alchemy: as tempering, the vanilla menu mixes underneath, unseen
 							menu->uiMovie->SetVisible(false);
 							pendingAlchemy_ = true;
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 							logger::info("[InventoryMenu] alchemy at {:08X} -> Elerium page over the hidden vanilla menu.", bench->GetFormID());
 						} else if (bench && cfg.replaceTemperingMenu && menu && menu->uiMovie &&
@@ -148,6 +160,7 @@ namespace Elerium::UI
 							// tempering: the vanilla menu stays open (it does the improving) but is not shown
 							menu->uiMovie->SetVisible(false);
 							pendingTemper_ = true;
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 							logger::info("[InventoryMenu] tempering at {:08X} -> Elerium page over the hidden vanilla menu.", bench->GetFormID());
 						} else {
@@ -164,6 +177,7 @@ namespace Elerium::UI
 				if (a_event->opening) {
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceMagicMenu && !InventoryMenu::IsOpen()) {
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 						pendingMagicAfterVanilla_.store(true, std::memory_order_release);
 						QueueUiMessage(RE::MagicMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 						logger::info("[InventoryMenu] magic menu -> Elerium magic page.");
@@ -176,6 +190,7 @@ namespace Elerium::UI
 				if (a_event->opening) {
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceFavoritesMenu && !InventoryMenu::IsOpen()) {
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 						pendingFavoritesAfterVanilla_.store(true, std::memory_order_release);
 						QueueUiMessage(RE::FavoritesMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 						logger::info("[InventoryMenu] favourites menu -> Elerium favourites panel.");
@@ -190,7 +205,10 @@ namespace Elerium::UI
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceTweenMenu && !InventoryMenu::IsOpen() && !InventoryMenu::GamepadInUse()) {
 						TweenWindow::GetSingleton()->SetVanillaVisible(false);
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 						InventoryMenu::RequestOpenTween();
+					} else if (cfg.inventoryEnabled && cfg.replaceTweenMenu && InventoryMenu::GamepadInUse()) {
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Gamepad);
 					}
 				} else {
 					TweenWindow::GetSingleton()->OnVanillaClosed();
@@ -202,7 +220,10 @@ namespace Elerium::UI
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceSleepWaitMenu && !InventoryMenu::IsOpen() && !InventoryMenu::GamepadInUse()) {
 						SleepWaitWindow::GetSingleton()->SetVanillaVisible(false);
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 						InventoryMenu::RequestOpenSleepWait();
+					} else if (cfg.inventoryEnabled && cfg.replaceSleepWaitMenu && InventoryMenu::GamepadInUse()) {
+						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Gamepad);
 					}
 				} else if (InventoryMenu::SleepWaitOpen()) {
 					InventoryMenu::RequestClose();  // done sleeping / waiting (or closed by the game)
@@ -221,10 +242,12 @@ namespace Elerium::UI
 							auto* filter = RE::GiftMenu::GetFilterList();
 							pendingGift_ = PendingGift{ other->GetHandle(), giving, filter ? filter->GetFormID() : 0, RE::GiftMenu::GetShowStolenItems() };
 							menu->uiMovie->SetVisible(false);
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 							logger::info("[InventoryMenu] gift menu ({} {:08X}, filter {:08X}) -> Elerium gift window.", giving ? "to" : "from", other->GetFormID(),
 								filter ? filter->GetFormID() : 0);
 						} else {
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::NoTarget);
 							logger::info("[InventoryMenu] gift menu kept vanilla (the other side not found).");
 						}
 					}
@@ -242,10 +265,12 @@ namespace Elerium::UI
 						auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
 						if (actor) {
 							pendingMerchant_ = actor->GetHandle();
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							pendingBarterAfterVanilla_.store(true, std::memory_order_release);
 							QueueUiMessage(RE::BarterMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 							logger::info("[InventoryMenu] barter menu with {:08X} -> Elerium trade window.", actor->GetFormID());
 						} else {
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::NoTarget);
 							logger::info("[InventoryMenu] barter menu kept vanilla (no merchant found).");
 						}
 					}

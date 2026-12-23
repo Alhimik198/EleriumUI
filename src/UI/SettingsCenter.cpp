@@ -7,6 +7,7 @@
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/TextureManager.h"
 #include "UI/Bundles.h"
+#include "UI/Diagnostics.h"
 #include "UI/EditorPanels.h"
 #include "UI/HotkeyManager.h"
 #include "UI/InventoryWindow.h"
@@ -53,6 +54,7 @@ namespace Elerium::UI
 			case SettingsPage::Look: return Tr("Look of the windows", "Вид окон");
 			case SettingsPage::Keys: return Tr("Keys", "Клавиши");
 			case SettingsPage::Advanced: return Tr("Advanced", "Дополнительно");
+			case SettingsPage::Diagnostics: return Tr("Diagnostics", "Диагностика");
 			default: return "";
 			}
 		}
@@ -67,6 +69,7 @@ namespace Elerium::UI
 			case SettingsPage::Look: return Tr("Colours and shapes of the windows, the Tab menu, the sleep / wait panel.", "Цвета и формы окон, меню Tab, панель сна / ожидания.");
 			case SettingsPage::Keys: return Tr("Every key of Elerium in one list. Click a key, then press the new one.", "Все клавиши Elerium одним списком. Нажмите на клавишу, затем новую.");
 			case SettingsPage::Advanced: return Tr("Upkeep and diagnostics: rarely needed.", "Обслуживание и диагностика: нужно редко.");
+			case SettingsPage::Diagnostics: return Tr("What does not work and why: something hidden is seen, drawn twice, a menu is not replaced, a file is damaged.", "Что не работает и почему: скрытое видно, что-то двоится, меню не заменилось, файл повреждён.");
 			default: return "";
 			}
 		}
@@ -109,12 +112,14 @@ namespace Elerium::UI
 					TrP("Reload Custom Textures", "Перезагрузить текстуры (.png/.dds)"), TrP("Save EleriumUI.ini", "Сохранить EleriumUI.ini"),
 					TrP("Your files", "Ваши файлы"), TrP("Everything in one file: keep, move, share", "Всё одним файлом: сохранить, перенести, поделиться"),
 					TrP("Performance", "Производительность"), TrP("For developers", "Для разработчиков") };
+			case SettingsPage::Diagnostics:
+				return { TrP("Check again", "Проверить снова"), TrP("Save a report", "Сохранить отчёт") };
 			default:
 				return {};
 			}
 		}
 
-		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced && a_p != SettingsPage::Simple; }
+		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced && a_p != SettingsPage::Diagnostics && a_p != SettingsPage::Simple; }
 
 		void Help(const char* a_text)
 		{
@@ -262,6 +267,7 @@ namespace Elerium::UI
 		case SettingsPage::Look: DrawLook(); break;
 		case SettingsPage::Keys: DrawKeys(); break;
 		case SettingsPage::Advanced: DrawAdvanced(); break;
+		case SettingsPage::Diagnostics: Diagnostics::GetSingleton()->Draw(); break;
 		default: break;
 		}
 		ImGui::EndChild();

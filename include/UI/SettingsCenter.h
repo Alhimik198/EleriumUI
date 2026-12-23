@@ -14,6 +14,7 @@ namespace Elerium::UI
 		Look,         // the window skin, the Tab menu, sleep / wait
 		Keys,         // every key in one list
 		Advanced,     // the icons' upkeep, files, the profiler, the SDK
+		Diagnostics,  // what is wrong and why; a report to a file
 		Simple,       // the simple mode: the style, the size, what is on the screen
 		COUNT
 	};

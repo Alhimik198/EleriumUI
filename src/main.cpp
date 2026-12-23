@@ -7,6 +7,7 @@
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "UI/SmfBridge.h"
+#include "UI/Diagnostics.h"
 #include "Game/CombatTracker.h"
 #include "Game/PlayerPreview.h"
 #include "Game/DataBindingProvider.h"
@@ -189,6 +190,9 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	logger::info("Elerium UI - Universal Native HUD & Visual Studio v{}", ELERIUM_VERSION_STRING);
 	logger::info("Skyrim Runtime: {} ({}) | SKSE Version: 0x{:08X}", runtimeVer.string(), edition, skseVer);
 	logger::info("============================================================");
+
+	Elerium::UI::Diagnostics::GetSingleton()->SetVersions(std::format("Skyrim {} ({}), SKSE {}.{}.{}", runtimeVer.string("."), edition,
+		(skseVer >> 24) & 0xFF, (skseVer >> 16) & 0xFF, (skseVer >> 4) & 0xFFF));
 
 	SKSE::AllocTrampoline(256);
 

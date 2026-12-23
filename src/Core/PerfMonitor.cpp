@@ -71,6 +71,21 @@ namespace Elerium::Core
 		activeDamagePopups_.store(a_damagePopups, std::memory_order_release);
 	}
 
+	void PerfMonitor::RecordSlow(std::uint64_t a_us, const std::function<std::string()>& a_where)
+	{
+		std::scoped_lock lk(slowLock_);
+		++slow_.count;
+		if (a_us <= slow_.worstUs) return;
+		slow_.worstUs = a_us;
+		slow_.worstWhere = a_where();
+	}
+
+	PerfMonitor::Slow PerfMonitor::GetSlow() const
+	{
+		std::scoped_lock lk(slowLock_);
+		return slow_;
+	}
+
 	void PerfMonitor::RecordMainTask(std::uint64_t a_us) noexcept
 	{
 		taskUsAcc_.fetch_add(a_us, std::memory_order_relaxed);
