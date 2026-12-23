@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "BrassAutomaton",
+  "name": {
+    "en": "Brass Automaton",
+    "ru": "Двемерская латунь"
+  },
+  "description": {
+    "en": "Precision machined brass hairlines, tick marks and warm gold mechanics.",
+    "ru": "Двемерская латунь и шестерни: точные тонкие риски, блеск металла и янтарное свечение."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "warm",
+    "mechanical"
+  ],
+  "hudPreset": "BrassAutomaton",
+  "hudSkin": "BrassAutomaton",
+  "menuSkin": "BrassAutomaton",
+  "iconPack": "BrassAutomaton",
+  "compassSet": "BrassAutomaton",
+  "textures": [
+    "Textures/brassautomaton_frame.png"
+  ],
+  "credits": []
+}

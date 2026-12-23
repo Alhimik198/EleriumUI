@@ -4,9 +4,10 @@
 
 namespace Elerium::Game
 {
-	// Non-destructive runtime HUDMenu Scaleform clip visibility controller.
-	// Caches resolved GFxValue handles per GFxMovieView* and periodically re-asserts
-	// hidden flags against ActionScript animations without touching .swf files on disk.
+	// Non-destructive runtime visibility control of the HUD: vanilla HUDMenu clips (by their instance
+	// names in hudmenu.swf), SkyUI widgets in the HUD's WidgetContainer (by their .swf) and whole menus
+	// of other mods (TrueHUD, detection meters... by menu name). Nothing on disk is touched; hidden
+	// clips are re-asserted now and then against the movie's own animations.
 	class VanillaHudSuppressor
 	{
 	public:
@@ -14,16 +15,43 @@ namespace Elerium::Game
 
 		void ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled);
 		void ResetCache();
+		// the HUD movie closing (main menu, quitting) drops the clips held from it while it still exists
+		void InstallMenuSink();
+
+		// Studio: what other mods put on the screen, found on the next frame (key, label, kind)
+		struct ExternalElement
+		{
+			std::string key;    // "skyui:<swf>" or "menu:<menu name>"
+			std::string label;
+			bool        visibleNow{ true };
+		};
+		void                         RequestScan() noexcept { scanRequested_.store(true, std::memory_order_release); }
+		std::vector<ExternalElement> LastScan() const;
+		// what was found last, then what a_flags hide or move though it is not there now
+		std::vector<ExternalElement> ListExternal(const HUD::VanillaHudFlags& a_flags) const;
+		// hides everything of ListExternal at once, or shows all of it (places and scales stay)
+		void HideAllExternal(HUD::VanillaHudFlags& a_flags, bool a_hide) const;
+		// where each element of another mod is on the screen now (fractions of the screen: x0, y0, x1, y1)
+		std::unordered_map<std::string, ImVec4> ExternalBounds() const;
+		void SetMeasuring(bool a_on) noexcept { measuring_.store(a_on, std::memory_order_release); }  // Studio open: keep the bounds fresh
 
 	private:
 		VanillaHudSuppressor() = default;
+		void Scan(RE::GFxMovieView* a_hud);
+		void ApplyExternal(RE::GFxMovieView* a_hud, const std::vector<std::string>& a_hidden, bool a_force);
+		bool HiddenMovieReplaced() const;
+		void ApplyTransforms(RE::GFxMovieView* a_hud, const std::vector<HUD::ExternalTransform>& a_moved);
 
-		static constexpr std::size_t kSlotCount = 9;
+		static constexpr std::size_t kSlotCount = 18;
 		struct CachedSlot
 		{
-			std::array<RE::GFxValue, 2> clips{};
+			std::array<RE::GFxValue, 4> clips{};
 			std::uint8_t                count{ 0 };
 			bool                        resolved{ false };
+			// how each clip was before we hid it, given back when it is shown again
+			std::array<bool, 4>         origVisible{};
+			std::array<double, 4>       origAlpha{};
+			std::array<bool, 4>         haveOrig{};
 		};
 
 		RE::GFxMovieView*                  lastMovie_{ nullptr };
@@ -31,5 +59,19 @@ namespace Elerium::Game
 		bool                               hasApplied_{ false };
 		std::uint32_t                      reassertTick_{ 0 };
 		std::array<CachedSlot, kSlotCount> cachedSlots_{};
+		std::array<bool, kSlotCount>       slotHidden_{};
+
+		std::vector<std::string>           externalHidden_;  // what this class hid, to show it again
+		std::unordered_map<std::string, bool> externalWasVisible_;  // their visibility before that
+		std::unordered_map<std::string, double> externalWasAlpha_;  // and their alpha
+		std::unordered_map<std::string, const void*> hiddenMovies_;  // the movie each hidden menu had, only compared
+		std::atomic<bool>                  scanRequested_{ false };
+		mutable std::mutex                 scanLock_;
+		std::vector<ExternalElement>       scan_;
+		struct Base { double x{ 0 }, y{ 0 }, xs{ 100 }, ys{ 100 }; };
+		std::unordered_map<std::string, Base>   bases_;   // where the mod had the element before we moved it
+		std::unordered_map<std::string, ImVec4> bounds_;  // guarded by scanLock_
+		std::atomic<bool>                       measuring_{ false };
+		std::uint32_t                           transformTick_{ 0 };
 	};
 }

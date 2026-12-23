@@ -7,6 +7,8 @@ rem   VCPKG_ROOT            vcpkg checkout             (default D:\vcpkg)
 rem   COMMONLIB_SSE_FOLDER  CommonLibSSE-NG checkout   (default ..\donors\CommonLibSSE-NG-alandtse)
 rem   ELERIUM_DEPLOY_DIR    SKSE\Plugins deploy target (default: MO2 Elerium UI mod below;
 rem                         set to "none" to disable deploy)
+rem   ELERIUM_DEPLOY_DIR_AE second SKSE\Plugins target, AE 1.6.1170 build (default: the
+rem                         SKYRIM AEGIS MO2 Elerium UI mod; "none" disables it)
 rem   MSVC_TOOLSET          -T toolset spec            (default version=14.44)
 rem Usage: build.bat [clean]
 rem ---------------------------------------------------------------------------
@@ -19,6 +21,8 @@ if not defined VCPKG_ROOT set "VCPKG_ROOT=D:\vcpkg"
 if not defined COMMONLIB_SSE_FOLDER set "COMMONLIB_SSE_FOLDER=%SRC_DIR%\..\donors\CommonLibSSE-NG-alandtse"
 if not defined ELERIUM_DEPLOY_DIR set "ELERIUM_DEPLOY_DIR=X:\LastriumApp\legacy-build-9\modpack\mods\Elerium UI\SKSE\Plugins"
 if /I "%ELERIUM_DEPLOY_DIR%"=="none" set "ELERIUM_DEPLOY_DIR="
+if not defined ELERIUM_DEPLOY_DIR_AE set "ELERIUM_DEPLOY_DIR_AE=X:\LastriumApp\SKYRIM AEGIS\MO2\mods\Elerium UI\SKSE\Plugins"
+if /I "%ELERIUM_DEPLOY_DIR_AE%"=="none" set "ELERIUM_DEPLOY_DIR_AE="
 if not defined MSVC_TOOLSET set "MSVC_TOOLSET=version=14.44"
 
 if /I "%1"=="clean" (
@@ -35,7 +39,8 @@ cmake -B "%BUILD_DIR%" -S "%SRC_DIR%" ^
     -DVCPKG_MANIFEST_MODE=OFF ^
     -DCMAKE_PREFIX_PATH="%VCPKG_ROOT%\installed\x64-windows-static" ^
     -DCOMMONLIB_SSE_FOLDER="%COMMONLIB_SSE_FOLDER%" ^
-    -DELERIUM_DEPLOY_DIR="%ELERIUM_DEPLOY_DIR%"
+    -DELERIUM_DEPLOY_DIR="%ELERIUM_DEPLOY_DIR%" ^
+    -DELERIUM_DEPLOY_DIR_AE="%ELERIUM_DEPLOY_DIR_AE%"
 
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] CMake configuration failed.

@@ -1,11 +1,19 @@
 #include "UI/HotkeyManager.h"
+#include "Game/Loadouts.h"
+#include "Game/QuickSlots.h"
+#include "UI/InventoryMenu.h"
+#include "UI/InventoryWindow.h"
+#include "UI/LootPanel.h"
 #include "Core/Config.h"
 #include "Core/MainTask.h"
 #include "Core/PatchGuard.h"
 #include "Core/SessionManager.h"
 #include "HUD/HudLayoutEngine.h"
 #include "UI/OverlayRenderer.h"
+#include "UI/SmfBridge.h"
 #include "Utils/KeyCodes.h"
+
+static_assert(Elerium::Core::PluginConfig::kLoadoutKeyCount == 19, "keyLoadout_ in HotkeyManager.h has one slot per profile key");
 
 namespace Elerium::UI
 {
@@ -44,6 +52,10 @@ namespace Elerium::UI
 		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 		keyToggleEditor_.store(cfg.toggleEditorKey, std::memory_order_relaxed);
 		keyToggleHud_.store(cfg.toggleHudKey, std::memory_order_relaxed);
+		keyToggleInventory_.store(cfg.toggleInventoryKey, std::memory_order_relaxed);
+		keyVanillaMenus_.store(cfg.vanillaMenusKey, std::memory_order_relaxed);
+		for (int i = 0; i < Core::PluginConfig::kLoadoutKeyCount; ++i) keyLoadout_[static_cast<std::size_t>(i)].store(cfg.LoadoutKey(i), std::memory_order_relaxed);
+		for (int i = 0; i < Core::PluginConfig::kQuickSlots; ++i) keyQuick_[static_cast<std::size_t>(i)].store(cfg.quickKeys[static_cast<std::size_t>(i)], std::memory_order_relaxed);
 	}
 
 	std::string HotkeyManager::GetToggleEditorKeyName() const
@@ -108,6 +120,8 @@ namespace Elerium::UI
 	bool HotkeyManager::HandleButtonEvent(const RE::ButtonEvent* a_btn)
 	{
 		if (!a_btn || !a_btn->IsDown()) return false;
+		if (Smf::HotkeysHeld()) return false;  // a key is being chosen in SKSE Menu Framework
+		if (OverlayRenderer::GetSingleton()->IsSetupOpen()) return false;  // the setup wizard: no hotkeys (ImGui gets the keys)
 
 		if (captureActive_.load(std::memory_order_acquire)) {
 			const int dx = Utils::KeyCodes::InputEventToDXScanCode(a_btn);
@@ -130,35 +144,104 @@ namespace Elerium::UI
 		const bool editorOpen = OverlayRenderer::GetSingleton()->IsEditorOpen();
 		const int  dx = Utils::KeyCodes::InputEventToDXScanCode(a_btn);
 
+		// Elerium inventory: toggle key opens/closes; Esc / Tab / I close it while open.
+		// a window over ours (a script's box, a mod's list...) gets the keys: ours is hidden under it
+		const bool inventoryOpen = OverlayRenderer::GetSingleton()->IsInventoryOpen() && !OverlayRenderer::GameMessageBoxUp();
+		const bool typing = inventoryOpen && InventoryWindow::GetSingleton()->WantsTextInput();
+		const bool inPopup = inventoryOpen && InventoryWindow::GetSingleton()->BlocksClose();
+		const std::uint32_t invKey = GetToggleInventoryKeyCode();
+		// keys are matched by their DX code (keyboard = scan code, mouse 256+, gamepad 266+): a key
+		// captured as a mouse or pad button now works too (the raw keyboard code missed those)
+		const std::uint32_t ux = dx > 0 ? static_cast<std::uint32_t>(dx) : 0u;
+		if (const auto vk = keyVanillaMenus_.load(std::memory_order_relaxed); !editorOpen && ux && vk > 0 && Utils::KeyCodes::ComboMatches(vk, ux) && !typing) {
+			Core::QueueMainTask([]() { InventoryMenu::ToggleVanillaMenus(); });
+			return true;
+		}
+		if (!editorOpen && ux && invKey > 0 && Utils::KeyCodes::ComboMatches(invKey, ux) && !typing && !OverlayRenderer::GameMessageBoxUp()) {
+			Core::QueueMainTask([]() { InventoryMenu::Toggle(); });
+			return true;
+		}
+		if (!editorOpen && dev == RE::INPUT_DEVICE::kKeyboard) {
+			// a dialog or the search box takes Esc / Tab first (ImGui handles them); the next one closes
+			if (inventoryOpen && !inPopup && code == 0x01 /*Esc*/ && InventoryWindow::GetSingleton()->HasGroupSelection()) {
+				InventoryWindow::GetSingleton()->RequestClearSelection();
+				return true;
+			}
+			// Alt+Tab leaves the game's window: it does not close ours
+			const bool alt = (::GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+			if (inventoryOpen && !inPopup && (code == 0x01 /*Esc*/ || (code == 0x0F /*Tab*/ && !alt) || code == 0x17 /*I*/)) {
+				Core::QueueMainTask([]() { InventoryMenu::RequestClose(); });
+				return true;
+			}
+		}
+		// a gamepad has no Esc: B, Back and Start close ours (every pad button is swallowed while it is up)
+		if (!editorOpen && inventoryOpen && !inPopup && dev == RE::INPUT_DEVICE::kGamepad &&
+		    (code == RE::BSWin32GamepadDevice::Key::kB || code == RE::BSWin32GamepadDevice::Key::kBack || code == RE::BSWin32GamepadDevice::Key::kStart)) {
+			Core::QueueMainTask([]() { InventoryMenu::RequestClose(); });
+			return true;
+		}
+
+		// outfit / weapon profiles: in play and in the inventory, not while typing or in Studio
+		if (!editorOpen && !typing && ux) {
+			for (int i = 0; i < Core::PluginConfig::kLoadoutKeyCount; ++i) {
+				const auto k = keyLoadout_[static_cast<std::size_t>(i)].load(std::memory_order_relaxed);
+				if (k == 0 || !Utils::KeyCodes::ComboMatches(k, ux)) continue;
+				if (i < 4) {
+					const auto row = i < 2 ? Game::LoadoutRow::Outfit : Game::LoadoutRow::Weapons;
+					Game::Loadouts::GetSingleton()->RequestCycle(row, (i % 2) == 0 ? 1 : -1);
+				} else {
+					const auto row = i < 9 ? Game::LoadoutRow::Outfit : Game::LoadoutRow::Weapons;
+					Game::Loadouts::GetSingleton()->RequestSelect(row, i < 9 ? i - 4 : i - 9);  // weapons 9..18 -> 0..9
+				}
+				return true;
+			}
+		}
+
+		// quick slots: in play only (in the inventory the bar is right there to click)
+		if (!editorOpen && !inventoryOpen && ux) {
+			for (int i = 0; i < Core::PluginConfig::kQuickSlots; ++i) {
+				const auto k = keyQuick_[static_cast<std::size_t>(i)].load(std::memory_order_relaxed);
+				if (k == 0 || !Utils::KeyCodes::ComboMatches(k, ux)) continue;
+				Game::QuickSlots::GetSingleton()->RequestUse(i);
+				return true;
+			}
+		}
+
 		const std::uint32_t hudKey = GetToggleHudKeyCode();
-		if (hudKey > 0 && dx == static_cast<int>(hudKey)) {
+		if (hudKey > 0 && dx > 0 && Utils::KeyCodes::ComboMatches(hudKey, static_cast<std::uint32_t>(dx))) {
 			Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->ToggleHudMaster(); });
 			return true;
 		}
 
-		if (dev == RE::INPUT_DEVICE::kKeyboard) {
-			const bool shift = (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-			const bool ctrl = (::GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-
-			if (code == GetToggleEditorKeyCode()) {
-				if (shift) {
-					Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->ToggleHudMaster(); });
-				} else {
-					Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->ToggleEditor(); });
-				}
+		{
+			// the editor key (any device); with Shift the HUD on / off (a combo that itself has Shift: only the editor)
+			const bool          shift = (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+			const std::uint32_t edKey = GetToggleEditorKeyCode();
+			const bool          edHit = ux && ((edKey & Utils::KeyCodes::kModShift) ? Utils::KeyCodes::ComboMatches(edKey, ux)
+			                                                                       : Utils::KeyCodes::ComboMatches(edKey | (shift ? Utils::KeyCodes::kModShift : 0), ux));
+			if (edHit && !inventoryOpen && !(edKey & Utils::KeyCodes::kModShift) && shift) {
+				Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->ToggleHudMaster(); });
 				return true;
 			}
+			if (edHit && !inventoryOpen) {
+				Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->ToggleEditor(); });
+				return true;
+			}
+		}
+
+		if (dev == RE::INPUT_DEVICE::kKeyboard) {
+			const bool ctrl = (::GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
 			if (editorOpen) {
 				if (code == 0x01 /*Esc*/) {
 					Core::QueueMainTask([]() { Core::SessionManager::GetSingleton()->CloseEditor(); });
 					return true;
 				}
-				if (ctrl && code == 0x2C /*Z*/) {
+				if (ctrl && code == 0x2C /*Z*/ && !OverlayRenderer::GetSingleton()->WantsTextInput()) {
 					HUD::HudLayoutEngine::GetSingleton()->Undo();
 					return true;
 				}
-				if (ctrl && code == 0x15 /*Y*/) {
+				if (ctrl && code == 0x15 /*Y*/ && !OverlayRenderer::GetSingleton()->WantsTextInput()) {
 					HUD::HudLayoutEngine::GetSingleton()->Redo();
 					return true;
 				}
@@ -179,7 +262,7 @@ namespace Elerium::UI
 
 		auto* self = GetSingleton();
 		auto* overlay = OverlayRenderer::GetSingleton();
-		const bool editorOpen = overlay->IsEditorOpen();
+		const bool editorOpen = overlay->IsInteractive();  // editor or Elerium inventory own the input
 
 		auto* ui = RE::UI::GetSingleton();
 		const bool inMenu = ui && (ui->IsApplicationMenuOpen() ||
@@ -187,10 +270,27 @@ namespace Elerium::UI
 		                           ui->IsModalMenuOpen() ||
 		                           ui->GameIsPaused() ||
 		                           ui->IsMenuOpen(RE::Console::MENU_NAME) ||
+		                           // a conversation (Smart Talk answers on number keys) and the favourites
+		                           // (1..8 bind there) do not pause the game: their keys are theirs
+		                           ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) ||
+		                           ui->IsMenuOpen(RE::FavoritesMenu::MENU_NAME) ||
 		                           ui->IsMenuOpen(RE::MainMenu::MENU_NAME) ||
 		                           ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME));
 
 		if (inMenu && !editorOpen) {
+			// the "vanilla menus" key works inside the vanilla menus too (that is where it is wanted);
+			// the key itself still goes to the menu
+			if (const auto vk = self->keyVanillaMenus_.load(std::memory_order_relaxed); vk > 0 && !overlay->IsSetupOpen() && !Smf::HotkeysHeld()) {
+				for (auto* cur = *a_events; cur; cur = cur->next) {
+					auto* btn = cur->AsButtonEvent();
+					if (!btn || !btn->IsDown()) continue;
+					const int dx = Utils::KeyCodes::InputEventToDXScanCode(btn);
+					if (dx > 0 && Utils::KeyCodes::ComboMatches(vk, static_cast<std::uint32_t>(dx))) {
+						Core::QueueMainTask([]() { InventoryMenu::ToggleVanillaMenus(); });
+						break;
+					}
+				}
+			}
 			orig(a_dispatcher, a_events);
 			return;
 		}
@@ -211,6 +311,10 @@ namespace Elerium::UI
 						overlay->AddMouseWheel(-1.0f);
 					}
 				}
+			}
+
+			if (!suppress && !editorOpen) {
+				if (auto* btn = cur->AsButtonEvent(); btn && LootPanel::GetSingleton()->ConsumeInput(btn)) suppress = true;
 			}
 
 			if (editorOpen) {

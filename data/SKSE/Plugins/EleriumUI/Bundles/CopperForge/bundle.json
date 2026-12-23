@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "CopperForge",
+  "name": {
+    "en": "Copper Forge",
+    "ru": "Медный горн"
+  },
+  "description": {
+    "en": "Red copper and rivets, burgundy enamel, coals under the bellows.",
+    "ru": "Красная медь и заклёпки, бордовая эмаль, угли под мехами."
+  },
+  "author": "Elerium UI",
+  "license": "original",
+  "tags": [
+    "dark",
+    "warm",
+    "heavy"
+  ],
+  "hudPreset": "CopperForge",
+  "hudSkin": "CopperForge",
+  "menuSkin": "CopperForge",
+  "iconPack": "CopperForge",
+  "compassSet": "CopperForge",
+  "textures": [
+    "Textures/copperforge_frame.png"
+  ],
+  "credits": []
+}

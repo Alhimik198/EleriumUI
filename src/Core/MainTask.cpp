@@ -1,4 +1,5 @@
 #include "Core/MainTask.h"
+#include "Utils/ThreadLog.h"
 #include "Core/PerfMonitor.h"
 
 namespace Elerium::Core
@@ -15,6 +16,7 @@ namespace Elerium::Core
 		const char*         file = a_loc.file_name();
 		const std::uint32_t line = a_loc.line();
 		tasks->AddTask([fn = std::move(a_fn), file, line]() {
+			Utils::LogThreadOnce("a queued main task");
 			const auto t0 = std::chrono::steady_clock::now();
 			try {
 				fn();
@@ -26,6 +28,14 @@ namespace Elerium::Core
 			const auto us = static_cast<std::uint64_t>(
 				std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count());
 			PerfMonitor::GetSingleton()->RecordMainTask(us);
+			if (us > 4000) {
+				static std::atomic<std::int64_t> s_last{ 0 };
+				const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+				if (nowMs - s_last.load(std::memory_order_relaxed) > 2000) {
+					s_last.store(nowMs, std::memory_order_relaxed);
+					logger::warn("[Perf] slow game-thread task {:.1f} ms ({}:{}).", us / 1000.0, file, line);
+				}
+			}
 		});
 	}
 }

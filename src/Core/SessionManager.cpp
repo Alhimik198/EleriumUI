@@ -1,4 +1,10 @@
 #include "Core/SessionManager.h"
+#include "Game/TrueHudBridge.h"
+#include "Game/InventoryModel.h"
+#include "Game/PlayerPreview.h"
+#include "HUD/ItemCapture.h"
+#include "HUD/IconPrewarm.h"
+#include "UI/InventoryMenu.h"
 #include "Core/Config.h"
 #include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
@@ -98,6 +104,13 @@ namespace Elerium::Core
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
 		Game::ProfileAutoSwitcher::GetSingleton()->OnPreLoadGame();
+		Game::PlayerPreview::GetSingleton()->End();  // now, not when the menu's hide arrives on the new save
+		Game::TrueHudBridge::GetSingleton()->ResetOnLoad();
+		UI::InventoryMenu::RequestClose();
+		UI::InventoryMenu::ResetSession();
+		Game::InventoryModel::GetSingleton()->ResetSession();
+		HUD::ItemCapture::GetSingleton()->OnRevert();
+		HUD::IconPrewarm::OnRevert();
 	}
 
 	void SessionManager::OnPostLoadGame()
@@ -111,6 +124,18 @@ namespace Elerium::Core
 
 	void SessionManager::OnNewGame()
 	{
+		if (UI::OverlayRenderer::GetSingleton()->IsEditorOpen()) {
+			CloseEditor();
+		} else {
+			SetGamePaused(false);
+		}
+		Game::TrueHudBridge::GetSingleton()->ResetOnLoad();
+		Game::PlayerPreview::GetSingleton()->End();
+		UI::InventoryMenu::RequestClose();
+		UI::InventoryMenu::ResetSession();
+		Game::InventoryModel::GetSingleton()->ResetSession();
+		HUD::ItemCapture::GetSingleton()->OnRevert();
+		HUD::IconPrewarm::OnRevert();
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();

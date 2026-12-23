@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "NordicForge",
+  "name": {
+    "en": "Nordic Forge",
+    "ru": "Северная кузня"
+  },
+  "description": {
+    "en": "Forged iron, soot and glowing hearth embers with heavy beveled frames.",
+    "ru": "Кованое железо, копоть и жар углей: тяжёлые скошенные рамки и тёплый янтарный акцент."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "warm",
+    "heavy"
+  ],
+  "hudPreset": "NordicForge",
+  "hudSkin": "NordicForge",
+  "menuSkin": "NordicForge",
+  "iconPack": "NordicForge",
+  "compassSet": "NordicForge",
+  "textures": [
+    "Textures/nordicforge_frame.png"
+  ],
+  "credits": []
+}

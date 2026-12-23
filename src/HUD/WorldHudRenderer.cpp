@@ -295,17 +295,20 @@ namespace Elerium::HUD
 				const float critMul = p.isCrit ? fd.critScaleMul : 1.0f;
 				const float fSz = baseFont * fd.fontScale * critMul * popEase;
 
+				// under 1 point (a weak DoT tick): one decimal, not a "0"
+				char num[16];
+				std::snprintf(num, sizeof(num), std::abs(p.amount) < 0.95f ? "%.1f" : "%.0f", p.amount);
 				char buf[32];
 				if (p.kind == Game::DamageKind::Heal) {
-					std::snprintf(buf, sizeof(buf), "+%.0f", p.amount);
+					std::snprintf(buf, sizeof(buf), "+%s", num);
 				} else if (p.kind == Game::DamageKind::Blocked) {
-					std::snprintf(buf, sizeof(buf), "(%.0f)", p.amount);
+					std::snprintf(buf, sizeof(buf), "(%s)", num);
 				} else if (p.isPlayerTarget) {
-					std::snprintf(buf, sizeof(buf), "-%.0f", p.amount);
+					std::snprintf(buf, sizeof(buf), "-%s", num);
 				} else if (p.isCrit) {
-					std::snprintf(buf, sizeof(buf), "%.0f!", p.amount);
+					std::snprintf(buf, sizeof(buf), "%s!", num);
 				} else {
-					std::snprintf(buf, sizeof(buf), "%.0f", p.amount);
+					std::snprintf(buf, sizeof(buf), "%s", num);
 				}
 
 				const ImVec2 tsz = font->CalcTextSizeA(fSz, FLT_MAX, 0.0f, buf);

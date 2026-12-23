@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include "HUD/HudTypes.h"
 
 namespace Elerium::HUD
@@ -43,6 +45,8 @@ namespace Elerium::HUD
 		bool                                   HasCustomGlobalWidgets() const;
 		std::vector<std::string>               GetCustomGlobalEdids() const;
 		VanillaHudFlags                        GetVanillaFlags() const;
+		TweenLayout                            GetTweenLayout() const;
+		SleepWaitLayout                        GetSleepWaitLayout() const;
 
 		// Undo / Redo
 		void PushUndoSnapshot();
@@ -66,9 +70,29 @@ namespace Elerium::HUD
 
 		// Skins & Presets CRUD
 		bool                     ApplySkinPack(std::string_view a_skinName, std::string& a_outMsg);
+		// adds the widget kinds the active preset lacks (in its skin, off-screen-safe defaults); returns how many
+		int                      AddMissingWidgets(std::string& a_outMsg);
+		// things on the screen (health, compass...): drawn by Elerium's widgets of the kind or not, and the game's
+		// own element hidden or not. One undo step for all of a_changes.
+		struct ScreenChange
+		{
+			std::optional<WidgetKind> kind;  // null: Elerium has none of its own
+			bool                      ours{ false };
+			bool VanillaHudFlags::*   gameFlag{ nullptr };
+			bool                      hideGame{ false };
+		};
+		void                     SetScreenElements(std::span<const ScreenChange> a_changes);
 		bool                     SavePreset(std::string_view a_name, std::string& a_outMsg);
 		bool                     LoadPreset(std::string_view a_name, std::string& a_outMsg);
-		bool                     DeletePreset(std::string_view a_name);
+		// a preset file read without making it active (the setup wizard's preview)
+		bool                     PeekPreset(std::string_view a_name, HudPreset& a_out, std::string& a_outMsg) const;
+		// a preset made ready to draw (sorted, its needs worked out), as the active one is published
+		static std::shared_ptr<const PublishedPreset> BuildPublished(const HudPreset& a_preset);
+		bool                     DeletePreset(std::string_view a_name);  // not a ready-made one
+		bool                     IsStockPreset(std::string_view a_name) const;  // ready-made: never written over
+		bool                     RestoreOriginal(std::string& a_outMsg);  // the active copy looks again as the preset it was made from
+		bool                     CanResetWidget() const;                  // the selected widget is in the preset this one was made from
+		bool                     ResetSelectedWidget();                   // ...and goes back to how it is there
 		std::vector<std::string> ListPresets() const;
 		void                     InvalidatePresetList();
 
@@ -77,7 +101,7 @@ namespace Elerium::HUD
 		PreviewTelemetryState  GetPreviewState() const;
 		void                   SetPreviewState(const PreviewTelemetryState& a_state);
 
-		void MarkPresetDirty();
+		void MarkPresetDirty();  // the preset changed: saved shortly after (a ready-made one becomes the player's copy first)
 		void MaybeAutoSavePreset();
 		void FlushPresetIfDirty();
 
@@ -87,6 +111,16 @@ namespace Elerium::HUD
 		static HudPreset             CreateVerticalSidebarsPreset();
 		static HudPreset             CreateMageArcanePreset();
 		static HudPreset             CreateStealthArcherPreset();
+		static HudPreset             CreateDiabloOrbsPreset();
+		static HudPreset             CreateSoulsLikePreset();
+		static HudPreset             CreateNeonPulsePreset();
+		static HudPreset             CreateDwemerGaugesPreset();
+		static HudPreset             CreateFrostAuroraPreset();
+		static HudPreset             CreateRoyalGlassPreset();
+		static HudPreset             CreateDaedricPreset();
+		static HudPreset             CreateEmberSunsetPreset();
+		static std::vector<HudPreset> CreateGameStylePresets();
+		static void                   ArrangeGameStyleExtras(HudPreset& a_p, int a_layout, float a_otherW, float a_otherH, bool a_cross);
 		static HudWidgetConfig       CreateDefaultWidget(WidgetKind a_kind, std::string_view a_id, std::string_view a_label, int a_zOrder);
 		static std::filesystem::path GetPresetsDirectory();
 
@@ -95,6 +129,10 @@ namespace Elerium::HUD
 
 		void PushUndoLocked();
 		void PublishLocked();
+		void ScheduleSave();
+		void AfterStep(const HudPreset& a_from);  // an undo / redo step was taken
+		std::string OwnCopyName(const std::string& a_base) const;
+		void UseAsActive(const std::string& a_name);
 
 		mutable std::shared_mutex               mutex_;
 		HudPreset                               preset_{};
@@ -108,6 +146,15 @@ namespace Elerium::HUD
 		mutable std::mutex                      listMutex_;
 		mutable std::vector<std::string>        cachedPresetList_;
 		mutable bool                            presetListValid_{ false };
+		mutable std::map<std::string, bool>     stockKnown_;  // by lower-case name (reading every file is slow); listMutex_
+
+		std::map<WidgetKind, std::vector<std::string>> parkedWidgets_;  // switched off by SetScreenElement: these come back; mutex_
+
+		// the copy the last change made of a ready-made preset (base, copy): undoing that change and making
+		// another goes on with the same copy. Cleared by a load. mutex_
+		std::string                             copyBase_, copyName_;
+		mutable std::string                     originName_;  // basedOn, read once for ResetSelectedWidget; mutex_
+		mutable std::shared_ptr<const HudPreset> origin_;
 
 		std::atomic<bool>                       previewMode_{ false };
 		PreviewTelemetryState                   previewState_{};

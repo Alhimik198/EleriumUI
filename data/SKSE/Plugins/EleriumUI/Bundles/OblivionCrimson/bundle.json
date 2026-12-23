@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "OblivionCrimson",
+  "name": {
+    "en": "Oblivion Crimson",
+    "ru": "Даэдрический багрянец"
+  },
+  "description": {
+    "en": "Pitch obsidian glass, razor skewed edges and menacing crimson glow.",
+    "ru": "Чёрный обсидиан, скошенные острые грани и зловещее кроваво-красное свечение."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "aggressive",
+    "sharp"
+  ],
+  "hudPreset": "OblivionCrimson",
+  "hudSkin": "OblivionCrimson",
+  "menuSkin": "OblivionCrimson",
+  "iconPack": "OblivionCrimson",
+  "compassSet": "OblivionCrimson",
+  "textures": [
+    "Textures/oblivioncrimson_frame.png"
+  ],
+  "credits": []
+}

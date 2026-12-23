@@ -1,4 +1,7 @@
 #include "HUD/IconRenderer.h"
+#include "Core/Config.h"
+#include "HUD/ItemCapture.h"
+#include "Utils/FormUtils.h"
 
 namespace Elerium::HUD
 {
@@ -284,9 +287,154 @@ namespace Elerium::HUD
 		}
 	}
 
+	namespace
+	{
+		IconId IconFromKey(std::string_view a_key)
+		{
+			for (int i = 1; i < static_cast<int>(IconId::COUNT); ++i) {
+				if (FormUtils::IEquals(IconKey(static_cast<IconId>(i)), a_key)) return static_cast<IconId>(i);
+			}
+			return IconId::None;
+		}
+
+		// lower case for Latin and Cyrillic in UTF-8 (effect names are in the game's language)
+		std::string LowerUtf8(std::string_view a_s)
+		{
+			std::string o(a_s);
+			for (std::size_t i = 0; i < o.size(); ++i) {
+				auto& c = reinterpret_cast<unsigned char&>(o[i]);
+				if (c >= 'A' && c <= 'Z') {
+					c = static_cast<unsigned char>(c + 32);
+				} else if (c == 0xD0 && i + 1 < o.size()) {
+					auto& n = reinterpret_cast<unsigned char&>(o[i + 1]);
+					if (n >= 0x90 && n <= 0x9F) {
+						n = static_cast<unsigned char>(n + 0x20);  // А..П -> а..п
+					} else if (n >= 0xA0 && n <= 0xAF) {
+						c = 0xD1;
+						n = static_cast<unsigned char>(n - 0x20);  // Р..Я -> р..я
+					} else if (n == 0x81) {
+						c = 0xD1;
+						n = 0x91;  // Ё -> ё
+					}
+					++i;
+				}
+			}
+			return o;
+		}
+
+		// Data/SKSE/Plugins/EleriumUI/effect_icons.json - icons for other mods' effects:
+		//   { "forms":    { "Plugin.esp|0x00ABCD": "hunger" },     an effect (or the spell it comes from)
+		//     "keywords": { "MagicSurvivalCold": "cold" },          a keyword on the effect
+		//     "names":    { "vampir": "debuff" } }                 a part of the effect's name, any case
+		// The value is an icon key (hunger, cold, fatigue, thirst, warmth, buff, debuff, poison, food,
+		// magic_fire, ...). A picture of its own: Icons/form_<plugin>_<local id>.png.
+		struct EffectIconRules
+		{
+			std::unordered_map<std::string, IconId> forms, keywords;
+			std::vector<std::pair<std::string, IconId>> names;
+		};
+
+		const EffectIconRules& Rules()
+		{
+			static EffectIconRules rules = [] {
+				EffectIconRules r;
+				const auto path = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "effect_icons.json";
+				std::error_code ec;
+				if (!std::filesystem::exists(path, ec)) return r;
+				try {
+					std::ifstream in(path, std::ios::binary);
+					const auto    j = nlohmann::json::parse(in, nullptr, true, true);
+					auto read = [&](const char* a_sec, auto&& a_put) {
+						if (!j.contains(a_sec) || !j[a_sec].is_object()) return;
+						for (auto& [k, v] : j[a_sec].items()) {
+							if (!v.is_string()) continue;
+							const auto icon = IconFromKey(v.get<std::string>());
+							if (icon != IconId::None) a_put(FormUtils::ToLower(k), icon);
+						}
+					};
+					read("forms", [&](std::string k, IconId i) { r.forms[std::move(k)] = i; });
+					read("keywords", [&](std::string k, IconId i) { r.keywords[std::move(k)] = i; });
+					read("names", [&](std::string k, IconId i) { r.names.emplace_back(LowerUtf8(k), i); });
+					logger::info("[Icons] effect_icons.json: {} form(s), {} keyword(s), {} name rule(s).", r.forms.size(), r.keywords.size(), r.names.size());
+				} catch (const std::exception& e) {
+					logger::warn("[Icons] effect_icons.json not read: {}", e.what());
+				}
+				return r;
+			}();
+			return rules;
+		}
+
+		std::string FormKey(const RE::TESForm* a_f)
+		{
+			const auto* file = a_f ? a_f->GetFile(0) : nullptr;
+			if (!file) return {};
+			return FormUtils::ToLower(std::format("{}|0x{:06X}", file->GetFilename(), a_f->GetLocalFormID()));
+		}
+
+		// the needs of survival mods, by the effect's name (English and Russian)
+		IconId FromName(std::string_view a_lowerName)
+		{
+			struct Rule { std::string_view part; IconId icon; };
+			static constexpr Rule kRules[] = {
+				{ "hunger", IconId::Hunger }, { "hungry", IconId::Hunger }, { "starv", IconId::Hunger }, { "well fed", IconId::Food }, { "голод", IconId::Hunger },
+				{ "сыт", IconId::Food },
+				{ "thirst", IconId::Thirst }, { "dehydrat", IconId::Thirst }, { "жажд", IconId::Thirst }, { "обезвож", IconId::Thirst },
+				{ "fatigue", IconId::Fatigue }, { "tired", IconId::Fatigue }, { "exhaust", IconId::Fatigue }, { "drowsy", IconId::Fatigue }, { "rested", IconId::Fatigue },
+				{ "устал", IconId::Fatigue }, { "утомл", IconId::Fatigue }, { "истощ", IconId::Fatigue }, { "отдохн", IconId::Fatigue }, { "выспа", IconId::Fatigue },
+				{ "freez", IconId::Cold }, { "cold", IconId::Cold }, { "chill", IconId::Cold }, { "frostbit", IconId::Cold }, { "hypotherm", IconId::Cold },
+				{ "холод", IconId::Cold }, { "замерз", IconId::Cold }, { "озноб", IconId::Cold }, { "обморож", IconId::Cold },
+				{ "warm", IconId::Warmth }, { "тепл", IconId::Warmth }, { "согре", IconId::Warmth },
+				{ "disease", IconId::Poison }, { "болезн", IconId::Poison }, { "заражен", IconId::Poison },
+			};
+			for (const auto& r : kRules) {
+				if (a_lowerName.find(r.part) != std::string_view::npos) return r.icon;
+			}
+			return IconId::None;
+		}
+	}
+
+	namespace
+	{
+		std::shared_mutex                          g_runtimeMtx;
+		std::unordered_map<RE::FormID, IconId>     g_runtimeIcons;
+		std::atomic<bool>                          g_hasRuntime{ false };
+	}
+
+	void SetRuntimeEffectIcon(RE::FormID a_effect, IconId a_icon)
+	{
+		std::unique_lock lk(g_runtimeMtx);
+		g_runtimeIcons[a_effect] = a_icon;
+		g_hasRuntime.store(true, std::memory_order_release);
+	}
+
+	IconId IconFromKeyName(std::string_view a_key) { return IconFromKey(a_key); }
+
 	IconId ClassifyEffectIcon(const RE::EffectSetting* a_eff)
 	{
 		if (!a_eff) return IconId::BuffUp;
+		if (g_hasRuntime.load(std::memory_order_acquire)) {
+			std::shared_lock lk(g_runtimeMtx);
+			if (const auto it = g_runtimeIcons.find(a_eff->GetFormID()); it != g_runtimeIcons.end()) return it->second;
+		}
+		// the player's / a mod pack's own rules first, then the needs of survival mods by name
+		{
+			const auto& rules = Rules();
+			if (!rules.forms.empty()) {
+				if (const auto it = rules.forms.find(FormKey(a_eff)); it != rules.forms.end()) return it->second;
+			}
+			if (!rules.keywords.empty()) {
+				for (std::uint32_t i = 0; i < a_eff->numKeywords; ++i) {
+					const auto* kw = a_eff->keywords ? a_eff->keywords[i] : nullptr;
+					if (!kw) continue;
+					if (const auto it = rules.keywords.find(FormUtils::ToLower(kw->GetFormEditorID())); it != rules.keywords.end()) return it->second;
+				}
+			}
+			const std::string name = LowerUtf8(a_eff->GetFullName() ? a_eff->GetFullName() : "");
+			for (const auto& [part, icon] : rules.names) {
+				if (name.find(part) != std::string::npos) return icon;
+			}
+			if (const auto byName = FromName(name); byName != IconId::None) return byName;
+		}
 		const auto resist = a_eff->data.resistVariable;
 		if (resist == RE::ActorValue::kResistFire) return IconId::MagicFire;
 		if (resist == RE::ActorValue::kResistFrost) return IconId::MagicFrost;
@@ -422,9 +570,10 @@ namespace Elerium::HUD
 	{
 		if (a_formId == 0 || a_pluginName.empty()) return {};
 
+		const std::string cacheKey = std::format("{}|{:X}", a_pluginName, a_formId);
 		{
 			std::scoped_lock lk(mutex_);
-			if (const auto it = formCache_.find(a_formId); it != formCache_.end() && it->second.revision == a_rev) {
+			if (const auto it = formCache_.find(cacheKey); it != formCache_.end() && it->second.revision == a_rev) {
 				return it->second.tex;
 			}
 		}
@@ -439,7 +588,7 @@ namespace Elerium::HUD
 
 		std::scoped_lock lk(mutex_);
 		if (formCache_.size() > 512) formCache_.clear();
-		formCache_[a_formId] = { found, a_rev, true };
+		formCache_[cacheKey] = { found, a_rev, true };
 		return found;
 	}
 
@@ -466,6 +615,18 @@ namespace Elerium::HUD
 		}
 
 		const std::uint64_t rev = texMgr->GetRevision();
+		if (a_formId != 0 && !a_pluginName.empty() && Core::ConfigManager::GetSingleton()->IsInventory3DIconsFast()) {
+			if (const auto* spr = ItemCapture::GetSingleton()->GetSpriteByKey(a_pluginName, a_formId); spr && spr->srv && spr->width > 0 && spr->height > 0) {
+				const float bw = a_max.x - a_min.x, bh = a_max.y - a_min.y;
+				const float s = std::min(bw / static_cast<float>(spr->width), bh / static_cast<float>(spr->height));
+				const float w = spr->width * s, h = spr->height * s;
+				const ImVec2 p0(a_min.x + (bw - w) * 0.5f, a_min.y + (bh - h) * 0.5f);
+				// 3D renders keep their own colours; only the alpha of the tint applies
+				const ImU32 col = IM_COL32(255, 255, 255, (a_tint >> IM_COL32_A_SHIFT) & 0xFF);
+				a_dl->AddImage(spr->texId, p0, ImVec2(p0.x + w, p0.y + h), spr->uv0, spr->uv1, col);
+				return;
+			}
+		}
 		if (a_formId != 0 && !a_pluginName.empty()) {
 			const auto ftex = ResolveFormTexture(a_formId, a_pluginName, rev);
 			if (ftex.valid) {

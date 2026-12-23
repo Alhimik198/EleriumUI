@@ -52,30 +52,46 @@ namespace Elerium::Game
 		return &instance;
 	}
 
+	namespace
+	{
+		struct DepthGuard
+		{
+			int prev;
+			DepthGuard() : prev(s_damageHookDepth) { ++s_damageHookDepth; }
+			~DepthGuard() { --s_damageHookDepth; }
+		};
+	}
+
 	void CombatTracker::CharacterDamageHook::thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage)
 	{
-		const int prevDepth = s_damageHookDepth;
-		++s_damageHookDepth;
+		const DepthGuard guard;
+		// what the health really lost, not what was asked: a block, a parry or a mod (Valhalla Combat) may
+		// change or cancel the damage before it lands
+		auto* av = a_this ? a_this->AsActorValueOwner() : nullptr;
+		const float before = av ? av->GetActorValue(RE::ActorValue::kHealth) : 0.0f;
 		if (orig.address() != 0) {
 			orig(a_this, a_attacker, a_damage);
 		}
-		if (prevDepth == 0) {
-			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, a_damage);
+		if (guard.prev == 0) {
+			const float lost = av ? before - av->GetActorValue(RE::ActorValue::kHealth) : -a_damage;  // the engine passes -damage
+			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, std::isfinite(lost) ? lost : -a_damage);
 		}
-		--s_damageHookDepth;
 	}
 
 	void CombatTracker::PlayerDamageHook::thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage)
 	{
-		const int prevDepth = s_damageHookDepth;
-		++s_damageHookDepth;
+		const DepthGuard guard;
+		// what the health really lost, not what was asked: a block, a parry or a mod (Valhalla Combat) may
+		// change or cancel the damage before it lands
+		auto* av = a_this ? a_this->AsActorValueOwner() : nullptr;
+		const float before = av ? av->GetActorValue(RE::ActorValue::kHealth) : 0.0f;
 		if (orig.address() != 0) {
 			orig(a_this, a_attacker, a_damage);
 		}
-		if (prevDepth == 0) {
-			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, a_damage);
+		if (guard.prev == 0) {
+			const float lost = av ? before - av->GetActorValue(RE::ActorValue::kHealth) : -a_damage;  // the engine passes -damage
+			GetSingleton()->OnHealthDamageInternal(a_this, a_attacker, std::isfinite(lost) ? lost : -a_damage);
 		}
-		--s_damageHookDepth;
 	}
 
 	void CombatTracker::Install()
@@ -83,11 +99,16 @@ namespace Elerium::Game
 		if (installed_) return;
 
 		Utils::SafeStage("CombatTracker.InstallHooks", 0, [&]() {
+			if (REL::Module::IsVR()) {
+				// 0x104 is HandleHealthDamage in SE / AE; VR's vtable is laid out differently
+				logger::warn("[CombatTracker] VR: the damage hook is left out (floating damage from the game's own hits off).");
+			} else {
 			REL::Relocation<std::uintptr_t> charVt{ RE::Character::VTABLE[0] };
 			CharacterDamageHook::orig = charVt.write_vfunc(0x104, CharacterDamageHook::thunk);
 
 			REL::Relocation<std::uintptr_t> pcVt{ RE::PlayerCharacter::VTABLE[0] };
 			PlayerDamageHook::orig = pcVt.write_vfunc(0x104, PlayerDamageHook::thunk);
+			}
 
 			if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton(); holder) {
 				holder->AddEventSink<RE::TESHitEvent>(this);
@@ -364,6 +385,8 @@ namespace Elerium::Game
 					const auto actorPtr = handle.get();
 					RE::Actor* actor = actorPtr.get();
 					if (!actor || actor == player || actor->IsDisabled() || actor->IsDead()) continue;
+					// Not drawn (e.g. hidden by DeathX in the spirit world): no bars or markers either.
+					if (auto* root = actor->Get3D(); root && root->GetAppCulled()) continue;
 
 					const bool isTeammate = actor->IsPlayerTeammate();
 					const bool isSummon = actor->IsSummonedByPlayer();

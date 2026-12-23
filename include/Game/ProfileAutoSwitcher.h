@@ -45,6 +45,9 @@ namespace Elerium::Game
 
 		bool        BindCurrentPresetToCharacter(std::string& a_outMsg);
 		bool        UnbindCurrentCharacter(std::string& a_outMsg);
+		// the active preset goes on under another name (a ready-made one became the player's copy): this
+		// character and the combat styles that load it follow. Another character keeps what it had.
+		void        RenamePreset(const std::string& a_from, const std::string& a_to);
 		std::string GetActiveCharacterName() const;
 		CombatBuildSlot GetDetectedBuild() const noexcept { return detectedBuild_.load(std::memory_order_acquire); }
 

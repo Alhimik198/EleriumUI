@@ -3,19 +3,20 @@
 #include "HUD/HudLayoutEngine.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
+#include "UI/Localization.h"
 
 namespace Elerium::Game
 {
 	const char* CombatBuildSlotName(CombatBuildSlot a_slot)
 	{
 		switch (a_slot) {
-		case CombatBuildSlot::Exploration: return "Exploration (Out of Combat)";
-		case CombatBuildSlot::Melee: return "Melee Combat";
-		case CombatBuildSlot::Archer: return "Archer (Bow / Crossbow)";
-		case CombatBuildSlot::Mage: return "Mage (Spell / Staff)";
-		case CombatBuildSlot::Stealth: return "Stealth / Sneaking";
-		case CombatBuildSlot::Beastform: return "Vampire Lord / Werewolf";
-		default: return "Exploration";
+		case CombatBuildSlot::Exploration: return UI::Tr("Exploration (Out of Combat)", "Исследование (вне боя)");
+		case CombatBuildSlot::Melee: return UI::Tr("Melee Combat", "Ближний бой");
+		case CombatBuildSlot::Archer: return UI::Tr("Archer (Bow / Crossbow)", "Лучник (лук / арбалет)");
+		case CombatBuildSlot::Mage: return UI::Tr("Mage (Spell / Staff)", "Маг (заклинание / посох)");
+		case CombatBuildSlot::Stealth: return UI::Tr("Stealth / Sneaking", "Скрытность");
+		case CombatBuildSlot::Beastform: return UI::Tr("Vampire Lord / Werewolf", "Лорд-вампир / оборотень");
+		default: return UI::Tr("Exploration", "Исследование");
 		}
 	}
 
@@ -45,6 +46,7 @@ namespace Elerium::Game
 		if (!j.is_object()) return;
 
 		AutoProfileConfig loaded;
+		try {
 		loaded.enableCharacterBinding = j.value("enableCharacterBinding", true);
 		loaded.enableBuildAutoSwitch = j.value("enableBuildAutoSwitch", false);
 		loaded.debounceSeconds = std::clamp(j.value("debounceSeconds", 1.0f), 0.2f, 5.0f);
@@ -63,6 +65,10 @@ namespace Elerium::Game
 					loaded.buildPresets[i] = arr[i].get<std::string>();
 				}
 			}
+		}
+		} catch (const nlohmann::json::exception& e) {
+			logger::error("[ProfileAutoSwitcher] AutoProfiles.json has a value of the wrong type ({}); ignored.", e.what());
+			return;
 		}
 
 		std::scoped_lock lk(mutex_);
@@ -285,6 +291,24 @@ namespace Elerium::Game
 		}
 		a_outMsg = std::format("Character '{}' has no custom binding.", charName);
 		return false;
+	}
+
+	void ProfileAutoSwitcher::RenamePreset(const std::string& a_from, const std::string& a_to)
+	{
+		bool changed = false;
+		{
+			std::scoped_lock lk(mutex_);
+			if (const auto it = config_.characterPresets.find(activeCharacterName_); it != config_.characterPresets.end() && FormUtils::IEquals(it->second, a_from)) {
+				it->second = a_to;
+				changed = true;
+			}
+			for (auto& b : config_.buildPresets) {
+				if (b.empty() || !FormUtils::IEquals(b, a_from)) continue;
+				b = a_to;
+				changed = true;
+			}
+		}
+		if (changed) Save();
 	}
 
 	std::string ProfileAutoSwitcher::GetActiveCharacterName() const

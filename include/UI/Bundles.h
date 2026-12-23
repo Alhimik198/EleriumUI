@@ -1,0 +1,37 @@
+#pragma once
+
+// Ready-made looks: a HUD preset, its HUD skin, a window skin, an icon pack (and a compass marker set
+// the preset already names) in one. Each part lives in its usual folder; Bundles/<Id>/bundle.json
+// ties them (format: docs/TASK_BUNDLES.md, section 2.1). Applying one loads them all at once.
+
+namespace Elerium::UI
+{
+	struct BundleInfo
+	{
+		std::string              id;
+		std::string              nameEn, nameRu, descEn, descRu;
+		std::string              author;
+		std::vector<std::string> tags;
+		std::string              hudPreset, hudSkin, menuSkin, iconPack, compassSet;
+		std::string              preview;  // a path for TextureManager ("" = none)
+		std::vector<std::string> missing;  // parts that are not there (shown, the bundle still applies the rest)
+	};
+
+	class BundleManager
+	{
+	public:
+		static BundleManager* GetSingleton();
+
+		const std::vector<BundleInfo>& List(bool a_rescan = false);
+		bool                           Apply(const BundleInfo& a_b, std::string& a_msg);
+		static std::vector<std::string> IconPacks();       // folders under IconPacks/
+		static void                     SetIconPack(std::string_view a_pack);  // "" = Icons/ as it is
+		void                            DrawPanel();       // Studio: the list, apply, the icon pack
+
+	private:
+		BundleManager() = default;
+		std::vector<BundleInfo> list_;
+		bool                    scanned_{ false };
+		std::string             msg_;
+	};
+}

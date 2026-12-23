@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "AstralOrrery",
+  "name": {
+    "en": "Astral Orrery",
+    "ru": "Звёздный механизм"
+  },
+  "description": {
+    "en": "The orrery at midnight: antique gold rings over deep indigo, starlight and glass spheres.",
+    "ru": "Планетарий в полночь: кольца старого золота на тёмном индиго, звёздный свет и стеклянные сферы."
+  },
+  "author": "Elerium UI",
+  "license": "original",
+  "tags": [
+    "dark",
+    "cool",
+    "ornate"
+  ],
+  "hudPreset": "AstralOrrery",
+  "hudSkin": "AstralOrrery",
+  "menuSkin": "AstralOrrery",
+  "iconPack": "AstralOrrery",
+  "compassSet": "AstralOrrery",
+  "textures": [
+    "Textures/astralorrery_frame.png"
+  ],
+  "credits": []
+}

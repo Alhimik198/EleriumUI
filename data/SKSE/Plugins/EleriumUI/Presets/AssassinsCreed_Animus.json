@@ -1,0 +1,4334 @@
+{
+  "stock": true,
+  "format": "EleriumUI-Preset",
+  "version": 3,
+  "name": "AssassinsCreed_Animus",
+  "author": "Elerium Community Pack",
+  "savedAt": "2026-11-27 05:25:00",
+  "activeSkin": "AssassinsCreed_Animus",
+  "safeZoneMarginX": 0.0,
+  "safeZoneMarginY": 0.0,
+  "vanillaHud": {
+    "hideHealth": true,
+    "hideMagicka": true,
+    "hideStamina": true,
+    "hideCompass": true,
+    "hideShout": true,
+    "hideStealth": true,
+    "hideCrosshair": false,
+    "hideEnemyHealth": true,
+    "hideChargeMeters": true
+  },
+  "worldHud": {
+    "enemyBars": {
+      "enabled": true,
+      "showHostiles": true,
+      "showAllies": true,
+      "showNeutrals": false,
+      "onlyInCombatOrDamaged": true,
+      "showCrosshairTarget": true,
+      "losCheck": true,
+      "maxDistance": 2800.0,
+      "maxBars": 14,
+      "barWidth": 116.0,
+      "barHeight": 8.0,
+      "verticalOffset": 18.0,
+      "scaleWithDistance": true,
+      "minScale": 0.65,
+      "maxScale": 1.15,
+      "showName": true,
+      "showLevel": true,
+      "showHpNumbers": false,
+      "showSubBars": false,
+      "showPhantomTrail": true,
+      "barShape": 2,
+      "hostileStart": "#E84248FF",
+      "hostileEnd": "#8C1822FF",
+      "allyStart": "#42D8CEFF",
+      "allyEnd": "#125E60FF",
+      "neutralStart": "#F0B83CFF",
+      "neutralEnd": "#9E6614FF",
+      "bossAccent": "#5CE0F5FF",
+      "bgColor": "#0B0E14D8",
+      "borderColor": "#E2E6EECC"
+    },
+    "floatingDamage": {
+      "enabled": true,
+      "showPlayerDealt": true,
+      "showPlayerTaken": true,
+      "showNpcVsNpc": false,
+      "showHealing": true,
+      "showBlocked": true,
+      "showTypeIcon": true,
+      "aggregateDotSec": 0.0,
+      "durationSec": 1.35,
+      "fontScale": 1.2,
+      "critScaleMul": 1.45,
+      "initialSpeedY": -115.0,
+      "arcGravity": 195.0,
+      "spreadX": 52.0,
+      "colorNormal": "#F4F6FAFF",
+      "colorCrit": "#FFD138FF",
+      "colorSneak": "#F585FAFF",
+      "colorPowerAttack": "#FF7A2EFF",
+      "colorBlocked": "#9EB8D6FF",
+      "colorFire": "#FF6624FF",
+      "colorFrost": "#57D6FFFF",
+      "colorShock": "#8F9EFFFF",
+      "colorPoison": "#75EB47FF",
+      "colorHeal": "#52F085FF",
+      "colorPlayerTaken": "#F2333DFF"
+    },
+    "hitMarker": {
+      "enabled": true,
+      "size": 10.0,
+      "durationSec": 0.18,
+      "thickness": 2.0,
+      "colorNormal": "#F4F6FAFF",
+      "colorCrit": "#FFD138FF",
+      "colorKill": "#FA3D42FF"
+    }
+  },
+  "tweenMenu": {
+    "style": "cross",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "spread": 1.0,
+    "names": {
+      "top": "",
+      "left": "",
+      "right": "",
+      "bottom": ""
+    },
+    "entries": []
+  },
+  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "widgets": [
+    {
+      "id": "player_hp",
+      "label": "Synchronization",
+      "kind": 0,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 10,
+      "anchor": 7,
+      "offsetX": 0.0,
+      "offsetY": -56.0,
+      "width": 360.0,
+      "height": 14.0,
+      "scale": 1.0,
+      "fillDir": 2,
+      "barShape": 8,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F4F6FAFF",
+        "fillColorMid": "#D8DEE8FF",
+        "fillColorEnd": "#B4C0CEFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": false,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": true,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "player_sp",
+      "label": "Stamina",
+      "kind": 2,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 11,
+      "anchor": 7,
+      "offsetX": 0.0,
+      "offsetY": -36.0,
+      "width": 280.0,
+      "height": 8.0,
+      "scale": 1.0,
+      "fillDir": 2,
+      "barShape": 8,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#42D8CEFF",
+        "fillColorMid": "#229A96FF",
+        "fillColorEnd": "#125E60FF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": false,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "player_mp",
+      "label": "Adrenaline",
+      "kind": 1,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 12,
+      "anchor": 7,
+      "offsetX": 0.0,
+      "offsetY": -20.0,
+      "width": 220.0,
+      "height": 8.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F0B83CFF",
+        "fillColorMid": "#C2821EFF",
+        "fillColorEnd": "#7E4E0EFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": false,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "player_shout",
+      "label": "Ability Ring",
+      "kind": 3,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 13,
+      "anchor": 6,
+      "offsetX": 42.0,
+      "offsetY": -42.0,
+      "width": 56.0,
+      "height": 56.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 5,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#2486B8FF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": false,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "equipped_gear",
+      "label": "Equipped",
+      "kind": 8,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 40,
+      "anchor": 6,
+      "offsetX": 114.0,
+      "offsetY": -36.0,
+      "width": 240.0,
+      "height": 68.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 2,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 2,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#F0B83CFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "compass_main",
+      "label": "Animus Compass",
+      "kind": 5,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 20,
+      "anchor": 1,
+      "offsetX": 0.0,
+      "offsetY": 18.0,
+      "width": 580.0,
+      "height": 38.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 2,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#F0B83CFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "EdgeUI",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "target_bar",
+      "label": "Target",
+      "kind": 4,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 25,
+      "anchor": 1,
+      "offsetX": 0.0,
+      "offsetY": 76.0,
+      "width": 360.0,
+      "height": 13.0,
+      "scale": 1.0,
+      "fillDir": 2,
+      "barShape": 8,
+      "textLayout": 3,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 5,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#E84248FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#8C1822FF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss_bar",
+      "label": "Zealot / Boss",
+      "kind": 19,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 26,
+      "anchor": 1,
+      "offsetX": 0.0,
+      "offsetY": 112.0,
+      "width": 500.0,
+      "height": 15.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 3,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 14,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#E84248FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#8C1822FF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "stealth_eye",
+      "label": "Stealth",
+      "kind": 6,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 30,
+      "anchor": 4,
+      "offsetX": 0.0,
+      "offsetY": 68.0,
+      "width": 140.0,
+      "height": 20.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 1,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 3,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#E84248FF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "active_effects",
+      "label": "Active Effects",
+      "kind": 7,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 35,
+      "anchor": 2,
+      "offsetX": -28.0,
+      "offsetY": 22.0,
+      "width": 220.0,
+      "height": 150.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 6,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#F0B83CFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 1,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "info_clock",
+      "label": "Animus Status",
+      "kind": 9,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 45,
+      "anchor": 0,
+      "offsetX": 28.0,
+      "offsetY": 22.0,
+      "width": 210.0,
+      "height": 52.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 8,
+      "textLayout": 2,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#5CE0F5FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#7E4E0EFF",
+        "phantomColor": "#E84248D8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 4,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": true,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": true
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "survival_46",
+      "label": "Hunger",
+      "kind": 13,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 46,
+      "anchor": 0,
+      "offsetX": 26.0,
+      "offsetY": 94.0,
+      "width": 220.0,
+      "height": 12.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 3,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 1000.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F0B83CFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#9E6614FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 3,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 1000.0,
+        "invertFill": false,
+        "valueFormat": 5,
+        "stages": [
+          {
+            "minPct": 0.0,
+            "label": "Well Fed",
+            "color": "#4CE07AFF"
+          },
+          {
+            "minPct": 0.25,
+            "label": "Peckish",
+            "color": "#B8E657FF"
+          },
+          {
+            "minPct": 0.5,
+            "label": "Hungry",
+            "color": "#FAC23DFF"
+          },
+          {
+            "minPct": 0.75,
+            "label": "Famished",
+            "color": "#F56B33FF"
+          },
+          {
+            "minPct": 0.9,
+            "label": "Starving",
+            "color": "#F0333DFF"
+          }
+        ]
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "weapon_charge_47",
+      "label": "Weapon Charge",
+      "kind": 14,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 47,
+      "anchor": 8,
+      "offsetX": -26.0,
+      "offsetY": -88.0,
+      "width": 183.0,
+      "height": 11.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 3,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 1000.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 2,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F0B83CFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#7E4E0EFF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 4,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 1,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 1000.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "oxygen_48",
+      "label": "Oxygen",
+      "kind": 15,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 48,
+      "anchor": 4,
+      "offsetX": 0.0,
+      "offsetY": 116.0,
+      "width": 220.0,
+      "height": 10.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 3,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 12,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F0B83CFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#7E4E0EFF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 8.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "animus_frame.png",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "xp_progress_49",
+      "label": "XP Progress",
+      "kind": 16,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 49,
+      "anchor": 6,
+      "offsetX": 28.0,
+      "offsetY": -22.0,
+      "width": 290.0,
+      "height": 8.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 10,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#F0B83CFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#9E6614FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": false,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "hands_50",
+      "label": "Hands",
+      "kind": 17,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 50,
+      "anchor": 8,
+      "offsetX": -26.0,
+      "offsetY": -24.0,
+      "width": 183.0,
+      "height": 42.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#7CB8FFFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#386ED2FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 5,
+        "slotTarget": 0,
+        "iconSize": 42.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 5.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "companions_51",
+      "label": "Companions",
+      "kind": 18,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 51,
+      "anchor": 3,
+      "offsetX": 26.0,
+      "offsetY": 20.0,
+      "width": 215.0,
+      "height": 135.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 2,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 15,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#4AD098FF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#124834FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "loot_feed_52",
+      "label": "Loot Feed",
+      "kind": 20,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 52,
+      "anchor": 5,
+      "offsetX": -26.0,
+      "offsetY": 20.0,
+      "width": 245.0,
+      "height": 160.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 2,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#7CB8FFFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#386ED2FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 2,
+        "slotTarget": 0,
+        "iconSize": 24.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "quick_slots_53",
+      "label": "Quick Slots",
+      "kind": 22,
+      "enabled": true,
+      "locked": false,
+      "zOrder": 53,
+      "anchor": 7,
+      "offsetX": 0.0,
+      "offsetY": -80.0,
+      "width": 436.0,
+      "height": 40.0,
+      "scale": 1.0,
+      "fillDir": 0,
+      "barShape": 3,
+      "textLayout": 0,
+      "customGlobalEdid": "",
+      "customMin": 0.0,
+      "customMax": 100.0,
+      "externalPlugin": "",
+      "externalKey": "",
+      "visibility": {
+        "mode": 0,
+        "hideInMenus": true,
+        "hideInDialogue": true,
+        "minOpacity": 0.0,
+        "maxOpacity": 0.96,
+        "fadeInSpeed": 8.0,
+        "fadeOutSpeed": 3.0,
+        "thresholdPct": 0.75,
+        "conditions": {
+          "enabled": false,
+          "matchAll": true,
+          "clauses": []
+        }
+      },
+      "style": {
+        "fillColorStart": "#7CB8FFFF",
+        "fillColorMid": "#00000000",
+        "fillColorEnd": "#386ED2FF",
+        "phantomColor": "#C4E4FFD8",
+        "bgColor": "#0B0E14D8",
+        "borderColor": "#E2E6EECC",
+        "textColor": "#F4F6FAFF",
+        "rounding": 0.0,
+        "borderThickness": 1.0,
+        "skewDeg": 0.0,
+        "segments": 8,
+        "fontScale": 1.0,
+        "showTextShadow": true,
+        "showValueNumbers": true,
+        "showPercent": false,
+        "enablePhantom": false,
+        "phantomHoldSec": 0.4,
+        "phantomSpeed": 2.2,
+        "pulseWhenLow": false,
+        "lowThreshold": 0.25,
+        "sliceMargin": 0.0,
+        "radialThickness": 6.0,
+        "radialStartAngleDeg": -90.0,
+        "bgTexturePath": "",
+        "frameTexturePath": "",
+        "gradient": 3,
+        "gloss": false,
+        "sheen": false,
+        "glow": false,
+        "leadingEdge": true,
+        "ticks": false
+      },
+      "dataBinding": {
+        "sourceKind": 0,
+        "globalEdid": "",
+        "actorValueId": 39,
+        "survivalPreset": 0,
+        "computedStat": 0,
+        "itemFormSpec": "",
+        "weaponLeftHand": false,
+        "minVal": 0.0,
+        "maxVal": 100.0,
+        "invertFill": false,
+        "valueFormat": 0,
+        "stages": []
+      },
+      "itemOpts": {
+        "displayMode": 5,
+        "slotTarget": 0,
+        "iconSize": 40.0,
+        "horizontalLayout": false,
+        "showDamage": true,
+        "showMagickaCost": true,
+        "showChargeBar": true,
+        "showPoison": true,
+        "showAmmoCount": true,
+        "showSchoolTag": true,
+        "showWeaponType": false,
+        "vertical": false,
+        "slotSpacing": 4.0,
+        "showKeys": true,
+        "showCounts": true,
+        "showEmpty": true,
+        "showNames": false,
+        "use3DIcons": true,
+        "quickFirst": 0,
+        "quickCount": 10,
+        "customIconPath": ""
+      },
+      "compassOpts": {
+        "fovDeg": 150.0,
+        "showQuestMarkers": true,
+        "showCustomWaypoint": true,
+        "showLocations": true,
+        "showUndiscoveredLocations": true,
+        "showEnemies": true,
+        "showDistanceMeters": true,
+        "showElevationArrows": true,
+        "showFocusedObjective": true,
+        "maxLocationDistance": 12000.0,
+        "maxEnemyDistance": 3500.0,
+        "iconScale": 1.0,
+        "maxMarkers": 24,
+        "markerSet": "",
+        "markers": [
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          },
+          {
+            "icon": "",
+            "tint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "useTint": false,
+            "scale": 1.0,
+            "hidden": false
+          }
+        ]
+      }
+    }
+  ]
+}

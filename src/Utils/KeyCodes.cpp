@@ -84,8 +84,39 @@ namespace Elerium::Utils::KeyCodes
 	const std::vector<KeyInfo>& GetAllKeys() { return kAllKeys; }
 	bool IsValidScanCode(int a_scanCode) { return a_scanCode > 0 && a_scanCode <= 281; }
 
+	namespace
+	{
+		std::string Mods(int a_v)
+		{
+			std::string s;
+			if (a_v & kModCtrl) s += "Ctrl+";
+			if (a_v & kModShift) s += "Shift+";
+			if (a_v & kModAlt) s += "Alt+";
+			return s;
+		}
+	}
+
+	bool ComboMatches(std::uint32_t a_combo, std::uint32_t a_code)
+	{
+		if (a_combo == 0 || static_cast<std::uint32_t>(a_combo & kKeyMask) != a_code) return false;
+		const bool ctrl = (::GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+		const bool shift = (::GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+		const bool alt = (::GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+		if (ctrl != ((a_combo & kModCtrl) != 0)) return false;
+		if (alt != ((a_combo & kModAlt) != 0)) return false;
+		if ((a_combo & kModShift) && !shift) return false;
+		// A held Shift does not stop a plain key (Shift is often held to run). The function keys are the
+		// exception: other mods bind Shift+F-key (ENB: Shift+F7 depth of field), and F7 alone must not
+		// fire with them.
+		const std::uint32_t key = a_combo & kKeyMask;
+		const bool          fkey = (key >= 0x3B && key <= 0x44) || key == 0x57 || key == 0x58;
+		if (fkey && shift && !(a_combo & kModShift)) return false;
+		return true;
+	}
+
 	std::string ScanCodeToName(int a_scanCode)
 	{
+		if (a_scanCode & ~kKeyMask) return Mods(a_scanCode) + ScanCodeToName(a_scanCode & kKeyMask);
 		if (a_scanCode <= 0 || a_scanCode >= 282) return "0";
 		for (const auto& k : kAllKeys) {
 			if (k.scanCode == a_scanCode) return k.name;
@@ -102,16 +133,47 @@ namespace Elerium::Utils::KeyCodes
 		return std::format("#{}", a_scanCode);
 	}
 
+	// the key as the player reads it: "4", "Ctrl+F7", "Mouse4" (was "[4 (5)]" with the scan code)
 	std::string FormatKeyBadge(int a_scanCode)
 	{
-		if (a_scanCode <= 0 || a_scanCode >= 282) return "[Unbound]";
-		return std::format("[{} ({})]", ScanCodeToName(a_scanCode), a_scanCode);
+		if (a_scanCode & ~kKeyMask) return ScanCodeToName(a_scanCode);
+		if (a_scanCode <= 0 || a_scanCode >= 282) return "-";
+		return ScanCodeToName(a_scanCode);
+	}
+
+	// on a slot's corner: the short name, the modifiers as one letter ("4", "Num+", "C+4", "M4")
+	std::string FormatKeyCap(int a_scanCode)
+	{
+		std::string mods;
+		if (a_scanCode & kModCtrl) mods += "C+";
+		if (a_scanCode & kModShift) mods += "S+";
+		if (a_scanCode & kModAlt) mods += "A+";
+		return mods + ScanCodeToShortName(a_scanCode & kKeyMask);
 	}
 
 	std::optional<int> ParseKeyNameOrCode(std::string_view a_text)
 	{
-		const std::string cleaned = FormUtils::Trim(a_text);
+		std::string cleaned = FormUtils::Trim(a_text);
 		if (cleaned.empty()) return std::nullopt;
+		// leading modifiers: "Ctrl+F7", "Shift+Alt+F8" (the key itself may contain '+', as Num+)
+		int mods = 0;
+		for (bool more = true; more;) {
+			more = false;
+			const std::string l = FormUtils::ToLower(cleaned);
+			for (const auto& [pre, bit] : { std::pair{ "ctrl+", kModCtrl }, std::pair{ "control+", kModCtrl }, std::pair{ "shift+", kModShift }, std::pair{ "alt+", kModAlt } }) {
+				if (l.starts_with(pre) && l.size() > std::string_view(pre).size()) {
+					mods |= bit;
+					cleaned = FormUtils::Trim(std::string_view(cleaned).substr(std::string_view(pre).size()));
+					more = true;
+					break;
+				}
+			}
+		}
+		if (mods) {
+			const auto base = ParseKeyNameOrCode(cleaned);
+			if (!base || *base <= 0) return std::nullopt;
+			return *base | mods;
+		}
 		const std::string low = FormUtils::ToLower(cleaned);
 		for (const auto& k : kAllKeys) {
 			if (FormUtils::IEquals(low, k.name) || FormUtils::IEquals(low, k.shortName)) return k.scanCode;

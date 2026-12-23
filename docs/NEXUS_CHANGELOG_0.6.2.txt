@@ -1,0 +1,8 @@
+Version 0.6.2
+
+Changed
+- Quick loot keys by default: E take, Shift+E take all, Ctrl+E open the loot window. Holding E still grabs a body. All three can be changed in the settings (Keys page).
+
+Fixed
+- A crash on closing the inventory window after a container or the magic menu had been opened (AE, possibly SE too).
+- Quick loot: Shift+E took one item instead of all when take was E and take all Shift+E.

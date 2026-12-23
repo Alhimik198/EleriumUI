@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "joined": true,
+  "sidePane": "stats",
+  "cell": 64,
+  "blocks": {
+    "stats": {
+      "x": 0.07,
+      "y": 0.07,
+      "w": 0.22,
+      "h": 0.84,
+      "visible": true,
+      "tabs": [
+        "stats",
+        "magic",
+        "effects",
+        "loadouts",
+        "loot"
+      ]
+    },
+    "doll": {
+      "x": 0.296,
+      "y": 0.07,
+      "w": 0.25,
+      "h": 0.84,
+      "visible": true
+    },
+    "bag": {
+      "x": 0.552,
+      "y": 0.07,
+      "w": 0.378,
+      "h": 0.84,
+      "visible": true
+    },
+    "side": {
+      "x": 0.07,
+      "y": 0.07,
+      "w": 0.22,
+      "h": 0.84,
+      "visible": true,
+      "tabs": []
+    }
+  },
+  "sideOnDemand": true
+}

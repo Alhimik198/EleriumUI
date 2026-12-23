@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "ImperialLegion",
+  "name": {
+    "en": "Imperial Legion",
+    "ru": "Имперский легион"
+  },
+  "description": {
+    "en": "Regal crimson broadcloth and burnished Imperial bronze with centered combat deck.",
+    "ru": "Алое сукно и полированная бронза: строгий симметричный интерфейс Имперского легиона."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "warm",
+    "regal"
+  ],
+  "hudPreset": "ImperialLegion",
+  "hudSkin": "ImperialLegion",
+  "menuSkin": "ImperialLegion",
+  "iconPack": "ImperialLegion",
+  "compassSet": "ImperialLegion",
+  "textures": [
+    "Textures/imperiallegion_frame.png"
+  ],
+  "credits": []
+}

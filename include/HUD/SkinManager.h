@@ -21,6 +21,17 @@ namespace Elerium::HUD
 		std::string bgTexturePath;
 		std::string frameTexturePath;
 
+		GradientMode gradient{ GradientMode::Axis };
+		bool         gloss{ false };
+		bool         sheen{ false };
+		bool         glow{ false };
+		bool         leadingEdge{ false };
+		bool         ticks{ false };
+		// optional middle colours for GradientMode::ThreeStop (alpha 0 = automatic)
+		ImVec4 healthMid{ 0, 0, 0, 0 };
+		ImVec4 magickaMid{ 0, 0, 0, 0 };
+		ImVec4 staminaMid{ 0, 0, 0, 0 };
+
 		ImVec4 healthStart{ 0.88f, 0.18f, 0.22f, 1.0f };
 		ImVec4 healthEnd{ 0.58f, 0.09f, 0.14f, 1.0f };
 		ImVec4 magickaStart{ 0.20f, 0.56f, 0.96f, 1.0f };
@@ -37,6 +48,9 @@ namespace Elerium::HUD
 		ImVec4 bgColor{ 0.04f, 0.05f, 0.07f, 0.78f };
 		ImVec4 borderColor{ 0.30f, 0.38f, 0.48f, 0.85f };
 		ImVec4 textColor{ 0.96f, 0.97f, 0.99f, 1.0f };
+		// compass letters and pointer, slot squares, effects, feed, info (alpha 0 = from the frame and text)
+		ImVec4 accentStart{ 0, 0, 0, 0 };
+		ImVec4 accentEnd{ 0, 0, 0, 0 };
 	};
 
 	class SkinManager
@@ -48,6 +62,7 @@ namespace Elerium::HUD
 		bool                     LoadSkin(std::string_view a_name, SkinPack& a_out) const;
 		bool                     SaveSkinFromPreset(std::string_view a_name, const HudPreset& a_preset, std::string& a_outMsg);
 		void                     ApplySkinToPreset(HudPreset& a_preset, const SkinPack& a_skin) const;
+		static void              ApplySkinToWidget(HudWidgetConfig& a_w, const SkinPack& a_skin);
 		std::vector<std::string> ListSkins() const;
 		void                     InvalidateSkinList();
 

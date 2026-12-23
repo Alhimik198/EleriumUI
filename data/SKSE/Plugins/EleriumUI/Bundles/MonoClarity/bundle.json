@@ -1,0 +1,30 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "MonoClarity",
+  "name": {
+    "en": "Mono Clarity (High Contrast)",
+    "ru": "Моно-чёткость (высокий контраст)"
+  },
+  "description": {
+    "en": "Accessibility high-contrast preset: flat crisp white borders, no glow, larger UI sizing.",
+    "ru": "Доступный высококонтрастный набор: плоские чёткие белые рамки, без свечения, крупнее ячейки и строки."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "minimal",
+    "high-contrast",
+    "accessible"
+  ],
+  "hudPreset": "MonoClarity",
+  "hudSkin": "MonoClarity",
+  "menuSkin": "MonoClarity",
+  "iconPack": "MonoClarity",
+  "compassSet": "",
+  "textures": [
+    "Textures/monoclarity_frame.png"
+  ],
+  "credits": []
+}

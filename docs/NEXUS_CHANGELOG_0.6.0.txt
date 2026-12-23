@@ -1,0 +1,13 @@
+Version 0.6.0
+
+New
+- Spell tomes show what they teach: school, level, magicka cost, cast time, delivery and the effects, as the magic menu shows the spell.
+- The magic pane can be shown as a list (the grid / rows button in its header).
+- Setting "Icons for nearby items in the background" (Inventory settings > Icons, or icons_background in the ini).
+
+Fixed
+- Spell tomes are learnt from the Elerium inventory again (1.5.97 and AE).
+- An item whose 3D model crashes the game is remembered and never loaded for an icon again (ItemIcons/v4/skip.txt; "Re-capture all icons" clears it). Helps with crash loggers such as .NET Script Framework.
+- List view: columns fit their content, long names are no longer cut off.
+- The trade window had a second list button that did nothing.
+- Arrows without a weight showed -1.

@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "ParchmentInk",
+  "name": {
+    "en": "Parchment & Ink",
+    "ru": "Пергамент и чернила"
+  },
+  "description": {
+    "en": "Warm vellum codex windows with crisp sepia ink paired with ornate readable HUD.",
+    "ru": "Светлый «книжный» пергамент и тёплая тушь сепия с высокой читаемостью текста."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "light",
+    "warm",
+    "bookish"
+  ],
+  "hudPreset": "ParchmentInk",
+  "hudSkin": "ParchmentInk",
+  "menuSkin": "ParchmentInk",
+  "iconPack": "ParchmentInk",
+  "compassSet": "ParchmentInk",
+  "textures": [
+    "Textures/parchmentink_frame.png"
+  ],
+  "credits": []
+}

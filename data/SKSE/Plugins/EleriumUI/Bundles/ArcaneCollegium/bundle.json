@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "ArcaneCollegium",
+  "name": {
+    "en": "Arcane Collegium",
+    "ru": "Коллегия магов"
+  },
+  "description": {
+    "en": "Midnight sapphire segmented bars, runic silver borders and arcane shimmer.",
+    "ru": "Синее с серебром и рунами: сегментированные шкалы Коллегии с магическим отблеском."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "cool",
+    "arcane"
+  ],
+  "hudPreset": "ArcaneCollegium",
+  "hudSkin": "ArcaneCollegium",
+  "menuSkin": "ArcaneCollegium",
+  "iconPack": "ArcaneCollegium",
+  "compassSet": "ArcaneCollegium",
+  "textures": [
+    "Textures/arcanecollegium_frame.png"
+  ],
+  "credits": []
+}

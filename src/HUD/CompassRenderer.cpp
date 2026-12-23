@@ -1,5 +1,6 @@
 #include "HUD/CompassRenderer.h"
 #include "HUD/BarPrimitives.h"
+#include "HUD/TextureManager.h"
 
 namespace Elerium::HUD::CompassRenderer
 {
@@ -7,6 +8,50 @@ namespace Elerium::HUD::CompassRenderer
 	{
 		using BarPrimitives::ColWithAlpha;
 		using BarPrimitives::DrawShadowText;
+
+		// Icon packs: Data/SKSE/Plugins/EleriumUI/Icons/compass/<key>.png|.dds replaces the drawn
+		// glyph. Locations use marker_<MARKER_TYPE number>, e.g. marker_1 (city); misses are cached
+		// by the texture manager, so this is a map lookup per marker.
+		bool DrawMarkerTexture(ImDrawList* a_dl, const Game::CompassMarker& a_m, ImVec2 a_c, float a_r, float a_alpha, const CompassOptions& a_co)
+		{
+			const auto  k = static_cast<std::size_t>(a_m.kind);
+			const auto* look = k < a_co.looks.size() ? &a_co.looks[k] : nullptr;
+			auto*       tm = TextureManager::GetSingleton();
+			auto draw = [&](const CachedTexture& a_tex) {
+				const float aspect = a_tex.height > 0 ? static_cast<float>(a_tex.width) / static_cast<float>(a_tex.height) : 1.0f;
+				const float hh = a_r * 1.15f;
+				const float hw = hh * aspect;
+				const bool  dim = a_m.kind == Game::CompassMarkerKind::LocationUndiscovered;
+				ImVec4      t(dim ? 0.72f : 1.0f, dim ? 0.74f : 1.0f, dim ? 0.78f : 1.0f, a_alpha * (dim ? 0.7f : 1.0f));
+				if (look && look->useTint) t = ImVec4(look->tint[0], look->tint[1], look->tint[2], t.w * look->tint[3]);
+				a_dl->AddImage(a_tex.texId, ImVec2(a_c.x - hw, a_c.y - hh), ImVec2(a_c.x + hw, a_c.y + hh), ImVec2(0, 0), ImVec2(1, 1), ImGui::GetColorU32(t));
+				return true;
+			};
+			// a texture picked for this kind in Studio wins over the set
+			if (look && !look->icon.empty()) {
+				if (const auto tex = tm->GetOrLoad(look->icon); tex.valid) return draw(tex);
+			}
+			if (a_co.markerSet == "*drawn") return false;
+			char key[48];
+			switch (a_m.kind) {
+			case Game::CompassMarkerKind::QuestMain:            std::snprintf(key, sizeof(key), "compass/quest"); break;
+			case Game::CompassMarkerKind::QuestMisc:            std::snprintf(key, sizeof(key), "compass/quest_misc"); break;
+			case Game::CompassMarkerKind::QuestDoor:            std::snprintf(key, sizeof(key), "compass/quest_door"); break;
+			case Game::CompassMarkerKind::CustomWaypoint:       std::snprintf(key, sizeof(key), "compass/waypoint"); break;
+			case Game::CompassMarkerKind::EnemyBoss:            std::snprintf(key, sizeof(key), "compass/enemy_boss"); break;
+			case Game::CompassMarkerKind::EnemyHostile:         std::snprintf(key, sizeof(key), "compass/enemy"); break;
+			case Game::CompassMarkerKind::LocationDiscovered:
+			case Game::CompassMarkerKind::LocationUndiscovered: std::snprintf(key, sizeof(key), "compass/marker_%u", static_cast<unsigned>(a_m.mapMarkerType)); break;
+			default:                                            return false;
+			}
+			// "compass/quest" -> "compass_sets/<set>/quest"
+			std::string name(key);
+			if (!a_co.markerSet.empty()) name = "compass_sets/" + a_co.markerSet + name.substr(7);
+			auto tex = tm->GetOrLoad(name + ".png");
+			if (!tex.valid) tex = tm->GetOrLoad(name + ".dds");
+			if (!tex.valid) return false;
+			return draw(tex);
+		}
 
 		void DrawQuestGlyph(ImDrawList* a_dl, ImVec2 a_c, float a_r, ImU32 a_col, ImU32 a_outline, bool a_door, bool a_main)
 		{
@@ -228,7 +273,7 @@ namespace Elerium::HUD::CompassRenderer
 
 		// Render projected quest, waypoint, location, and enemy markers along the strip
 		const ImU32 outlineCol = IM_COL32(10, 12, 16, static_cast<int>(230.0f * a_alpha));
-		const float baseRadius = std::clamp(co.iconScale * a_w.scale * 6.2f, 4.0f, 14.0f);
+		const float baseRadiusAll = std::clamp(co.iconScale * a_w.scale * 6.2f, 4.0f, 14.0f);
 		const float usableHalfW = (w * 0.5f) - 10.0f;
 
 		for (const auto& m : a_compass.markers) {
@@ -238,20 +283,39 @@ namespace Elerium::HUD::CompassRenderer
 			const float edgeFade = atEdge ? 0.65f : 1.0f;
 			const float mAlpha = a_alpha * edgeFade;
 
+			const auto   kindIdx = static_cast<std::size_t>(m.kind);
+			const MarkerLook look = kindIdx < co.looks.size() ? co.looks[kindIdx] : MarkerLook{};
+			if (look.hidden) continue;
+			const float  baseRadius = baseRadiusAll * std::clamp(look.scale, 0.3f, 3.0f);
+			auto tinted = [&](ImVec4 a_c) { return look.useTint ? ImVec4(look.tint[0], look.tint[1], look.tint[2], a_c.w * look.tint[3]) : a_c; };
 			const ImVec2 center(mx, markerBandY);
-			switch (m.kind) {
+			if (m.apiIcon != 0) {
+				// a plugin's marker with an icon of its own
+				const ImVec4 c = m.apiColor.w > 0.01f ? m.apiColor : ImVec4(0.24f, 0.92f, 0.98f, 1.0f);
+				const float  r = baseRadius * 1.15f;
+				IconRenderer::GetSingleton()->DrawIcon(a_dl, static_cast<IconId>(m.apiIcon), ImVec2(center.x - r, center.y - r), ImVec2(center.x + r, center.y + r),
+					ColWithAlpha(c, mAlpha), mAlpha);
+			} else if (m.apiColor.w > 0.01f && m.kind == Game::CompassMarkerKind::CustomWaypoint) {
+				const ImU32 wpCol = ColWithAlpha(m.apiColor, mAlpha);
+				const float r = baseRadius * 1.02f;
+				const ImVec2 dm[4] = { { center.x, center.y - r }, { center.x + r * 0.72f, center.y }, { center.x, center.y + r }, { center.x - r * 0.72f, center.y } };
+				a_dl->AddConvexPolyFilled(dm, 4, wpCol);
+				a_dl->AddPolyline(dm, 4, outlineCol, ImDrawFlags_Closed, 1.2f);
+			} else if (DrawMarkerTexture(a_dl, m, center, baseRadius, mAlpha, co)) {
+				// icon pack texture drawn instead of the glyph
+			} else switch (m.kind) {
 			case Game::CompassMarkerKind::QuestMain:
 			case Game::CompassMarkerKind::QuestMisc:
 			case Game::CompassMarkerKind::QuestDoor: {
 				const ImVec4 qc = (m.kind == Game::CompassMarkerKind::QuestMisc)
 				                      ? ImVec4(0.84f, 0.88f, 0.96f, 1.0f)
 				                      : ImVec4(1.00f, 0.82f, 0.24f, 1.0f);
-				DrawQuestGlyph(a_dl, center, baseRadius * 1.12f, ColWithAlpha(qc, mAlpha), outlineCol,
+				DrawQuestGlyph(a_dl, center, baseRadius * 1.12f, ColWithAlpha(tinted(qc), mAlpha), outlineCol,
 					m.kind == Game::CompassMarkerKind::QuestDoor, m.kind == Game::CompassMarkerKind::QuestMain);
 				break;
 			}
 			case Game::CompassMarkerKind::CustomWaypoint: {
-				const ImU32 wpCol = ColWithAlpha(ImVec4(0.24f, 0.92f, 0.98f, 1.0f), mAlpha);
+				const ImU32 wpCol = ColWithAlpha(tinted(ImVec4(0.24f, 0.92f, 0.98f, 1.0f)), mAlpha);
 				const float r = baseRadius * 1.02f;
 				const ImVec2 dm[4] = {
 					{ center.x, center.y - r }, { center.x + r * 0.72f, center.y },
@@ -264,8 +328,8 @@ namespace Elerium::HUD::CompassRenderer
 			case Game::CompassMarkerKind::EnemyBoss:
 			case Game::CompassMarkerKind::EnemyHostile: {
 				const ImU32 ec = ColWithAlpha(
-					m.kind == Game::CompassMarkerKind::EnemyBoss ? ImVec4(1.0f, 0.45f, 0.16f, 1.0f)
-					                                             : ImVec4(0.96f, 0.22f, 0.24f, 1.0f),
+					tinted(m.kind == Game::CompassMarkerKind::EnemyBoss ? ImVec4(1.0f, 0.45f, 0.16f, 1.0f)
+					                                                    : ImVec4(0.96f, 0.22f, 0.24f, 1.0f)),
 					mAlpha);
 				const float r = baseRadius * (m.kind == Game::CompassMarkerKind::EnemyBoss ? 0.92f : 0.72f);
 				a_dl->AddCircleFilled(center, r, ec, 10);
@@ -276,7 +340,7 @@ namespace Elerium::HUD::CompassRenderer
 			case Game::CompassMarkerKind::LocationUndiscovered: {
 				const ImVec4 lc = m.discovered ? a_w.style.textColor : ImVec4(0.68f, 0.72f, 0.78f, 0.78f);
 				DrawLocationGlyph(a_dl, center, baseRadius * 0.92f, m.mapMarkerType, m.discovered,
-					ColWithAlpha(lc, mAlpha), outlineCol);
+					ColWithAlpha(tinted(lc), mAlpha), outlineCol);
 				break;
 			}
 			}
@@ -328,10 +392,9 @@ namespace Elerium::HUD::CompassRenderer
 					a_compass.focusedTitle.c_str(), a_compass.focusedDistMeters);
 			}
 		} else if (!a_location.empty()) {
+			// the place only: the heading in degrees read as a debug line
 			const std::string loc(a_location);
-			std::snprintf(capBuf, sizeof(capBuf), "%.0f deg  |  %s", a_headingDeg, loc.c_str());
-		} else {
-			std::snprintf(capBuf, sizeof(capBuf), "%.0f deg", a_headingDeg);
+			std::snprintf(capBuf, sizeof(capBuf), "%s", loc.c_str());
 		}
 
 		if (capBuf[0] != '\0') {

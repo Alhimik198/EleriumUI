@@ -1,4 +1,7 @@
+#include "Utils/CameraHeading.h"
 #include "Game/GameTelemetry.h"
+#include "Game/SurvivalNeeds.h"
+#include "Game/TrueHudBridge.h"
 #include "Game/CombatTracker.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
@@ -24,12 +27,14 @@ namespace Elerium::Game
 		constexpr std::uint32_t kBitStats = 1u << 14;
 		constexpr std::uint32_t kBitFavorites = 1u << 15;
 		constexpr std::uint32_t kBitRaceSex = 1u << 16;
+		// AE (1.6.x) menus: Creations / Creation Club / mod manager
+		constexpr std::uint32_t kBitCreations = 1u << 17;
 
 		constexpr std::uint32_t kMaskInLoadingOrMain = kBitMainMenu | kBitLoading;
 		constexpr std::uint32_t kMaskBlockingUi =
 			kBitMainMenu | kBitLoading | kBitConsole | kBitMap | kBitInventory | kBitMagic |
 			kBitContainer | kBitBarter | kBitCrafting | kBitJournal | kBitLockpick |
-			kBitSleepWait | kBitTween | kBitStats | kBitFavorites | kBitRaceSex;
+			kBitSleepWait | kBitTween | kBitStats | kBitFavorites | kBitRaceSex | kBitCreations;
 
 		std::uint32_t MenuBitForName(std::string_view a_name) noexcept
 		{
@@ -50,6 +55,7 @@ namespace Elerium::Game
 			if (a_name == "StatsMenu") return kBitStats;
 			if (a_name == "FavoritesMenu") return kBitFavorites;
 			if (a_name == "RaceSex Menu") return kBitRaceSex;
+			if (a_name == "Marketplace Menu" || a_name == "Creation Club Menu" || a_name == "Mod Manager Menu") return kBitCreations;
 			return 0;
 		}
 
@@ -154,6 +160,11 @@ namespace Elerium::Game
 		if (const auto* weap = obj->As<RE::TESObjectWEAP>(); weap) {
 			info.isWeapon = true;
 			info.categoryTag = WeaponTypeTag(weap->GetWeaponType());
+			{
+				const auto t = weap->GetWeaponType();
+				info.isTwoHanded = t == RE::WEAPON_TYPE::kTwoHandSword || t == RE::WEAPON_TYPE::kTwoHandAxe ||
+				                   t == RE::WEAPON_TYPE::kBow || t == RE::WEAPON_TYPE::kCrossbow;
+			}
 			info.damage = entry ? std::max(0.0f, a_player->GetDamage(entry)) : static_cast<float>(weap->GetAttackDamage());
 
 			if (weap->GetWeaponType() == RE::WEAPON_TYPE::kStaff && weap->formEnchanting) {
@@ -266,6 +277,9 @@ namespace Elerium::Game
 		snap.isInDialogue = (bits & kBitDialogue) != 0;
 		snap.isPaused = pausedByUi || ((bits & kMaskBlockingUi) != 0);
 		snap.hideForMenu = snap.isInDialogue || snap.isPaused || ((bits & kMaskBlockingUi) != 0);
+		// the console's "tm" (and a mod that turns the interface off the same way) hides the game's menus: ours too
+		snap.interfaceHidden = ui && !ui->IsShowingMenus();
+		if (snap.interfaceHidden) snap.hideForMenu = true;
 
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		if (!player || ((bits & kMaskInLoadingOrMain) != 0)) {
@@ -321,7 +335,7 @@ namespace Elerium::Game
 			snap.shoutMax = peakShoutCooldown_;
 
 			constexpr float kRadToDeg = 57.2957795f;
-			float deg = std::fmod(player->GetAngleZ() * kRadToDeg, 360.0f);
+			float deg = std::fmod(Utils::CameraHeadingRad(player) * kRadToDeg, 360.0f);
 			if (deg < 0.0f) deg += 360.0f;
 			snap.headingDeg = deg;
 
@@ -343,6 +357,8 @@ namespace Elerium::Game
 				}
 #endif
 			}
+			// a lock-on mod's target (told to TrueHUD) comes before the crosshair
+			if (auto* locked = TrueHudBridge::GetSingleton()->LockedTarget(); locked && locked != player) targetActor = locked;
 			if (!targetActor || targetActor == player) {
 				if (const auto combatH = art.currentCombatTarget; combatH) {
 					if (const auto refPtr = combatH.get(); refPtr) targetActor = refPtr.get();
@@ -397,7 +413,20 @@ namespace Elerium::Game
 								continue;
 							}
 							const auto* base = ae->GetBaseObject();
-							if (!base || ae->duration <= 0.1f) continue;
+							if (!base) continue;
+							if (ae->duration <= 0.1f) {
+								// a survival need's stage: constant to the game, shown with the time to its next stage
+								const auto* file = base->GetFile(0);
+								if (!file) continue;
+								auto* needs = SurvivalNeeds::GetSingleton();
+								if (!needs->Tracks(file->GetFilename(), base->GetLocalFormID())) continue;
+								ActiveEffectInfo info{ FormUtils::GetDisplayName(base), 0.0f, 0.0f, std::abs(ae->magnitude), base->IsDetrimental(), HUD::ClassifyEffectIcon(base) };
+								info.timerText = needs->TimerText(file->GetFilename(), base->GetLocalFormID(), true);
+								cachedEffects_.push_back(std::move(info));
+								continue;
+							}
+							// what the game itself never lists (script / cloak helpers): they pushed real ones past the cap
+							if (base->data.flags.all(RE::EffectSetting::EffectSettingData::Flag::kHideInUI)) continue;
 							const float rem = std::max(0.0f, ae->duration - ae->elapsedSeconds);
 							if (rem <= 0.05f) continue;
 							cachedEffects_.push_back({
@@ -469,7 +498,7 @@ namespace Elerium::Game
 			snap.rightHand = cachedRight_;
 			snap.shoutSlot = cachedShout_;
 			snap.ammoSlot = cachedAmmo_;
-			snap.leftHand.cooldownRem = snap.shoutRem;
+			snap.leftHand.cooldownRem = 0.0f;  // was the shout's cooldown (typo)
 			snap.shoutSlot.cooldownRem = snap.shoutRem;
 			snap.shoutSlot.cooldownMax = snap.shoutMax;
 

@@ -58,6 +58,8 @@ namespace Elerium::HUD
 
 		static std::filesystem::path GetTexturesDirectory();
 		static std::filesystem::path GetIconsDirectory();
+		// an icon pack (IconPacks/<name>/): its pictures come before those in Icons/ ("" = none)
+		void SetIconPack(std::string_view a_pack);
 
 	private:
 		TextureManager() = default;
@@ -69,5 +71,6 @@ namespace Elerium::HUD
 		ID3D11Device*                                                                device_{ nullptr };
 		std::unordered_map<std::string, CachedTexture, TransparentIHash, TransparentIEqual> cache_;
 		std::atomic<std::uint64_t>                                                   cacheRevision_{ 1 };
+		std::string                                                                  iconPack_;  // guarded by mutex_
 	};
 }

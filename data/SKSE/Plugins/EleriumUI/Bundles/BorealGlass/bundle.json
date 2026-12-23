@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "BorealGlass",
+  "name": {
+    "en": "Boreal Glass",
+    "ru": "Северное сияние"
+  },
+  "description": {
+    "en": "Glacial aurora turquoise, rounded frosted glass panels and luminous cyan rims.",
+    "ru": "Холодный бирюзовый и прозрачное стекло: мягкое свечение северного сияния."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "cool",
+    "glass"
+  ],
+  "hudPreset": "BorealGlass",
+  "hudSkin": "BorealGlass",
+  "menuSkin": "BorealGlass",
+  "iconPack": "BorealGlass",
+  "compassSet": "BorealGlass",
+  "textures": [
+    "Textures/borealglass_frame.png"
+  ],
+  "credits": []
+}

@@ -1,4 +1,5 @@
 #include "HUD/TextureManager.h"
+#include "Utils/GpuGraveyard.h"
 #include "Utils/FormUtils.h"
 
 #include <DDSTextureLoader.h>
@@ -56,12 +57,23 @@ namespace Elerium::HUD
 		std::unique_lock lk(mutex_);
 		for (auto& [k, tex] : cache_) {
 			if (tex.srv) {
-				tex.srv->Release();
+				Utils::DeferRelease(tex.srv);  // a draw list of this frame may still hold it
 				tex.srv = nullptr;
 			}
 		}
 		cache_.clear();
 		cacheRevision_.fetch_add(1, std::memory_order_acq_rel);
+	}
+
+	void TextureManager::SetIconPack(std::string_view a_pack)
+	{
+		{
+			std::unique_lock lk(mutex_);
+			if (iconPack_ == a_pack) return;
+			iconPack_ = std::string(a_pack);
+		}
+		ClearCache();  // the pictures are looked up again with the new pack first
+		logger::info("[TextureManager] icon pack: '{}'.", a_pack.empty() ? "(Icons)" : std::string(a_pack));
 	}
 
 	void TextureManager::Shutdown()
@@ -82,6 +94,11 @@ namespace Elerium::HUD
 		const auto inTextures = GetTexturesDirectory() / raw;
 		if (std::filesystem::exists(inTextures, ec)) return inTextures;
 
+		if (!iconPack_.empty() && !raw.has_parent_path()) {
+			// the chosen icon pack has the plain icon names (sword.png...): it comes first
+			const auto inPack = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "IconPacks" / FormUtils::Utf8ToPath(iconPack_) / raw;
+			if (std::filesystem::exists(inPack, ec)) return inPack;
+		}
 		const auto inIcons = GetIconsDirectory() / raw;
 		if (std::filesystem::exists(inIcons, ec)) return inIcons;
 

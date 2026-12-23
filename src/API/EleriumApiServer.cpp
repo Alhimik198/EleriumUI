@@ -4,6 +4,11 @@
 #include "HUD/HudTypes.h"
 #include "HUD/IconRenderer.h"
 #include "Utils/FormUtils.h"
+#include "Core/MainTask.h"
+#include "Game/Loadouts.h"
+#include "Game/QuickSlots.h"
+#include "UI/InventoryMenu.h"
+#include "UI/InventoryWindow.h"
 
 namespace Elerium::API
 {
@@ -39,6 +44,10 @@ namespace Elerium::API
 		if (req->requestedVersion == static_cast<std::uint32_t>(EleriumAPI::InterfaceVersion::V1)) {
 			req->outInterface = static_cast<EleriumAPI::IVersion1*>(GetSingleton());
 			logger::info("[EleriumAPI] Dispensed IVersion1 via SKSE messaging to '{}'.",
+				a_msg->sender ? a_msg->sender : "<unknown>");
+		} else if (req->requestedVersion == static_cast<std::uint32_t>(EleriumAPI::InterfaceVersion::V2)) {
+			req->outInterface = static_cast<EleriumAPI::IVersion2*>(GetSingleton());
+			logger::info("[EleriumAPI] Dispensed IVersion2 via SKSE messaging to '{}'.",
 				a_msg->sender ? a_msg->sender : "<unknown>");
 		}
 	}
@@ -358,6 +367,9 @@ extern "C" __declspec(dllexport) void* Elerium_RequestPluginAPI(std::uint32_t a_
 {
 	if (a_version == static_cast<std::uint32_t>(EleriumAPI::InterfaceVersion::V1)) {
 		return static_cast<EleriumAPI::IVersion1*>(Elerium::API::EleriumApiServer::GetSingleton());
+	}
+	if (a_version == static_cast<std::uint32_t>(EleriumAPI::InterfaceVersion::V2)) {
+		return static_cast<EleriumAPI::IVersion2*>(Elerium::API::EleriumApiServer::GetSingleton());
 	}
 	return nullptr;
 }

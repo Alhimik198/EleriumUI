@@ -15,6 +15,7 @@ namespace Elerium::Game
 		float       magnitude{ 0.0f };
 		bool        isDetrimental{ false };
 		HUD::IconId icon{ HUD::IconId::BuffUp };
+		std::string timerText;  // a survival need: time to its next stage (no duration of its own)
 	};
 
 	struct EquippedSlotInfo
@@ -31,6 +32,7 @@ namespace Elerium::Game
 		bool         isShield{ false };
 		bool         isShout{ false };
 		bool         isAmmo{ false };
+		bool         isTwoHanded{ false };  // holds both hands (the engine reports it in each)
 
 		float        damage{ 0.0f };
 		float        armorRating{ 0.0f };
@@ -55,6 +57,7 @@ namespace Elerium::Game
 	{
 		bool inGame{ false };
 		bool hideForMenu{ true };
+		bool interfaceHidden{ false };  // "tm": the game shows no interface, so nothing of ours either
 		bool isInDialogue{ false };
 		bool isPaused{ false };
 		bool isInCombat{ false };

@@ -1,4 +1,7 @@
+#include "Utils/CameraHeading.h"
 #include "Game/CompassTracker.h"
+#include "UI/Localization.h"
+#include "API/EleriumApiServer.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
 
@@ -102,6 +105,7 @@ namespace Elerium::Game
 			{
 				RE::TESQuest*       quest{ nullptr };
 				RE::TESQuestTarget* target{ nullptr };
+				RE::ObjectRefHandle door{};  // the first door on the way, taken while the lock is held
 			};
 			std::vector<QuestTargetPair> pairs;
 			{
@@ -112,9 +116,14 @@ namespace Elerium::Game
 					const auto*   arr = entry.second;
 					if (!quest || !arr || !quest->IsActive() || !quest->IsRunning()) continue;
 					for (RE::TESQuestTarget* tgt : *arr) {
-						if (tgt) {
-							pairs.push_back({ quest, tgt });
+						if (!tgt) continue;
+						// the teleport path is rebuilt by the game (another thread) when the target moves:
+						// read under the lock, kept as a handle
+						RE::ObjectRefHandle door{};
+						if (!tgt->teleportPath.teleportRefs.empty()) {
+							if (auto* ref = tgt->teleportPath.teleportRefs[0].ref) door = ref->GetHandle();
 						}
+						pairs.push_back({ quest, tgt, door });
 					}
 				}
 			}
@@ -125,14 +134,11 @@ namespace Elerium::Game
 				bool                hasPos = false;
 				bool                isDoor = false;
 
-				if (!pair.target->teleportPath.teleportRefs.empty()) {
-					const auto& link = pair.target->teleportPath.teleportRefs[0];
-					if (link.ref && IsSameSpace(link.ref, playerWs, playerCell, isInterior)) {
-						pos = link.ref->GetPosition();
-						refHandle = link.ref->GetHandle();
-						isDoor = true;
-						hasPos = true;
-					}
+				if (const auto door = pair.door.get(); door && IsSameSpace(door.get(), playerWs, playerCell, isInterior)) {
+					pos = door->GetPosition();
+					refHandle = pair.door;
+					isDoor = true;
+					hasPos = true;
 				}
 				if (!hasPos) {
 					pair.target->GetTrackingRef(refHandle, pair.quest);
@@ -182,7 +188,7 @@ namespace Elerium::Game
 					st.kind = CompassMarkerKind::CustomWaypoint;
 					st.refHandle = wpRef->GetHandle();
 					st.worldPos = wpRef->GetPosition();
-					st.label = "Custom Waypoint";
+					st.label = UI::Tr("Custom Waypoint", "Свой маркер");
 					cachedStatic_.push_back(std::move(st));
 				}
 			}
@@ -215,7 +221,7 @@ namespace Elerium::Game
 				st.kind = discovered ? CompassMarkerKind::LocationDiscovered : CompassMarkerKind::LocationUndiscovered;
 				st.mapMarkerType = static_cast<std::uint16_t>(emm->mapData->type.get());
 				st.worldPos = mPos;
-				st.label = (fullName && fullName[0] != '\0') ? fullName : "Undiscovered Location";
+				st.label = (fullName && fullName[0] != '\0') ? fullName : UI::Tr("Undiscovered Location", "Неоткрытая локация");
 				st.discovered = discovered;
 				cachedStatic_.push_back(std::move(st));
 			}
@@ -239,7 +245,7 @@ namespace Elerium::Game
 				forceRescan_ = false;
 			}
 
-			float headingDeg = std::fmod(player->GetAngleZ() * kRadToDeg, 360.0f);
+			float headingDeg = std::fmod(Utils::CameraHeadingRad(player) * kRadToDeg, 360.0f);
 			if (headingDeg < 0.0f) headingDeg += 360.0f;
 
 			const RE::NiPoint3 playerPos = player->GetPosition();
@@ -292,6 +298,23 @@ namespace Elerium::Game
 					}
 				}
 				pushProjected(st.kind, st.mapMarkerType, pos, st.label, st.questName, st.isDoor, st.discovered);
+			}
+
+			// plugins' own markers (EleriumAPI v2): a reference they follow or a fixed point
+			for (const auto& am : API::EleriumApiServer::GetSingleton()->CompassMarkers()) {
+				RE::NiPoint3 pos(am.x, am.y, am.z);
+				if (am.refFormId) {
+					auto* ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(am.refFormId);
+					if (!ref || ref->IsDisabled() || ref->IsDeleted() || ref->GetWorldspace() != player->GetWorldspace() ||
+					    (!ref->GetWorldspace() && ref->GetParentCell() != player->GetParentCell())) continue;
+					pos = ref->GetPosition();
+				}
+				const std::size_t before = next.markers.size();
+				pushProjected(CompassMarkerKind::CustomWaypoint, 0, pos, am.label, am.plugin, false, true);
+				if (next.markers.size() > before) {
+					next.markers.back().apiIcon = am.iconId;
+					next.markers.back().apiColor = am.color;
+				}
 			}
 
 			// Project hostile in-combat actors directly from ProcessLists (works independently of 3D bars)

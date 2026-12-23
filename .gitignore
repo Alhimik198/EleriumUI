@@ -16,3 +16,7 @@ CMakeUserPresets.json
 *.bak
 *.rar
 *.zip
+
+build_pdb/
+dist/
+__pycache__/

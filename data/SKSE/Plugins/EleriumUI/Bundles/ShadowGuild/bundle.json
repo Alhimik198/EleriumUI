@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "ShadowGuild",
+  "name": {
+    "en": "Shadow Guild",
+    "ru": "Гильдия теней"
+  },
+  "description": {
+    "en": "Muted twilight violet-charcoal HUD that dims gently out of combat for stealth play.",
+    "ru": "Приглушённый фиолетово-угольный стиль для скрытности: мягкие тени и акцент на аметисте."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "stealth",
+    "muted"
+  ],
+  "hudPreset": "ShadowGuild",
+  "hudSkin": "ShadowGuild",
+  "menuSkin": "ShadowGuild",
+  "iconPack": "ShadowGuild",
+  "compassSet": "ShadowGuild",
+  "textures": [
+    "Textures/shadowguild_frame.png"
+  ],
+  "credits": []
+}

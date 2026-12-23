@@ -1,5 +1,7 @@
 #pragma once
 
+#include "UI/Localization.h"
+
 #include "HUD/HudTypes.h"
 
 namespace Elerium::Game
@@ -17,8 +19,8 @@ namespace Elerium::Game
 	struct ActorValueCatalogEntry
 	{
 		std::uint32_t id{ 0 };
-		const char*   name{ "" };
-		const char*   category{ "" };
+		UI::TrPair    name{};      // name() / category(): in the UI language
+		UI::TrPair    category{};
 		float         defaultMin{ 0.0f };
 		float         defaultMax{ 100.0f };
 	};

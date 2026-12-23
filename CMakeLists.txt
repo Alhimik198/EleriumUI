@@ -4,7 +4,7 @@ cmake_policy(SET CMP0091 NEW)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "" FORCE)
 
 set(PRODUCT_NAME "EleriumUI")
-project(${PRODUCT_NAME} VERSION 0.3.0 LANGUAGES CXX)
+project(${PRODUCT_NAME} VERSION 0.6.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +28,9 @@ find_package(spdlog CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(directxtk CONFIG REQUIRED)
+
+# nifly (ousnius, GPL-3.0): reads the item models for the own icon renderer
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/extern/nifly" ${CMAKE_CURRENT_BINARY_DIR}/_deps/nifly-build EXCLUDE_FROM_ALL)
 
 add_subdirectory("${COMMONLIB_SSE_FOLDER}" ${CMAKE_CURRENT_BINARY_DIR}/_deps/clib-build)
 get_target_property(COMMONLIB_SRC_DIR CommonLibSSE SOURCE_DIR)
@@ -62,6 +65,9 @@ add_commonlibsse_plugin(
 
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_precompile_headers(${PROJECT_NAME} PRIVATE include/PCH.h)
+# the SKSE Menu Framework page: its header brings an ImGui of its own, kept apart from ours
+set_source_files_properties(src/UI/SmfPage.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/extern/SKSEMenuFramework")
 
 target_compile_definitions(
     ${PROJECT_NAME}
@@ -73,6 +79,10 @@ target_compile_definitions(
 
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /utf-8)
+    # a PDB beside the build (not deployed) so a crash log's EleriumUI.dll+offset can be read;
+    # the optimised code stays as it was (/OPT:REF /OPT:ICF as without /DEBUG)
+    target_compile_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Release>:/Zi>)
+    target_link_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 
 target_include_directories(
@@ -89,6 +99,7 @@ target_link_libraries(
         imgui::imgui
         nlohmann_json::nlohmann_json
         Microsoft::DirectXTK
+        nifly
         d3d11.lib
         dxgi.lib
         d3dcompiler.lib
@@ -97,8 +108,10 @@ target_link_libraries(
 )
 
 # ---------------------------------------------------------------------------
-# Deployment (optional)
-#   ELERIUM_DEPLOY_DIR            - target SKSE\Plugins folder; empty disables deploy.
+# Deployment (optional). One DLL runs on both SE 1.5.97 and AE, so it can be
+# deployed into two game builds at once.
+#   ELERIUM_DEPLOY_DIR            - SKSE\Plugins folder (SE build); empty = none.
+#   ELERIUM_DEPLOY_DIR_AE         - second SKSE\Plugins folder (AE build); empty = none.
 #   ELERIUM_DEPLOY_OVERWRITE_INI  - OFF (default): EleriumUI.ini is copied only if missing.
 # ---------------------------------------------------------------------------
 if(DEFINED ENV{ELERIUM_DEPLOY_DIR})
@@ -106,12 +119,27 @@ if(DEFINED ENV{ELERIUM_DEPLOY_DIR})
 else()
     set(_elerium_default_deploy "")
 endif()
+if(DEFINED ENV{ELERIUM_DEPLOY_DIR_AE})
+    set(_elerium_default_deploy_ae "$ENV{ELERIUM_DEPLOY_DIR_AE}")
+else()
+    set(_elerium_default_deploy_ae "")
+endif()
 set(ELERIUM_DEPLOY_DIR "${_elerium_default_deploy}" CACHE PATH "SKSE/Plugins folder to deploy EleriumUI.dll/ini into (empty = no deploy)")
+set(ELERIUM_DEPLOY_DIR_AE "${_elerium_default_deploy_ae}" CACHE PATH "Second SKSE/Plugins folder (AE build) to deploy into (empty = none)")
 option(ELERIUM_DEPLOY_OVERWRITE_INI "Overwrite an existing deployed EleriumUI.ini on every build" OFF)
 
+set(_elerium_deploy_dirs "")
 if(ELERIUM_DEPLOY_DIR)
-    set(_elerium_ini_src "${CMAKE_CURRENT_SOURCE_DIR}/config/EleriumUI.ini")
-    set(_elerium_ini_dst "${ELERIUM_DEPLOY_DIR}/EleriumUI.ini")
+    list(APPEND _elerium_deploy_dirs "${ELERIUM_DEPLOY_DIR}")
+endif()
+if(ELERIUM_DEPLOY_DIR_AE)
+    list(APPEND _elerium_deploy_dirs "${ELERIUM_DEPLOY_DIR_AE}")
+endif()
+list(REMOVE_DUPLICATES _elerium_deploy_dirs)
+
+set(_elerium_ini_src "${CMAKE_CURRENT_SOURCE_DIR}/config/EleriumUI.ini")
+foreach(_deploy_dir IN LISTS _elerium_deploy_dirs)
+    set(_elerium_ini_dst "${_deploy_dir}/EleriumUI.ini")
     if(ELERIUM_DEPLOY_OVERWRITE_INI)
         set(_elerium_ini_cmd ${CMAKE_COMMAND} -E copy_if_different "${_elerium_ini_src}" "${_elerium_ini_dst}")
     else()
@@ -121,13 +149,16 @@ if(ELERIUM_DEPLOY_DIR)
 
     add_custom_command(
         TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${ELERIUM_DEPLOY_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${ELERIUM_DEPLOY_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_deploy_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${_deploy_dir}/$<TARGET_FILE_NAME:${PROJECT_NAME}>"
         COMMAND ${_elerium_ini_cmd}
-        COMMENT "Deploying EleriumUI ${PROJECT_VERSION} to ${ELERIUM_DEPLOY_DIR}"
+        # the mod's data (icons, textures, skins, presets, icon packs) lives in the repository under data/
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/EleriumUI" "${_deploy_dir}/EleriumUI"
+        COMMENT "Deploying EleriumUI ${PROJECT_VERSION} to ${_deploy_dir}"
         VERBATIM
     )
-    message(STATUS "EleriumUI: deploy -> ${ELERIUM_DEPLOY_DIR} (overwrite ini: ${ELERIUM_DEPLOY_OVERWRITE_INI})")
-else()
-    message(STATUS "EleriumUI: ELERIUM_DEPLOY_DIR not set, post-build deploy disabled")
+    message(STATUS "EleriumUI: deploy -> ${_deploy_dir} (overwrite ini: ${ELERIUM_DEPLOY_OVERWRITE_INI})")
+endforeach()
+if(NOT _elerium_deploy_dirs)
+    message(STATUS "EleriumUI: no deploy folder set, post-build deploy disabled")
 endif()

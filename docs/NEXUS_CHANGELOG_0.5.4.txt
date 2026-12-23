@@ -1,0 +1,25 @@
+Version 0.5.4
+
+New
+- Inventory layouts in the style of BG3, with tabs in the panels (Character, Magic, Effects, Sets, Loot).
+- Full character sheet: resistances, regeneration, damage of both hands.
+- Junk marking (J), list view instead of cells, cell size with Ctrl + mouse wheel.
+- Alchemy recipes: pairs and triples, including known recipes you lack an ingredient for (greyed out).
+- Item icons are captured in the background for nearby items and workbenches; a button generates icons for every item in the game.
+- All settings in one Elerium settings window; Studio reorganised into tabs.
+
+Changed
+- Crafting at the forge, cooking pot, tanning rack and smelter goes through the game's own crafting menu, so mods that hook crafting work.
+- Item icons rebuilt for speed: decoding and saving run on a background thread, one pack file on disk, shared atlas textures in video memory. No more stutter when the loot panel shows new items.
+- New default HUD and inventory layout for fresh installs.
+
+Fixed
+- Crash when opening the inventory after New Game or loading a save.
+- Gamepad: B / Back / Start close Elerium's windows.
+- Workbenches: Items/Magic tabs are hidden while tempering or brewing (a crash on Improve / Create).
+- Trading: very expensive items no longer cost 1 septim; no charge for goods that disappeared.
+- Hearthfire gifts for children accepted again.
+- Loot panel: holding Activate drags bodies again.
+- Hand-crafting mods (Hearthcooking, Hearthbrew, Hearthedging) keep their benches; no more freeze.
+- Key combos (Ctrl/Shift/Alt) work for every hotkey; Alt+Tab no longer closes the inventory.
+- Survival bars (SunHelm fallback, Frostfall 3), Cyrillic/CJK file names, crash on exit, and many smaller fixes.

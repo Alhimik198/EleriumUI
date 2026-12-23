@@ -97,6 +97,92 @@ g_elerium->PinBossActor(bossRef->GetFormID(), "Arch-Curate Vyrthur");
 ---
 
 ## 4. Testing Without an External Plugin
-Open **Elerium UI Studio (`F8`) -> Settings & Perf -> Public SDK (EleriumAPI v1)** and click:
+Open **Elerium UI Studio (`F8`) -> Settings -> Advanced -> For developers -> Public SDK (EleriumAPI v1)** and click:
 - **Register Demo SDK Widget** — spawns and animates `EleriumDemo::arcane_resonance` live so you can move, resize, skin, and condition-gate it.
 - **Send Demo SDK Notification + Damage** — tests SDK notification feed + floating damage injection.
+
+## 5. Version 2 (`EleriumAPI::IVersion2`)
+
+`IVersion2` extends `IVersion1`: ask for `InterfaceVersion::V2` and you get a pointer that is
+also a full `IVersion1`. A plugin built for v1 keeps working unchanged (asking for V1 still
+returns the v1 interface). `GetInterfaceVersion()` stays `1` for old callers; a non-null answer
+to a V2 request is the v2 interface.
+
+```cpp
+auto* api = static_cast<EleriumAPI::IVersion2*>(
+    EleriumAPI::RequestPluginAPI(SKSE::GetMessagingInterface(), EleriumAPI::InterfaceVersion::V2));
+```
+
+Ask after `kPostLoad` (Elerium answers from then on). Everything is `noexcept` and checks its input.
+
+### 5.1 The windows: tooltip lines and cell marks
+
+```cpp
+std::uint32_t MyLines(std::uint32_t formId, EleriumAPI::TooltipLine* out, std::uint32_t max, void*) {
+    if (!IsMuseumPiece(formId) || max == 0) return 0;
+    std::snprintf(out[0].text, sizeof(out[0].text), "Wanted by the museum");
+    out[0].color = { 0.95f, 0.80f, 0.35f, 1.0f };
+    return 1;
+}
+bool MyBadge(std::uint32_t formId, EleriumAPI::ItemBadge* out, void*) {
+    if (!IsMuseumPiece(formId)) return false;
+    std::snprintf(out->text, sizeof(out->text), "M");
+    out->fill = { 0.55f, 0.40f, 0.10f, 0.9f };
+    return true;
+}
+api->RegisterItemTooltipProvider("MyMuseum", MyLines, nullptr);
+api->RegisterItemBadgeProvider("MyMuseum", MyBadge, nullptr);
+```
+
+- Tooltips: items in the bag, loot and trade windows, and spells on the magic page (`formId` is the
+  item's or the spell's base form). Up to 8 lines per provider.
+- Marks: small pills down the left edge of a cell; a `frame` colour with alpha > 0 also outlines the cell.
+- **Threading:** both are called on the render thread, from a cache: at most once a second per form.
+  Read only, keep them cheap, never change the game from them. After your data changes, call
+  `InvalidateItemCache(formId)` (or `0` for all) to see it at once.
+- `UnregisterProviders("MyMuseum")` removes the plugin's tooltips, marks and event callbacks.
+
+### 5.2 Effect icons
+
+`SetEffectIcon(mgefFormId, iconId)` or `SetEffectIconByKey(mgefFormId, "hunger")` - ahead of every
+other rule (`effect_icons.json`, names). Keys: `hunger`, `thirst`, `fatigue`, `cold`, `warmth`, `food`,
+`poison`, `buff`, `debuff`, `magic_fire`, ... (the icon keys of `ICON_PACKS_AND_PRESETS.md`).
+
+### 5.3 Events
+
+`RegisterEventCallback("MyMod", fn, user)`; `fn(const UiEvent&, void*)` runs on the main thread (queued).
+
+| `UiEventType` | fields |
+|---|---|
+| `MenuOpened` / `MenuClosed` | `value`: the page (`MenuPage`) |
+| `PageChanged` | `value`: `MenuPage` (Items, Magic, Craft, Favorites, Tween, SleepWait) |
+| `QuickSlotUsed` | `index`: slot (0-based), `formId`: what it holds |
+| `LoadoutChanged` | `index`: row (0 outfit, 1 weapons), `value`: the profile now active |
+| `ItemCrafted` | `formId`: the item made, `value`: how many times |
+| `ItemTempered` | `formId`: the item improved |
+
+### 5.4 Window state, HUD hiding
+
+- `IsMenuOpen()`, `GetMenuPage()`.
+- `RequestHudHidden("MyPhotoMode", "photo", true)` hides the whole Elerium HUD while any plugin's
+  reason holds; `false` with the same plugin + reason releases it. `IsHudHidden()`.
+- `RequestWidgetHidden("MyMod", "<widget id>", true)` hides one widget of the player's preset
+  (ids are shown in Studio's inspector). Several plugins may hide the same widget; it shows again
+  when the last one lets go.
+
+### 5.5 Quick slots and profiles
+
+`GetQuickSlotCount()` (20), `GetQuickSlot(i)` (a form id or 0), `SetQuickSlot(i, formId)` (`0`
+clears; false if the form can't go on a quick slot), `UseQuickSlot(i)`,
+`GetActiveLoadout(row)` / `SelectLoadout(row, index)` (row 0 outfit, 1 weapons; outfit profiles 0-4, weapon profiles 0-9).
+
+### 5.6 Compass markers
+
+```cpp
+EleriumAPI::CompassMarkerDesc d{};
+d.pluginName = "MyMod"; d.markerKey = "camp"; d.label = "Camp";
+d.refFormId = campRef;            // follows the reference; or 0 and x / y / z for a fixed point
+d.iconId = 0;                     // 0: the waypoint diamond in d.color; otherwise an Elerium icon
+api->SetCompassMarker(d);         // the same plugin + key moves it
+api->RemoveCompassMarker("MyMod", "camp");
+```

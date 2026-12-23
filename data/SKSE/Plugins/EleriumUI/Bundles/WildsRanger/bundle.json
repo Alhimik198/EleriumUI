@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "WildsRanger",
+  "name": {
+    "en": "Wilds Ranger",
+    "ru": "Охотник-следопыт"
+  },
+  "description": {
+    "en": "Oiled pine leather, warm wood-tan borders and sage woodland vitality tones.",
+    "ru": "Зелень, кожа и тёплое дерево: походный интерфейс охотника-следопыта."
+  },
+  "author": "Elerium Community Pack",
+  "license": "original",
+  "tags": [
+    "dark",
+    "nature",
+    "leather"
+  ],
+  "hudPreset": "WildsRanger",
+  "hudSkin": "WildsRanger",
+  "menuSkin": "WildsRanger",
+  "iconPack": "WildsRanger",
+  "compassSet": "WildsRanger",
+  "textures": [
+    "Textures/wildsranger_frame.png"
+  ],
+  "credits": []
+}

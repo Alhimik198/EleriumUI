@@ -61,6 +61,9 @@ namespace Elerium::HUD
 	ImVec4      DefaultIconTint(IconId a_id) noexcept;
 	IconId      ClassifyFormIcon(const RE::TESForm* a_form);
 	IconId      ClassifyEffectIcon(const RE::EffectSetting* a_eff);
+	// plugins (EleriumAPI v2): an icon for a magic effect, ahead of every other rule
+	void        SetRuntimeEffectIcon(RE::FormID a_effect, IconId a_icon);
+	IconId      IconFromKeyName(std::string_view a_key);
 
 	class IconRenderer
 	{
@@ -95,6 +98,6 @@ namespace Elerium::HUD
 
 		mutable std::mutex                                              mutex_;
 		std::array<CachedIconLookup, static_cast<std::size_t>(IconId::COUNT)> categoryCache_{};
-		std::unordered_map<RE::FormID, CachedIconLookup>                formCache_;
+		std::unordered_map<std::string, CachedIconLookup>               formCache_;  // "plugin|id": local ids repeat across plugins (ESL)
 	};
 }

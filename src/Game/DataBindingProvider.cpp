@@ -2,70 +2,71 @@
 #include "Game/GameTelemetry.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
+#include "UI/Localization.h"
 
 namespace Elerium::Game
 {
 	namespace
 	{
 		const ActorValueCatalogEntry kAvCatalog[] = {
-			{ static_cast<std::uint32_t>(RE::ActorValue::kDamageResist), "Armor Rating (DamageResist)", "Defense", 0.0f, 600.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kResistMagic), "Magic Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kResistFire), "Fire Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kResistFrost), "Frost Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kResistShock), "Shock Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kPoisonResist), "Poison Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kResistDisease), "Disease Resistance %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kAbsorbChance), "Spell Absorption %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kReflectDamage), "Reflect Damage %", "Defense", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kWardPower), "Ward Power", "Defense", 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kDamageResist), UI::TrP("Armor Rating (DamageResist)", "Рейтинг брони (DamageResist)"), UI::TrP("Defense", "Защита"), 0.0f, 600.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kResistMagic), UI::TrP("Magic Resistance %", "Сопротивление магии %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kResistFire), UI::TrP("Fire Resistance %", "Сопротивление огню %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kResistFrost), UI::TrP("Frost Resistance %", "Сопротивление холоду %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kResistShock), UI::TrP("Shock Resistance %", "Сопротивление электричеству %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kPoisonResist), UI::TrP("Poison Resistance %", "Сопротивление ядам %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kResistDisease), UI::TrP("Disease Resistance %", "Сопротивление болезням %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kAbsorbChance), UI::TrP("Spell Absorption %", "Поглощение заклинаний %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kReflectDamage), UI::TrP("Reflect Damage %", "Отражение урона %"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kWardPower), UI::TrP("Ward Power", "Сила оберега"), UI::TrP("Defense", "Защита"), 0.0f, 100.0f },
 
-			{ static_cast<std::uint32_t>(RE::ActorValue::kAttackDamageMult), "Attack Damage Multiplier", "Combat", 0.0f, 3.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kWeaponSpeedMult), "Weapon Speed Multiplier", "Combat", 0.0f, 2.5f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kLeftWeaponSpeedMultiply), "Left Weapon Speed Mult", "Combat", 0.0f, 2.5f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kCriticalChance), "Critical Chance %", "Combat", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kMeleeDamage), "Melee Damage Bonus", "Combat", 0.0f, 200.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kUnarmedDamage), "Unarmed Damage", "Combat", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kBowSpeedBonus), "Bow Draw Speed Bonus", "Combat", 0.0f, 2.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kSpeedMult), "Movement Speed %", "Utility", 0.0f, 200.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kShoutRecoveryMult), "Shout Recovery Mult", "Utility", 0.0f, 2.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kDragonSouls), "Dragon Souls", "Utility", 0.0f, 25.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kInventoryWeight), "Inventory Weight", "Utility", 0.0f, 400.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kRightItemCharge), "Right Weapon Charge", "Gear", 0.0f, 3000.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kLeftItemCharge), "Left Weapon Charge", "Gear", 0.0f, 3000.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kAttackDamageMult), UI::TrP("Attack Damage Multiplier", "Множитель урона атаки"), UI::TrP("Combat", "Бой"), 0.0f, 3.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kWeaponSpeedMult), UI::TrP("Weapon Speed Multiplier", "Множитель скорости оружия"), UI::TrP("Combat", "Бой"), 0.0f, 2.5f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kLeftWeaponSpeedMultiply), UI::TrP("Left Weapon Speed Mult", "Множитель скорости левого оружия"), UI::TrP("Combat", "Бой"), 0.0f, 2.5f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kCriticalChance), UI::TrP("Critical Chance %", "Шанс крита %"), UI::TrP("Combat", "Бой"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kMeleeDamage), UI::TrP("Melee Damage Bonus", "Бонус урона в ближнем бою"), UI::TrP("Combat", "Бой"), 0.0f, 200.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kUnarmedDamage), UI::TrP("Unarmed Damage", "Урон без оружия"), UI::TrP("Combat", "Бой"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kBowSpeedBonus), UI::TrP("Bow Draw Speed Bonus", "Бонус скорости натяжения лука"), UI::TrP("Combat", "Бой"), 0.0f, 2.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kSpeedMult), UI::TrP("Movement Speed %", "Скорость передвижения %"), UI::TrP("Utility", "Прочее"), 0.0f, 200.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kShoutRecoveryMult), UI::TrP("Shout Recovery Mult", "Множитель восстановления крика"), UI::TrP("Utility", "Прочее"), 0.0f, 2.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kDragonSouls), UI::TrP("Dragon Souls", "Души драконов"), UI::TrP("Utility", "Прочее"), 0.0f, 25.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kInventoryWeight), UI::TrP("Inventory Weight", "Вес инвентаря"), UI::TrP("Utility", "Прочее"), 0.0f, 400.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kRightItemCharge), UI::TrP("Right Weapon Charge", "Заряд правого оружия"), UI::TrP("Gear", "Снаряжение"), 0.0f, 3000.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kLeftItemCharge), UI::TrP("Left Weapon Charge", "Заряд левого оружия"), UI::TrP("Gear", "Снаряжение"), 0.0f, 3000.0f },
 
-			{ static_cast<std::uint32_t>(RE::ActorValue::kHealRate), "Health Regen Rate", "Regen", 0.0f, 10.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kMagickaRate), "Magicka Regen Rate", "Regen", 0.0f, 10.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kStaminaRate), "Stamina Regen Rate", "Regen", 0.0f, 15.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kHealRate), UI::TrP("Health Regen Rate", "Восстановление здоровья"), UI::TrP("Regen", "Восстановление"), 0.0f, 10.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kMagickaRate), UI::TrP("Magicka Regen Rate", "Восстановление магии"), UI::TrP("Regen", "Восстановление"), 0.0f, 10.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kStaminaRate), UI::TrP("Stamina Regen Rate", "Восстановление запаса сил"), UI::TrP("Regen", "Восстановление"), 0.0f, 15.0f },
 
-			{ static_cast<std::uint32_t>(RE::ActorValue::kOneHanded), "Skill: One-Handed", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kTwoHanded), "Skill: Two-Handed", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kArchery), "Skill: Archery", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kBlock), "Skill: Block", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kSmithing), "Skill: Smithing", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kHeavyArmor), "Skill: Heavy Armor", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kLightArmor), "Skill: Light Armor", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kSneak), "Skill: Sneak", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kDestruction), "Skill: Destruction", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kRestoration), "Skill: Restoration", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kAlteration), "Skill: Alteration", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kConjuration), "Skill: Conjuration", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kIllusion), "Skill: Illusion", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kEnchanting), "Skill: Enchanting", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kAlchemy), "Skill: Alchemy", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kSpeech), "Skill: Speech", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kLockpicking), "Skill: Lockpicking", "Skills", 15.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kPickpocket), "Skill: Pickpocket", "Skills", 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kOneHanded), UI::TrP("Skill: One-Handed", "Навык: одноручное"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kTwoHanded), UI::TrP("Skill: Two-Handed", "Навык: двуручное"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kArchery), UI::TrP("Skill: Archery", "Навык: стрельба"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kBlock), UI::TrP("Skill: Block", "Навык: защита"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kSmithing), UI::TrP("Skill: Smithing", "Навык: кузнечное дело"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kHeavyArmor), UI::TrP("Skill: Heavy Armor", "Навык: тяжёлая броня"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kLightArmor), UI::TrP("Skill: Light Armor", "Навык: лёгкая броня"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kSneak), UI::TrP("Skill: Sneak", "Навык: скрытность"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kDestruction), UI::TrP("Skill: Destruction", "Навык: разрушение"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kRestoration), UI::TrP("Skill: Restoration", "Навык: восстановление"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kAlteration), UI::TrP("Skill: Alteration", "Навык: изменение"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kConjuration), UI::TrP("Skill: Conjuration", "Навык: колдовство"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kIllusion), UI::TrP("Skill: Illusion", "Навык: иллюзия"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kEnchanting), UI::TrP("Skill: Enchanting", "Навык: зачарование"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kAlchemy), UI::TrP("Skill: Alchemy", "Навык: алхимия"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kSpeech), UI::TrP("Skill: Speech", "Навык: красноречие"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kLockpicking), UI::TrP("Skill: Lockpicking", "Навык: взлом"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kPickpocket), UI::TrP("Skill: Pickpocket", "Навык: карманные кражи"), UI::TrP("Skills", "Навыки"), 15.0f, 100.0f },
 
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable01), "Custom Variable01 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable02), "Custom Variable02 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable03), "Custom Variable03 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable04), "Custom Variable04 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable05), "Custom Variable05 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable06), "Custom Variable06 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable07), "Custom Variable07 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable08), "Custom Variable08 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable09), "Custom Variable09 (Mod AV)", "ModVars", 0.0f, 100.0f },
-			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable10), "Custom Variable10 (Mod AV)", "ModVars", 0.0f, 100.0f }
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable01), UI::TrP("Custom Variable01 (Mod AV)", "Переменная Variable01 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable02), UI::TrP("Custom Variable02 (Mod AV)", "Переменная Variable02 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable03), UI::TrP("Custom Variable03 (Mod AV)", "Переменная Variable03 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable04), UI::TrP("Custom Variable04 (Mod AV)", "Переменная Variable04 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable05), UI::TrP("Custom Variable05 (Mod AV)", "Переменная Variable05 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable06), UI::TrP("Custom Variable06 (Mod AV)", "Переменная Variable06 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable07), UI::TrP("Custom Variable07 (Mod AV)", "Переменная Variable07 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable08), UI::TrP("Custom Variable08 (Mod AV)", "Переменная Variable08 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable09), UI::TrP("Custom Variable09 (Mod AV)", "Переменная Variable09 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f },
+			{ static_cast<std::uint32_t>(RE::ActorValue::kVariable10), UI::TrP("Custom Variable10 (Mod AV)", "Переменная Variable10 (модовая AV)"), UI::TrP("ModVars", "Переменные модов"), 0.0f, 100.0f }
 		};
 	}
 
@@ -254,12 +255,19 @@ namespace Elerium::Game
 		const HUD::DataSourceBinding& a_bind)
 	{
 		ResolvedBindingValue res{};
-		auto tryGlobals = [&](std::initializer_list<const char*> edids, float defMax) -> bool {
+		// the widget's max is the user's only when changed from the default (100): otherwise the
+		// mod's own maximum (a global when it has one) - Survival Mode's needs go to 1000 / 960
+		const bool userMax = a_bind.maxVal > 1.0f && std::abs(a_bind.maxVal - 100.0f) > 0.001f;
+		auto tryGlobals = [&](std::initializer_list<const char*> edids, float defMax, const char* a_maxEdid = nullptr) -> bool {
 			for (const char* edid : edids) {
 				if (const auto* g = ResolveGlobalCached(edid); g) {
 					res.cur = g->value;
 					res.minV = 0.0f;
-					res.maxV = (a_bind.maxVal > 1.0f) ? a_bind.maxVal : defMax;
+					float autoMax = defMax;
+					if (a_maxEdid) {
+						if (const auto* mg = ResolveGlobalCached(a_maxEdid); mg && mg->value > 1.0f) autoMax = mg->value;
+					}
+					res.maxV = userMax ? a_bind.maxVal : autoMax;
 					res.valid = true;
 					return true;
 				}
@@ -269,37 +277,39 @@ namespace Elerium::Game
 
 		switch (a_bind.survivalPreset) {
 		case HUD::SurvivalPreset::CC_Hunger:
-			tryGlobals({ "Survival_HungerNeedValue" }, 1000.0f);
+			tryGlobals({ "Survival_HungerNeedValue" }, 1000.0f, "Survival_HungerNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::CC_Cold:
-			tryGlobals({ "Survival_ColdNeedValue" }, 1000.0f);
+			tryGlobals({ "Survival_ColdNeedValue" }, 1000.0f, "Survival_ColdNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::CC_Exhaustion:
-			tryGlobals({ "Survival_ExhaustionNeedValue" }, 1000.0f);
+			tryGlobals({ "Survival_ExhaustionNeedValue" }, 960.0f, "Survival_ExhaustionNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::SunHelm_Hunger:
-			tryGlobals({ "_SH_HungerValue", "_SunHelmHungerNeedValue", "Survival_HungerNeedValue" }, 100.0f);
+			// without SunHelm, Survival Mode's need (its own scale, up to 1000) rather than nothing
+			if (!tryGlobals({ "_SH_HungerValue", "_SunHelmHungerNeedValue" }, 100.0f)) tryGlobals({ "Survival_HungerNeedValue" }, 1000.0f, "Survival_HungerNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::SunHelm_Thirst:
 			tryGlobals({ "_SH_ThirstValue", "_SunHelmThirstNeedValue" }, 100.0f);
 			break;
 		case HUD::SurvivalPreset::SunHelm_Fatigue:
-			tryGlobals({ "_SH_FatigueValue", "Survival_ExhaustionNeedValue" }, 100.0f);
+			if (!tryGlobals({ "_SH_FatigueValue" }, 100.0f)) tryGlobals({ "Survival_ExhaustionNeedValue" }, 960.0f, "Survival_ExhaustionNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::SunHelm_Cold:
-			tryGlobals({ "_SH_ColdValue", "Survival_ColdNeedValue" }, 100.0f);
+			if (!tryGlobals({ "_SH_ColdValue" }, 100.0f)) tryGlobals({ "Survival_ColdNeedValue" }, 1000.0f, "Survival_ColdNeedMaxValue");
 			break;
 		case HUD::SurvivalPreset::Frostfall_Exposure:
-			tryGlobals({ "_Frost_Exposure" }, 100.0f);
+			// Frostfall 3: _Frost_AttributeExposure (0..120); the older name as a fallback
+			if (!tryGlobals({ "_Frost_AttributeExposure" }, 120.0f)) tryGlobals({ "_Frost_Exposure" }, 100.0f);
 			break;
 		case HUD::SurvivalPreset::Frostfall_Wetness:
-			tryGlobals({ "_Frost_Wetness" }, 750.0f);
+			tryGlobals({ "_Frost_AttributeWetness", "_Frost_Wetness" }, 750.0f);
 			break;
 		case HUD::SurvivalPreset::WarmthRating:
 			if (a_player) {
 				res.cur = std::max(0.0f, a_player->GetWarmthRating());
 				res.minV = 0.0f;
-				res.maxV = (a_bind.maxVal > 1.0f) ? a_bind.maxVal : 200.0f;
+				res.maxV = userMax ? a_bind.maxVal : 200.0f;
 				res.valid = true;
 			}
 			break;

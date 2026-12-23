@@ -39,7 +39,8 @@ namespace Elerium::HUD
 		CompanionBars,
 		BossBar,
 		NotificationFeed,
-		ExternalPluginWidget = 21
+		ExternalPluginWidget = 21,
+		QuickSlotBar = 22  // the player's quick slots (Game::QuickSlots)
 	};
 
 	enum class FillDirection : std::uint8_t
@@ -60,7 +61,25 @@ namespace Elerium::HUD
 		Segmented,
 		Chevron,
 		RadialRing,
-		RadialArc
+		RadialArc,
+		// 0.5: appended (JSON stores the number)
+		Pill,      // capsule, fully rounded ends
+		Beveled,   // cut corners
+		Dots,      // a row of pips (segments = count)
+		Line,      // thin glowing line, text above it
+		Ornate,    // sharp bar, double frame, diamond end caps
+		Orb,       // globe that fills from the bottom with a liquid surface
+		COUNT
+	};
+
+	enum class GradientMode : std::uint8_t
+	{
+		Axis = 0,    // start -> end along the fill direction
+		Solid,       // start colour only
+		Cross,       // start on top -> end at the bottom (glossy tube)
+		ThreeStop,   // start -> mid -> end
+		ByValue,     // the whole fill shifts from end (empty) to start (full)
+		COUNT
 	};
 
 	enum class TextLayout : std::uint8_t
@@ -100,7 +119,8 @@ namespace Elerium::HUD
 		IconOnly,
 		IconAndText,
 		IconTopTextBottom,
-		DiamondCross
+		DiamondCross,
+		SlotSquares  // a row of square slots with captions (as the quick slot bar)
 	};
 
 	enum class EquipSlotTarget : std::uint8_t
@@ -231,8 +251,25 @@ namespace Elerium::HUD
 		std::vector<ConditionClause> clauses;
 	};
 
+	// How one kind of compass marker looks (quest, waypoint, enemy, location...).
+	struct MarkerLook
+	{
+		std::string          icon;                 // a texture for it (Data-relative, Icons-relative or absolute); empty = the set's / drawn
+		std::array<float, 4> tint{ 1, 1, 1, 1 };
+		bool                 useTint{ false };     // recolour the icon / glyph
+		float                scale{ 1.0f };
+		bool                 hidden{ false };
+
+		bool operator==(const MarkerLook&) const = default;
+	};
+	inline constexpr int kMarkerKinds = 8;  // Game::CompassMarkerKind
+
 	struct CompassOptions
 	{
+		// Icons for the markers: "" = Icons/compass, "*drawn" = Elerium's own glyphs,
+		// any other name = Icons/compass_sets/<name> (a set from a mod or the player's own).
+		std::string                            markerSet;
+		std::array<MarkerLook, kMarkerKinds>   looks{};
 		float fovDeg{ 150.0f };
 		bool  showQuestMarkers{ true };
 		bool  showCustomWaypoint{ true };
@@ -277,6 +314,10 @@ namespace Elerium::HUD
 		float skewDeg{ 0.0f };            // -25..25
 		int   segments{ 10 };
 		float fontScale{ 1.0f };
+		// the text's distance from the bar: outside (above / below / left / right) and inside from the
+		// bar's ends; -1 = the built-in spacing (3 px above / below, 6 px beside, inside by the shape)
+		float textGap{ -1.0f };
+		float textInset{ -1.0f };
 		bool  showTextShadow{ true };
 		bool  showValueNumbers{ true };
 		bool  showPercent{ false };
@@ -285,6 +326,15 @@ namespace Elerium::HUD
 		float phantomSpeed{ 2.2f };
 		bool  pulseWhenLow{ false };
 		float lowThreshold{ 0.25f };
+
+		// gradients and light effects (0.5)
+		GradientMode gradient{ GradientMode::Axis };
+		ImVec4       fillColorMid{ 0.0f, 0.0f, 0.0f, 0.0f };  // alpha 0 = automatic (bright blend of start/end)
+		bool         gloss{ false };        // glassy highlight on the upper half
+		bool         sheen{ false };        // light sweeping along the fill
+		bool         glow{ false };         // soft halo around the fill
+		bool         leadingEdge{ false };  // bright cap where the fill ends
+		bool         ticks{ false };        // 25 / 50 / 75 % marks
 
 		float       sliceMargin{ 0.0f };          // > 0 enables 9-slice framing for bg/frame textures
 		float       radialThickness{ 8.0f };      // Ring/arc stroke width in px
@@ -307,6 +357,16 @@ namespace Elerium::HUD
 		bool            showSchoolTag{ true };
 		bool            showWeaponType{ false };
 		std::string     customIconPath;
+		// slot squares / quick slot bar
+		bool            vertical{ false };
+		float           slotSpacing{ 4.0f };
+		bool            showKeys{ true };
+		bool            showCounts{ true };
+		bool            showEmpty{ true };
+		bool            showNames{ false };
+		bool            use3DIcons{ true };
+		int             quickFirst{ 0 };   // first quick slot shown (0-based)
+		int             quickCount{ 10 };  // how many
 	};
 
 	struct ValueStage
@@ -415,6 +475,17 @@ namespace Elerium::HUD
 		HitMarkerConfig      hitMarker{};
 	};
 
+	// another mod's HUD element moved / scaled in Studio: an offset in screen fractions and a scale,
+	// over where the mod itself puts it ("skyui:<swf>" or "menu:<menu name>")
+	struct ExternalTransform
+	{
+		std::string key;
+		float       x{ 0.0f };
+		float       y{ 0.0f };
+		float       scale{ 1.0f };
+		bool        operator==(const ExternalTransform&) const = default;
+	};
+
 	struct VanillaHudFlags
 	{
 		bool hideHealth{ false };
@@ -426,8 +497,42 @@ namespace Elerium::HUD
 		bool hideCrosshair{ false };
 		bool hideEnemyHealth{ false };
 		bool hideChargeMeters{ false };
+		// 0.5: the rest of the vanilla HUD
+		bool hideActivatePrompt{ false };  // "E  Take  Iron Sword" by the crosshair
+		bool hideSubtitles{ false };
+		bool hideNotifications{ false };   // the messages top left
+		bool hideQuestUpdates{ false };    // quest started / completed / objective lines
+		bool hideLevelMeter{ false };      // the skill / level progress bar
+		bool hideLocationName{ false };    // "Discovered: ..." / the location's name
+		bool hideArrowCount{ false };
+		bool hideQuestMarker{ false };     // the floating quest marker over a target
+		bool hideTutorials{ false };
+		// other mods' HUD elements: "skyui:<widget .swf>" or "menu:<menu name>"
+		std::vector<std::string> hiddenExternal;
+		std::vector<ExternalTransform> movedExternal;
 
 		bool operator==(const VanillaHudFlags&) const = default;
+	};
+
+	// What a widget of one kind shows (target, boss, shout, level, stealth, info, feed, companions,
+	// performance). Each kind reads the fields that mean something to it.
+	struct KindOptions
+	{
+		bool  showName{ true };        // target / boss / companions: the name; shout: its name
+		bool  showLevel{ true };       // target / boss: "Lv."; level progress: the level; info: the level
+		bool  recolorFriendly{ true }; // target: green when not hostile
+		bool  showCooldown{ true };    // shout: seconds left / "ready"
+		bool  showStateText{ true };   // stealth: hidden / caution / detected
+		bool  showTime{ true };        // info
+		bool  showGold{ true };
+		bool  showWeight{ true };
+		bool  showDate{ true };
+		int   maxRows{ 0 };            // feed / companions / performance: 0 = as many as fit
+		bool  newestFirst{ true };     // feed
+		bool  showIcons{ true };       // feed / companions
+		bool  showSummons{ true };     // companions: summoned creatures too
+		float rowSpacing{ -1.0f };     // feed / companions: px between rows (-1 = built-in)
+		bool  operator==(const KindOptions&) const = default;
 	};
 
 	struct HudWidgetConfig
@@ -460,9 +565,49 @@ namespace Elerium::HUD
 		DataSourceBinding dataBinding{};
 		ItemWidgetOptions itemOpts{};
 		CompassOptions    compassOpts{};
+		KindOptions       kindOpts{};
 		std::string       externalPlugin;
 		std::string       externalKey;
 	};
+
+	// The Tab menu (tween menu) of the preset: how it is laid out and what it lists. Its colours and
+	// shapes are the window skin's (MenuSkin, group "tween").
+	struct TweenEntryConfig
+	{
+		std::string id;          // "skills", "inventory"... or "json:<file>" for a TweenMenu option file
+		int         category{ 0 };  // 0 top, 1 left, 2 right, 3 bottom
+		int         order{ 0 };
+		bool        hidden{ false };
+	};
+	struct TweenLayout
+	{
+		int                           style{ 0 };  // 0 a cross (four plates round the centre), 1 a column
+		float                         scale{ 1.0f };
+		float                         offsetX{ 0.0f };  // of the screen width
+		float                         offsetY{ 0.0f };  // of the screen height
+		float                         spread{ 1.0f };   // how far the plates stand from the centre
+		std::array<std::string, 4>    names{};          // the four sides; empty = the default name
+		std::vector<TweenEntryConfig> entries;          // empty = the default arrangement
+	};
+	nlohmann::json TweenLayoutToJson(const TweenLayout& a_t);
+	TweenLayout    TweenLayoutFromJson(const nlohmann::json& a_j);
+
+	// The sleep / wait panel of the preset ("sleepWait"). Colours: the Tab menu's skin (group "tween").
+	struct SleepWaitLayout
+	{
+		int   style{ 0 };        // 0 a band, 1 a 24-hour dial, 2 a 12-hour dial, 3 a compact box
+		float scale{ 1.0f };
+		float offsetX{ 0.0f };   // of the screen width
+		float offsetY{ 0.0f };   // of the screen height
+		bool  showDate{ true };  // the date and time on top
+		bool  showQuick{ true }; // the quick choices (1, 4, 8, 24, till morning, till evening)
+		bool  showEnd{ true };   // the hour it ends
+		bool  dayNight{ true };  // dials: day and night shaded on the face
+		bool  allNumbers{ false };  // dials: every hour numbered (else every third)
+		int   timeFormat{ 0 };      // 0 auto (AM / PM when the UI is English), 1 24-hour, 2 12-hour AM / PM
+	};
+	nlohmann::json  SleepWaitLayoutToJson(const SleepWaitLayout& a_s);
+	SleepWaitLayout SleepWaitLayoutFromJson(const nlohmann::json& a_j);
 
 	struct HudPreset
 	{
@@ -470,10 +615,16 @@ namespace Elerium::HUD
 		std::string                  author{ "Elerium UI" };
 		std::string                  savedAt;
 		std::string                  activeSkin{ "EleriumObsidian" };
+		// a ready-made preset (shipped with the mod or a bundle): never written over. The first change turns
+		// it into the player's own copy, which remembers what it was made from ("put it back as it was").
+		bool                         stock{ false };
+		std::string                  basedOn;
 		float                        safeZoneMarginX{ 0.0f };  // 0..0.35 normalized width
 		float                        safeZoneMarginY{ 0.0f };  // 0..0.35 normalized height
 		VanillaHudFlags              vanillaHud{};
 		WorldHudConfig               worldHud{};
+		TweenLayout                  tween{};
+		SleepWaitLayout              sleepWait{};
 		std::vector<HudWidgetConfig> widgets;
 	};
 
@@ -496,7 +647,33 @@ namespace Elerium::HUD
 		return a_shape == BarShape::RadialRing || a_shape == BarShape::RadialArc;
 	}
 
-	const char* WidgetKindName(WidgetKind a_kind);
+	// Shapes the 3D enemy bars can draw (they predate the 0.5 shapes).
+	inline BarShape ToWorldBarShape(BarShape a_shape) noexcept
+	{
+		switch (a_shape) {
+		case BarShape::Rounded:
+		case BarShape::Skewed:
+		case BarShape::Sharp:
+		case BarShape::Segmented:
+		case BarShape::Chevron:
+			return a_shape;
+		case BarShape::Pill:
+		case BarShape::Orb:
+			return BarShape::Rounded;
+		case BarShape::Dots:
+			return BarShape::Segmented;
+		default:
+			return BarShape::Sharp;
+		}
+	}
+
+	const char* GradientModeName(GradientMode a_mode);
+
+	const char* WidgetKindName(WidgetKind a_kind);   // English: ids
+	const char* WidgetKindTitle(WidgetKind a_kind);  // the UI language
+	// a widget's name as shown: the plain names of the ready-made presets ("Health") in the UI language,
+	// a preset's own ("Vitality") and the player's as written
+	const char* WidgetLabel(const std::string& a_label);
 	const char* AnchorPointName(AnchorPoint a_anchor);
 	const char* FillDirectionName(FillDirection a_dir);
 	const char* BarShapeName(BarShape a_shape);
@@ -528,6 +705,13 @@ namespace Elerium::HUD
 		ImVec2                 a_displaySize,
 		float                  a_safeMarginX,
 		float                  a_safeMarginY);
+
+	// Widgets drawn as a row of square slots (the quick slot bar, equipment in "Slot Squares"): their
+	// box follows the slots, so the frame in Studio is exactly the squares.
+	bool IsSlotSquares(const HudWidgetConfig& a_w) noexcept;
+	void FitSlotSquares(HudWidgetConfig& a_w);  // width / height from the slot size, spacing, count, names
+	// a box dragged in Studio (widget units) -> the slot size; a_useW / a_useH: which sides were dragged
+	void SlotSquaresFromBox(HudWidgetConfig& a_w, float a_width, float a_height, bool a_useW, bool a_useH);
 
 	nlohmann::json  WidgetToJson(const HudWidgetConfig& a_w);
 	HudWidgetConfig WidgetFromJson(const nlohmann::json& a_j);

@@ -1,0 +1,29 @@
+{
+  "format": "EleriumBundle",
+  "version": 1,
+  "id": "VerdigrisDepths",
+  "name": {
+    "en": "Verdigris Depths",
+    "ru": "Патина глубин"
+  },
+  "description": {
+    "en": "Dwemer bronze gone green under the mountain: aged metal, sea-green patina, soul-gem light.",
+    "ru": "Двемерская бронза, позеленевшая под горой: старый металл, морская патина, свет камней душ."
+  },
+  "author": "Elerium UI",
+  "license": "original",
+  "tags": [
+    "dark",
+    "cool",
+    "mechanical"
+  ],
+  "hudPreset": "VerdigrisDepths",
+  "hudSkin": "VerdigrisDepths",
+  "menuSkin": "VerdigrisDepths",
+  "iconPack": "VerdigrisDepths",
+  "compassSet": "VerdigrisDepths",
+  "textures": [
+    "Textures/verdigrisdepths_frame.png"
+  ],
+  "credits": []
+}

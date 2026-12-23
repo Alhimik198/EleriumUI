@@ -1,0 +1,10 @@
+Version 0.6.1
+
+New
+- Skyrim AE 1.6.1170 alongside SE 1.5.97: one DLL for both.
+- QuickLoot IE 3.x: Elerium's loot mode now switches its menu off through its own API (no flicker); 4.x and older QuickLoot builds work as before.
+- AE menus (Creations, Creation Club, Mod Manager) count as open menus: the HUD hides and the inventory does not open over them.
+
+Fixed
+- The log was wiped at startup and lost the game version line; it now names the runtime (SE / AE).
+- Editor Ctrl+Z / Ctrl+Y no longer read the UI state from the input thread.

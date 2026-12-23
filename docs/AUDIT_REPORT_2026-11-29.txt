@@ -1,0 +1,888 @@
+================================================================================
+АУДИТ ПРОЕКТА ELERIUM UI (ТОЛЬКО ОТЧЁТ, КОД НЕ ИЗМЕНЯЛСЯ)
+================================================================================
+Дата аудита:        2026-11-29
+Версия проекта:     v0.5.0 (d:\SKSE_dev\EleriumUI)
+Стек:               SKSE64 / C++23 / CommonLibSSE-NG / ImGui / DirectX 11
+Охват:              51 файл .cpp (~29 425 строк кода), все заголовки include/,
+                    CMakeLists.txt, config/EleriumUI.ini, tools/*.py,
+                    47 пресетов HUD, 47 HUD-скинов, 14 скинов меню,
+                    10 бандлов (проверка check_bundles.py: 0 ошибок),
+                    15 иконпаков, Lang/template.json, референсы CommonLibSSE-NG.
+Режим аудита:       Строго Read-Only (исходный код, конфиги и ассеты не менялись).
+
+Краткая сводка:
+  - Критические недоработки:   12 (включая Известную ошибку №1 [C-01])
+  - Серьёзные (высокий):       15 (включая Известную ошибку №2 [H-01])
+  - Средний приоритет:          7
+  - Мелкие / гигиена кода:      4
+  ИТОГО:                       38 групп дефектов и неточностей.
+
+Состояние относительно предыдущего аудита (docs/AUDIT_REPORT_2026-11-25.md):
+  - Исправлено: ряд базовых проблем от 25.11 (проверка nullptr в extraLists,
+    защитный try/catch в ProfileAutoSwitcher::Load, файл LICENSE в корне,
+    разнесение некоторых кэшей), однако значительная часть системных проблем
+    осталась нерешённой (DX11/COM lifetime, detached I/O, BarPrimitives ThreeStop,
+    LootPanel на рендер-потоке, баги ItemCapture, SkinManager, Undo/Redo, INI).
+  - Появились новые / обострились: многофакторная блокировка при выходе с крафта
+    [C-01], регрессия стека цветов ImGui на кнопке редактирования куклы [C-02],
+    гонки двойного буфера GameTelemetry [C-03], ошибки торговли ExecuteDeal [C-10],
+    небезопасный vtable-патчинг TrueHUD.dll [C-07], коллизия ID в русских
+    настройках [H-07], пробелы кастомизации новых виджетов v0.5 [H-01], рост
+    монолита InventoryWindow.cpp до 4 020 строк [L-02].
+
+================================================================================
+ЧАСТЬ I. ОШИБКИ, ДЕФЕКТЫ И НЕТОЧНОСТИ В КОДЕ (ОТ СЕРЬЁЗНЫХ К МЕЛКИМ)
+================================================================================
+
+--------------------------------------------------------------------------------
+РАЗДЕЛ 1. КРИТИЧЕСКИЕ НЕДОРАБОТКИ (CTD, UAF, софт-локи, гонки данных, порча)
+--------------------------------------------------------------------------------
+
+[C-01] [ИЗВЕСТНАЯ ОШИБКА №1] Блокирование персонажа при выходе из кузницы /
+       станка для крафта (многофакторный софт-лок + утечка скрытого меню)
+  Файлы и строки:
+    - src/UI/InventoryMenu.cpp:81-130   (MenuSink::ProcessEvent)
+    - src/UI/InventoryMenu.cpp:259-260  (Watchdog)
+    - src/UI/InventoryMenu.cpp:290      (Flags::kPausesGame | kUsesMenuContext)
+    - src/UI/InventoryMenu.cpp:299-313  (ProcessMessage)
+    - src/UI/InventoryMenu.cpp:324-355  (OnShow: temper/alchemy/craftHidden)
+    - src/UI/InventoryMenu.cpp:383      (PlayerPreview::Begin)
+    - src/UI/InventoryMenu.cpp:399-422  (OnHide: выход со станка и kHide)
+    - src/UI/OverlayRenderer.cpp:486-494, 519 (ранний выход пропускает Watchdog)
+    - src/Game/TemperModel.cpp:78, 233 и src/Game/AlchemyModel.cpp:69, 171, 195
+    - src/Core/SessionManager.cpp:91-137
+  Сверка с CommonLibSSE-NG (d:\SKSE_dev\donors\CommonLibSSE-NG-alandtse):
+    - include/RE/C/CraftingMenu.h:14-15, 43-48:
+      Ванильное CraftingMenu НЕ использует Flags::kPausesGame, позволяя Havok
+      и графу анимаций завершить посадку/подход к станку (переход в kIsSitting),
+      а выход из станка выполняет строго через RE::CraftingMenu::QuitMenu()
+      (RELOCATION_ID(50447, 51352)), который посылает IdleFurnitureExit, корректно
+      отписывает TESFurnitureEvent в CraftingSubMenu и восстанавливает ControlMap.
+  Выявленная цепочка из 7 взаимосвязанных причин:
+    1. Заморозка мира посреди анимации входа в мебель (Flags::kPausesGame):
+       MenuSink (InventoryMenu.cpp:93-120) скрывает menu->uiMovie->SetVisible(false)
+       и немедленно открывает EleriumInventoryMenu с Flags::kPausesGame (line 290).
+       Мир и граф поведения замораживаются ещё до того, как персонаж закончил
+       переход в стабильное состояние взаимодействия с мебелью.
+    2. Обход RE::CraftingMenu::QuitMenu() + гонка kHide и StopInteractingQuick(false):
+       В InventoryMenu::OnHide (lines 399-422) вместо вызова CraftingMenu::QuitMenu()
+       плагин ставит в очередь сырой UI_MESSAGE_TYPE::kHide для "Crafting Menu"
+       и одновременно планирует через Core::QueueMainTask вызов
+       p->StopInteractingQuick(false) (lines 407-412 — не-мгновенный анимированный
+       выход). Из-за асинхронности UIMessageQueue и TaskInterface (пока снимается
+       kPausesGame, меню висит в UI::menuStack или граф не вышел из входа в мебель)
+       StopInteractingQuick(false) срывается или оставляет bAnimationDriven /
+       блокировку ControlMap активными — персонаж замирает намертво (не ходит,
+       не поворачивается, не атакует, часто не открывается пауза).
+    3. Поломка fallback-ветки pendingCraftAfterVanilla_ (lines 101-105, 399-413):
+       Если при открытии CraftingMenu поле menu->uiMovie == nullptr, MenuSink уходит
+       в ветку pendingCraftAfterVanilla_ = true + сырой kHide. При таком открытии
+       craftHiddenOpen_ остаётся false -> условие atBench на строке 399 ложно ->
+       StopInteractingQuick ВООБЩЕ НЕ ВЫЗЫВАЕТСЯ, игрок гарантированно застревает.
+    4. Провал TemperModel::Attach() / AlchemyModel::Attach() оставляет невидимое
+       CraftingMenu и включает PlayerPreview (lines 106-120, 347-354, 383):
+       MenuSink заранее прячет uiMovie. Если Attach() вернул false (напр. subMenu
+       ещё не проинициализирован), то craft_, temperOpen_ и alchemyOpen_ все
+       остаются false -> на строке 383 запускается PlayerPreview::Begin()
+       (отключает kPOVSwitch | kWheelZoom | kLooking в ControlMap) -> при закрытии
+       нашего окна скрытое CraftingMenu НИКОГДА не закрывается и остаётся висеть
+       в стеке UI, блокируя движение, сохранение и HUD.
+    5. Watchdog() пропускается при выключенном HUD и тоже шлёт сырой kHide:
+       В OverlayRenderer.cpp:486 при !editorOpen && !hudEnabled && !inventoryOpen &&
+       lootMode != 2 выполняется ранний return ДО вызова InventoryMenu::Watchdog()
+       (line 519). А сам Watchdog (InventoryMenu.cpp:259-260) закрывает станок
+       тем же сырым kHide без QuitMenu() и без подъёма игрока из мебели.
+    6. Асимметричный ProcessMessage и конфликт контекстов (lines 290, 299-313):
+       Меню задаёт Flags::kUsesMenuContext при дефолтном inputContext = Context::kNone
+       поверх Context::kItemMenu скрытого CraftingMenu; ProcessMessage(kShow)
+       возвращает kHandled без вызова базового RE::IMenu::ProcessMessage(a_message),
+       тогда как kHide/kForceHide проваливаются в базовый метод.
+    7. Вызов UnloadInventoryItem() при чужой 3D-сцене (InventoryMenu.cpp:331,
+       TemperModel.cpp:78, 233, AlchemyModel.cpp:69, 171, 195):
+       Пока скрытое CraftingMenu владеет Inventory3DManager, вызов UnloadInventoryItem()
+       нарушает известное правило крашей Skyrim (документировано в самом проекте:
+       docs/research/04_HUD_REPOS_2026.md:42) и провоцирует CTD при End3D.
+    + Смежные баги крафта:
+      - replaceCraftingMenu (InventoryMenu.cpp:84, 106-120) неправомерно отключает
+        replaceTemperingMenu и replaceAlchemyMenu: отключение кузницы в INI ломает
+        замену заточки и алхимии.
+      - SessionManager::OnPreLoadGame()/OnNewGame() не сбрасывают статические поля
+        InventoryMenu (pendingBench_, pendingCraftHidden_, craftHiddenOpen_,
+        temperOpen_, alchemyOpen_, pendingCraftAfterVanilla_, pendingContainer_,
+        pendingMerchant_).
+
+[C-02] Гарантированная порча стека цветов ImGui на кнопке редактирования куклы
+       (регрессия ошибки #9 из аудита от 25.11)
+  Файл и строки: src/UI/InventoryWindow.cpp:1730-1735
+  Суть:
+    if (editMode_) Theme::PushActiveButtonStyle();
+    if (ImGui::Button("...##dolledit", ...)) { editMode_ = !editMode_; ... }
+    if (editMode_) Theme::PopActiveButtonStyle();
+    При клике editMode_ меняется между Push и Pop: включение режима вызывает
+    PopStyleColor(3) без Push (underflow / assert / краш), выключение — утечку
+    3 цветов в стеке ImGui. (Воспроизводит ровно тот же паттерн, что был в
+    EditorWindow.cpp на момент 25.11.)
+
+[C-03] Гонка данных и Use-After-Free в двойном буфере GameTelemetry и Utils::Published<T>
+  Файлы и строки:
+    - include/Game/GameTelemetry.h:129-132, 148-149
+    - src/Game/GameTelemetry.cpp:135-138, 257-258, 529
+    - include/Utils/Published.h:19-34
+  Суть:
+    - GameTelemetry::GetLatestSnapshot() возвращает голую ссылку const HudTelemetrySnapshot&
+      на buffers_[frontIdx_] (содержащий std::string, std::vector, std::unordered_map)
+      без мьютекса и счётчика ссылок. При задержке кадра рендера > 1 игрового тика
+      (ItemCapture, загрузка шейдеров, фриз) CollectOnMainThread() на основном
+      потоке дважды переключает frontIdx_ и перетирает/переаллоцирует буфер,
+      который всё ещё читает поток DX11 -> повреждение кучи / CTD. GetSnapshot()
+      делает копию того же незащищённого буфера.
+    - Utils::Published<T>::Get() (Published.h:22-23) отпускает mtx_ перед возвратом
+      const T& на *live_. Для любого 3-го потока (API/инпут/SKSE) ссылка повисает
+      после двух вызовов Set().
+
+[C-04] Use-After-Free DX11 COM-объектов ID3D11ShaderResourceView* в середине
+       кадра и отсутствие потоковой синхронизации в ItemCapture / TextureManager
+       (частично из аудита 25.11 #7 — не доисправлено)
+  Файлы и строки:
+    - src/UI/Bundles.cpp:110, 153, 155
+    - src/HUD/TextureManager.cpp:54-75
+    - src/UI/EditorWindow.cpp:1141
+    - src/HUD/ItemCapture.cpp:836-838, 959-972, 1003-1023
+    - src/UI/InventoryWindow.cpp:2627
+    - src/Core/SessionManager.cpp:108, 130
+  Суть:
+    - BundleManager::DrawPanel() (Bundles.cpp:153, 155) прямо в середине построения
+      ImDrawList вызывает SetIconPack() -> TextureManager::ClearCache() ->
+      немедленный tex.srv->Release(). Все текстуры, уже добавленные в текущем кадре
+      HUD, оказываются освобождены до FastImGuiDX11::RenderDrawData() -> UAF / CTD.
+    - В EditorWindow.cpp:1141 и InventoryWindow.cpp:2627 ClearCache()/ResetCache(true)
+      унесены в Core::QueueMainTask с комментарием "after this frame is drawn", но
+      QueueMainTask исполняется на ИГРОВОМ потоке асинхронно относительно DX11-рендера,
+      а ItemCapture вообще не имеет мьютекса на sprites_, queue_, queued_, failed_,
+      job_, liveObj_! Вызов ResetCache(true) или OnRevert() (SessionManager.cpp:108, 130)
+      с игрового потока во время PostDisplay() на рендер-потоке ведёт к гонке
+      хеш-таблиц и UAF текстур.
+
+[C-05] Обращения и мутации игрового движка Skyrim с DX11-потока EndFrameHook
+       (из аудита 25.11 #4 — не исправлено + новые места)
+  Файлы и строки:
+    - src/UI/OverlayRenderer.cpp:296
+    - src/UI/LootPanel.cpp:93-125
+    - src/UI/InventoryWindow.cpp:2624, 3477
+    - src/HUD/ItemCapture.cpp:945-957
+    - src/Game/Loadouts.cpp:255-271
+    - src/Game/ProfileAutoSwitcher.cpp:255
+  Суть:
+    - LootPanel::Update() по-прежнему крутится прямо внутри OverlayRenderer::RenderFrame
+      (DX11-хук), вызывая ref->GetInventory() (раскрытие LeveledList, изменение
+      ExtraContainerChanges, триггер скриптов) и QuickLootIE API с рендер-потока.
+    - InventoryWindow.cpp:3477 при наведении на кнопку комплекта вызывает
+      Loadouts::Describe() -> player->GetInventory() каждый кадр на рендер-потоке.
+    - InventoryWindow.cpp:2624 вызывает ItemCapture::QueueAllInventory() ->
+      player->GetInventory() на рендер-потоке.
+    - ProfileAutoSwitcher::BindCurrentPresetToCharacter() (line 255) читает
+      PlayerCharacter::GetSingleton() из интерфейса Studio (рендер-поток).
+
+[C-06] Отсутствие Utils::SafeStage во всей подсистеме инвентаря/крафта/магии/
+       лута/комплектов и разыменование непроверенных указателей
+       (частично из аудита 25.11 #1)
+  Файлы и строки:
+    - src/Game/InventoryModel.cpp (0 SafeStage)
+    - src/Game/CraftModel.cpp:275
+    - src/Game/TemperModel.cpp, AlchemyModel.cpp, MagicModel.cpp, Loadouts.cpp, QuickSlots.cpp
+    - src/UI/LootPanel.cpp, CraftWindow.cpp:106, 206, 403
+    - src/API/EleriumApiV2.cpp:112, 137, 203
+    - src/Game/TrueHudBridge.cpp:196
+  Суть:
+    - Ни один из указанных игровых модулей не защищён SafeStage при работе с
+      указателями движка (ExtraDataList, InventoryEntryData, TESObjectREFR).
+    - CraftModel.cpp:275: разыменовывает cobj->createdItem->GetFormID() без проверки
+      cobj->createdItem != nullptr (хотя на строке 273 проверка есть!).
+    - CraftWindow.cpp:106, 206, 403: безусловный вызов
+      RE::PlayerCharacter::GetSingleton()->AsActorValueOwner()->GetActorValue(...)
+      на рендер-потоке без проверок обоих указателей на nullptr.
+    - EleriumApiV2.cpp:112, 137, 203 и TrueHudBridge.cpp:196: внешние коллбэки
+      сторонних плагинов (ItemTooltipFn, ItemBadgeFn, UiEventFn, SpecialFn)
+      вызываются без SafeStage / try-catch — падение чужого мода валит Elerium.
+
+[C-07] Хрупкий патчинг vtable чужой DLL (TrueHUD.dll) + C++ ABI UB на std::function
+  Файл и строки: src/Game/TrueHudBridge.cpp:13-26, 56-73, 88-115, 169-198
+  Суть:
+    - Подменяются слоты vtable TrueHUD.dll по жёстким индексам (3, 4, 7, 8, 11).
+      Проверка InModule(mod, vtbl[s]) проверяет лишь попадание адреса в DLL, но не
+      соответствие слота/сигнатуры — изменение интерфейса TrueHUD приведёт к CTD.
+    - RegisterSpecialThunk (lines 22, 26, 56-62) передаёт и копирует
+      std::function<float(RE::Actor*)>&& через границу разных DLL. Раскладка
+      std::function не является стабильным ABI между разными версиями тулчейна/STL
+      -> UB и риск краша при копировании cur = a_cur.
+    - Запись указателя идёт через VirtualProtect без InterlockedExchangePointer;
+      отсутствует ResetOnLoad() (старые цели, боссы и pinnedBoss_ переживают загрузку
+      сейва), а мёртвые боссы никогда не удаляются из вектора bosses_.
+
+[C-08] Exit-CTD из-за detached-потоков со static-мьютексами + гонка .tmp-файлов
+       (из аудита 25.11 #12 — не исправлено)
+  Файлы и строки:
+    - src/Utils/FormUtils.cpp:194-260
+    - src/HUD/HudLayoutEngine.cpp:1785, 1926
+    - src/UI/OverlayRenderer.cpp:162-166
+    - src/HUD/ItemCapture.cpp:846-857
+  Суть:
+    - WriteTextFileAtomicAsync, SaveUiIniAsync и SavePngAsync создают
+      std::thread(...).detach(), обращающиеся к локальным static std::mutex /
+      static std::map и spdlog. При выходе из Skyrim деструкторы статиков
+      разрушаются до завершения фоновых потоков -> exit-CTD.
+    - HudLayoutEngine::SavePreset() (line 1785) пишет синхронно в <preset>.json.tmp
+      через WriteTextFileAtomic, не захватывая s_writeMutex из WriteTextFileAtomicAsync
+      (используемого автосохранением на line 1926) -> гонка записи/переименования.
+
+[C-09] Дефекты Loadouts: риск дедлока, поломка 2H-заклинаний, скрытые профили 5..9
+       и непроверенный ReadRecordData
+  Файл и строки: src/Game/Loadouts.cpp:255-271, 301-388, 453-485
+  Суть:
+    - Load() (lines 453-485) игнорирует булевы возвращаемые значения
+      a_intfc->ReadRecordData(...), читая мусор при повреждении косейва, и при
+      наличии в косейве индексов 5..9 загружает их в строку Outfit (UI показывает
+      лишь 5 слотов 0..4), навсегда блокируя предметы в скрытых профилях (Reserve).
+    - DoCycle/DoApply (line 378): некорректная экипировка двуручных заклинаний;
+      обработка активных/вложенных запросов создаёт риск блокировки цикла переключения.
+    - Describe() (lines 255-271) вызывает player->GetInventory() с рендер-потока.
+
+[C-10] Критические ошибки торговли (ExecuteDeal), переполнение int32_t,
+       подмена копий в TakeCopy и логические баги BuildItem / TakeAll
+  Файлы и строки:
+    - src/Game/InventoryModel.cpp:411, 422, 472, 505, 1147, 1212, 1251, 1376-1420, 1459, 1560
+    - src/UI/InventoryWindow.cpp:3668, 3677, 3874, 3899, 3905, 3942
+  Суть:
+    - ExecuteDeal() (lines 1376-1420): если купленные игроком предметы не
+      переместились или переместились частично, игрок всё равно отдаёт все
+      проданные предметы и платит полную сумму золота.
+    - Знаковое переполнение int32_t (UB) при расчёте сумм l.value * n, value * moved,
+      a.value * a.count, buyV, sellV на больших стаках или дорогих предметах.
+    - При наличии у торговца сундука (vendorChest) золото на самом NPC-торговце
+      не учитывается.
+    - TakeCopy (line 1212): при a_sig == 0 вызывается ListForRemoval
+      (RELOCATION_ID(50948, 51825)), который способен вернуть модифицированную
+      копию (sig != 0) вместо базовой.
+    - BuildItem (lines 411, 472, 505): разные копии одного базового предмета берут
+      a_entry->GetValue(), GetDamage(a_entry), GetArmorValue(a_entry) с первого
+      extraList записи, а не с a_group->rep.
+    - Строка 422: a_entry->IsOwnedBy(player, owner, true) заражает флагом stolen
+      все копии предмета, если хотя бы одна копия в стаке/группе краденая.
+    - TakeAll (line 1251): StealAlarm вызывается с count = 1 вместо xl->GetCount().
+
+[C-11] Гонки, сбой под Skyrim Souls и вызов PlayerPreview::End() внутри OnSave
+  Файлы и строки:
+    - src/Game/PlayerPreview.cpp:253-268, 540-541, 569-631, 673-686
+    - src/main.cpp:67
+  Суть:
+    - main.cpp:67 вызывает PlayerPreview::End() (ForceFirstPerson, cam->Update,
+      RemoveLight) прямо внутри коллбэка SKSE OnSave.
+    - SetTarget() (lines 540-541) без синхронизации пишет неатомарные target_ и
+      display_ с рендер-потока при чтении на игровом потоке.
+    - Tick() (lines 569-631) не перепроверяет Eligible(): под Skyrim Souls RE (бой,
+      смерть, рагдолл, посадка на коня с открытым инвентарём) портит камеру и ввод.
+    - PlayerUpdateHook (lines 253-268) не защищён SafeStage и не сбрасывает
+      g_perspectiveSeeded на загрузке/новой игре.
+    - UpdateObstructions() (lines 673-686) не ограничивает размер препятствия (может
+      скрыть стену или пол интерьера); ChooseView() делает до 240 Havok-рейкастов за кадр.
+
+[C-12] Жёстко зашитый индекс vtable 0x104 для HandleHealthDamage (краш в Skyrim VR)
+  Файл и строки: src/Game/CombatTracker.cpp:93, 96
+  Суть:
+    При сборке на CommonLibSSE-NG для VR индекс Actor::HandleHealthDamage равен 0x106
+    (а не 0x104, см. Actor.h:486-488). Запись по 0x104 в VR подменяет неверную
+    виртуальную функцию (StartPowerAttackCoolDown) и приводит к CTD.
+
+--------------------------------------------------------------------------------
+РАЗДЕЛ 2. СЕРЬЁЗНЫЕ НЕДОРАБОТКИ (ВЫСОКИЙ ПРИОРИТЕТ)
+--------------------------------------------------------------------------------
+
+[H-01] [ИЗВЕСТНАЯ ОШИБКА №2] Системные пробелы в кастомизации HUD-виджетов
+  Охват: EditorWindow.cpp, EditorPanels.cpp, HudCanvasRenderer.cpp, BarPrimitives.cpp,
+         CompassRenderer.cpp, WorldHudRenderer.cpp, SkinManager.cpp.
+
+  (а) ~25 "мёртвых" настроек баров показываются для не-баровых виджетов:
+      EditorWindow.cpp:654-775 рисует единую панель Appearance с контролами
+      Fill Direction, 13 Bar Shapes, Gradient modes, Gloss, Sheen, Glow,
+      Bright Edge, Ticks, Phantom Color/Hold/Speed, Pulse Low, Text Layout/Gap/Inset,
+      Show Numbers/%, BG/Frame Textures, 9-Slice Margin даже для CompassStrip,
+      ActiveEffectsList, EquipmentSummary, EquipSlotWidget, QuickSlotBar,
+      PlayerInfoClock, PerfStats и NotificationFeed, хотя их рендереры
+      (HudCanvasRenderer.cpp:96, 244, 340, 557, 599, 630, 675; CompassRenderer.cpp:225)
+      почти все эти параметры полностью игнорируют.
+
+  (б) Кастомная иконка для баров реализована в рендере, но скрыта в Studio:
+      HudCanvasRenderer.cpp:989 и BarPrimitives.cpp:800 уже поддерживают
+      w.itemOpts.customIconPath для любого бара, однако EditorWindow.cpp:777-784
+      показывает поле Custom Icon только для item/effect-виджетов.
+
+  (в) У 9 типов виджетов полностью отсутствуют специализированные настройки:
+      1. PlayerInfoClock (HudCanvasRenderer.cpp:1024-1040): зашиты 3 английские
+         строки ("Gold:", "Weight:", "Lv.", игровое время и дата); нельзя выбрать
+         поля, 12h/24h, реальное время, однострочный вид или шаблон формата;
+         цвета подменены цветами редактора Theme::kMuted / Theme::kBad.
+      2. NotificationFeed (660-710): нет лимита записей, длительности, направления
+         роста (вверх/вниз), размера/скрытия иконок, 3D-иконок и фильтров событий.
+      3. CompanionBars (616-658): цвет призывов захардкожен (0.68, 0.44, 0.96),
+         принудительно сбрасываются textLayout = InsideSplit и borderThickness = 1.0f,
+         жёсткая высота строки rowH = 22*scale, нельзя скрыть призывы или включить MP/SP/уровень.
+      4. TargetBar (848-861): зашит зелёный цвет мирных целей (0.30, 0.78, 0.46)
+         и формат "[Boss Lv.%u] %s".
+      5. BossBar (862-875): зашит формат "%s (Lv.%u)", нет показа нескольких боссов.
+      6. StealthIndicator (66-85): зашиты нелокализуемые "STANDING"/"DETECTED"/
+         "CAUTION"/"HIDDEN", градиент перебивается плоским lerp, игнорируется фантом.
+      7. XpProgressBar (880-885): полностью игнорирует пользовательский w.label,
+         всегда печатает "Lv.%u XP".
+      8. ShoutCooldown (841-847): зашит английский текст "Ready", игнорирует
+         showValueNumbers / showPercent.
+      9. PerfStats (1041-1058): жёсткие 3 строки, нет компактного FPS-бейджа.
+
+  (г) Пробелы в BarPrimitives и редакторе форм (BarPrimitives.cpp, EditorWindow.cpp:676-688):
+      - Слайдер Rounding скрыт при barShape != Rounded (нельзя скруглять карточки/
+        панели/слоты других виджетов).
+      - У RadialArc недоступно редактирование radialStartAngleDeg (условие на
+        EditorWindow.cpp:684 проверяет только RadialRing).
+      - DrawRadialBar (88-184) игнорирует pulseWhenLow, все режимы GradientMode,
+        glow, gloss, sheen, leadingEdge, ticks, текстуры и Left/Right textLayout.
+      - DrawOrb (434-490, 842) принудительно держит borderThickness >= 1.0f (нельзя
+        убрать обводку) и showTextShadow = true; игнорирует FillDirection, sheen,
+        leadingEdge, ticks и текстуры.
+      - DrawLine (394-431) всегда рисует свечение и яркий кончик (игнорируя
+        чекбоксы glow и leadingEdge), а также ThreeStop, Cross, borderColor и текстуры.
+      - DrawDots (354-391) игнорирует CenterOut/VerticalCenterOut, sheen, leadingEdge,
+        ticks и текстуры.
+      - textInset перезаписывает отступ под иконку leftPad (BarPrimitives.cpp:853),
+        накладывая текст на иконку бара; вертикальный InsideSplit игнорирует textInset (866, 871).
+
+  (д) Пробелы и конфликты в SlotSquares / QuickSlotBar / Equipment / ActiveEffects:
+      - SquareFrame (HudCanvasRenderer.cpp:87-587) хардкодит rounding = 2.0f и золото
+        0.96, 0.80, 0.42; SquareBadge — жёсткие светлый/тёмный цвета; DrawEquipSquares —
+        синие полосы заряда (417) и манакоста (428), игнорирует use3DIcons, slotTarget,
+        showDamage/showPoison/showSchoolTag/showWeaponType и обрезку по rect виджета.
+      - EquipSlotWidget и EquipmentSummary (EditorPanels.cpp:258-261): в инспекторе
+        одновременно отображаются конфликтующие чекбоксы horizontalLayout и vertical;
+        нет use3DIcons и кнопки Fit для SlotSquares; в horizontalLayout при height < 90
+        молча скрывается Ammo (HudCanvasRenderer.cpp:571); два разных WidgetKind
+        привязаны к одному и тому же рендереру.
+      - QuickSlotBar (EditorPanels.cpp:221-228): кнопка "Fit the widget to the slots"
+        игнорирует scale, хардкодит 16px заголовка и забывает capH на каждый слот в
+        вертикальном режиме (текст/слоты вылезают за рамку); нет сетки в несколько рядов.
+      - ActiveEffectsList: инспектор предлагает неподдерживаемые DisplayMode
+        (IconTopTextBottom, DiamondCross, SlotSquares) и нерабочий Custom Icon;
+        IconOnly хардкодит gap = 6.0f, rounding = 4.0f, showTextShadow = true;
+        нет фильтра бафф/дебафф/постоянные, сортировки и лимита записей.
+
+  (е) Пробелы в компасе и 3D World HUD (CompassRenderer.cpp, WorldHudRenderer.cpp,
+      EditorPanels.cpp:677-678):
+      - Компас игнорирует bgTexturePath/frameTexturePath/barShape (кроме Rounded),
+        хардкодит EN-стороны света N/NE/E... и суффиксы deg / m; нельзя отключить
+        центральный указатель/подзаголовок или поднять подзаголовок над лентой.
+      - 3D-бары врагов ограничены старыми 5 формами (0..Chevron), игнорируют
+        v0.5-формы/градиенты/эффекты/текстуры, хардкодят цвета подбаров MP/SP,
+        borderThickness, skewDeg, цвета уровней, phantomHold/Speed; слайдеры
+        Far scale / Near scale искусственно обрезаны на границе 1.0 (677-678).
+
+  (ж) Пробелы системы скинов и копирования стиля (SkinManager.cpp:570-638,
+      EditorWindow.cpp:449):
+      - SaveSkinFromPreset (570-601) до сих пор теряет все новые поля v0.5
+        (gradient, gloss, sheen, glow, leadingEdge, ticks, healthMid, magickaMid, staminaMid).
+      - ApplySkinToWidget (615-638) и ApplyLook (EditorWindow.cpp:449) превращают
+        BarShape::Orb в плоскую полосу и стирают пользовательские bgTexturePath/frameTexturePath.
+
+  (з) Пробелы настроек Studio и DataBinding (EditorWindow.cpp:994-1152, EditorPanels.cpp:113-128):
+      - В Studio Settings отсутствуют контролы для toggleHudKey (capturingHudKey_ — мёртвое поле),
+        toggleInventoryKey, uiScale, trueHudBridge, выбор iconPack; захват клавиш
+        не поддерживает комбинации с модификаторами (Ctrl/Shift/Alt).
+      - В DataBinding смена SurvivalPreset всё ещё не обновляет minVal/maxVal;
+        чекбокс weaponLeftHand размещён в Appearance вместо Data Binding.
+
+[H-02] Сломанные диапазоны по умолчанию (maxVal = 100.0f) и инвертированные
+       стадии в DataBindingProvider
+  Файл и строки: src/Game/DataBindingProvider.cpp:262, 346, 352, 358, 364, 370, 394, 500-503
+  Суть:
+    - По умолчанию DataSourceBinding::maxVal = 100.0f. Проверка
+      (a_bind.maxVal > 1.0f) ? a_bind.maxVal : defMax ВСЕГДА выбирает 100.0f,
+      делая defMax недостижимым для CC Survival (1000), Frostfall Wetness (750),
+      WarmthRating (200), ArmorRating (600), GoldCount (10000), SpeedMult (200).
+      В результате шкалы CC Survival Mode заполняются на 100% уже при 10% нужды.
+    - ApplyStages() (line 503) вызывается ПОСЛЕ invertFill (lines 500-502):
+      при инвертированной полосе сытости 100% подписывается "Starving" (красным),
+      а 0% — "Well Fed" (зелёным).
+
+[H-03] BundleManager::Apply() игнорирует hudSkin и compassSet, не сбрасывает
+       пустой iconPack, а DrawPanel() сканирует директорию каждый кадр
+  Файл и строки: src/UI/Bundles.cpp:74, 77, 114-138, 143, 150
+  Суть:
+    - Поля hudSkin и compassSet читаются из bundle.json и валидируются, но
+      BundleManager::Apply() их полностью игнорирует.
+    - Если у выбранного бандла iconPack пуст, предыдущий иконпак остаётся активным.
+    - DrawPanel() каждый кадр вызывает IconPacks() (обход файловой системы) и
+      ConfigManager::Get() (блокировка + копирование).
+
+[H-04] Ступенька градиента в центре ThreeStop-баров и дробление на 4-6 draw calls
+       (из аудита 25.11 — не исправлено)
+  Файл и строки: src/HUD/BarPrimitives.cpp:628-646, 668-694
+  Суть:
+    ThreeStop и sheen красят вершины одного прямоугольника/полигона и режут его
+    через PushClipRect. Это даёт заметный цветовой шов на 50% (в том числе на
+    базовом скине EleriumHearth) и создаёт 4-6 draw calls на один прогресс-бар.
+
+[H-05] Коллизии кэша иконок между плагинами, несовпадение формата 8/6 hex-цифр
+       и деление на ноль в IconRenderer (частично из аудита 25.11)
+  Файлы и строки:
+    - src/HUD/IconRenderer.cpp:330, 575, 581, 590, 618-620
+    - src/HUD/ItemCapture.cpp:900-905, 931
+  Суть:
+    - GameTelemetry.cpp:90 и CombatTracker.cpp:279 передают localFormId, но
+      IconRenderer::formCache_ индексируется ТОЛЬКО по RE::FormID a_formId без
+      pluginName — формы с одинаковым локальным ID (0x000800) из разных модов
+      перетирают иконки друг друга.
+    - ResolveFormTexture (line 581) ищет form_{}_{:08X}.png (8 цифр в верхнем
+      регистре), расходясь с комментарием (line 330) и форматом ItemCapture ({:06x}).
+    - IconRenderer.cpp:618-620 не проверяет spr->width > 0 && spr->height > 0:
+      если в ItemCapture::LoadFromDisk (line 900) провалится QueryInterface,
+      деление на 0 даст inf/NaN координаты ImDrawList.
+
+[H-06] Сломанный русский/UTF-8 поиск в крафте, заточке, алхимии, магии и FormUtils
+       + O(N^2) пересчёт алхимии каждый кадр
+  Файлы и строки:
+    - src/UI/CraftWindow.cpp:43-47, 530-558
+    - src/UI/MagicWindow.cpp:59-64
+    - src/Utils/FormUtils.cpp:73-99
+  Суть:
+    - При том что FormUtils::ToLower уже переведён на UTF-8 кириллицу, локальные
+      хэлперы поиска в CraftWindow.cpp:43-47, MagicWindow.cpp:59-64, а также
+      FormUtils::IEquals и FormUtils::IContains (lines 73-99) всё ещё используют
+      однобайтный std::tolower -> поиск на русском не работает ("железный" не
+      находит "Железный меч").
+    - CraftWindow.cpp:530-558 на каждом кадре рендера пересчитывает все возможные
+      комбинации ингредиентов (O(N^2)).
+
+[H-07] Коллизии ImGui ID в настройках инвентаря и 3D World HUD + сброс UI на
+       переключении языка
+  Файлы и строки:
+    - src/UI/InventoryWindow.cpp:2573 vs 2591
+    - src/UI/EditorPanels.cpp:726 vs 753
+    - src/UI/EditorWindow.cpp
+    - src/UI/MenuSkin.cpp:344
+  Суть:
+    - В русской локализации InventoryWindow.cpp:2573 (inventoryWorldDimAround) и
+      2591 (inventoryWorldDim) названы одинаково ("Затемнение мира вокруг") без
+      уникальных ##id -> второй контрол не работает корректно.
+    - В EditorPanels.cpp:726 и 753 осталась коллизия "Duration (s)" (из аудита 25.11).
+    - Вкладки и CollapsingHeader в Studio и MenuSkin без суффиксов ###id
+      теряют состояние при переключении языка EN<->RU.
+
+[H-08] Дефекты ввода: ImGui::GetIO() без ScopedContext, сломанные модификаторы
+       в KeyCodes и неполный FallbackInputSink (частично из аудита 25.11)
+  Файлы и строки:
+    - src/UI/HotkeyManager.cpp:21-40, 161-184, 214, 218
+    - src/Utils/KeyCodes.cpp:85, 99-109, 121-128
+  Суть:
+    - HotkeyManager.cpp:214, 218 читает ImGui::GetIO().WantTextInput в
+      ProcessInputQueueHook без OverlayRenderer::ScopedContext (риск чтения
+      чужого контекста другого ImGui-мода или nullptr).
+    - FallbackInputSink (lines 21-40) до сих пор не проверяет inMenu, не вызывает
+      LootPanel::ConsumeInput и использует IsEditorOpen() вместо IsInteractive()
+      для колёсика мыши.
+    - Хоткеи keyLoadout_ и keyQuick_ (lines 161-184) проверяют голый code != k
+      только на клавиатуре (не работают комбинации с Ctrl/Shift/Alt, кнопки мыши
+      и геймпада).
+    - KeyCodes::IsValidScanCode (85) и ScanCodeToShortName (121-128) отбрасывают
+      все коды > 281 (любые комбинации с модификаторами -> false / "-");
+      ComboMatches (line 107) асимметрично проверяет Shift (Shift+F8 срабатывает
+      и на одиночном F8).
+
+[H-09] Несинхронизированный MenuSkin, порча не-ASCII путей и перезапись скина
+  Файлы и строки:
+    - src/UI/MenuSkin.cpp:13, 216, 229, 241, 269-270, 323-325
+    - src/UI/Bundles.cpp:63, 78, 80, 88, 101
+  Суть:
+    - Глобальный g_skin (MenuSkin со строками) мутируется на игровом потоке при
+      чтении MS() на рендер-потоке без блокировки/CoW.
+    - Использование path.string() / конкатенаций char вместо FormUtils::PathToUtf8 /
+      Utf8ToPath ломает пути с кириллицей в именах скинов и бандлов.
+    - MenuSkinManager::Save() сбрасывает cacheValid_ = false сразу после
+      асинхронного WriteTextFileAtomicAsync — список перечитывается до записи файла.
+    - В DrawEditor() (lines 323-325) static std::string saveName не сбрасывается при
+      переключении комбобокса скинов, что ведёт к случайной перезаписи соседнего скина.
+
+[H-10] Неполный сброс сессии в SessionManager::OnPreLoadGame() и OnNewGame()
+  Файл и строки: src/Core/SessionManager.cpp:91-137
+  Суть:
+    - OnNewGame() (lines 120-137) не вызывает ResetGameControlsOnLoad() (который
+      есть в OnPreLoadGame на line 98).
+    - Оба обработчика не сбрасывают: статические флаги InventoryMenu (крафт/торговля/
+      контейнер), кэши GameTelemetry (устаревшие золото/вес/эффекты живут до 20 тиков,
+      могут залипать openMenuBits_), TrueHudBridge, LootPanel::visible_,
+      VanillaHudSuppressor::bases_, кэш FormUtils::ItemDescription (0xFF формы),
+      модели Craft/Temper/Alchemy/Magic и EleriumApiServer.
+
+[H-11] Дефекты HudLayoutEngine: 4 пресета без применения скина, перезапись
+       пользовательских пресетов и нерабочие HasBoss/HasCompanions (из 25.11)
+  Файл и строки: src/HUD/HudLayoutEngine.cpp:1254-1262, 1335-1349, 1731
+  Суть:
+    - MinimalistCenter, VerticalSidebars, MageArcane и StealthArcher задают строку
+      activeSkin, но скин не применяют (виджеты остаются в палитре Hearth).
+    - EnsureBuiltInPresetsExist() перезаписывает изменённые игроком встроенные
+      пресеты при отсутствии тега "presets 3" в тексте файла.
+    - PublishLocked() (lines 1335-1349) не включает скан CombatTracker для
+      VisibilityMode::HasBoss и VisibilityMode::HasCompanions.
+
+[H-12] Ошибки публичного SDK (EleriumAPI v1/v2)
+  Файлы и строки:
+    - src/API/EleriumApiServer.cpp:55-58, 95-148
+    - src/API/EleriumApiV2.cpp:68-82, 227, 287
+  Суть:
+    - GetInterfaceVersion() (line 57) всегда возвращает 1 (V1) даже при получении
+      IVersion2* (lines 49, 372).
+    - autoSpawnInPreset (включая SDK Demo) навсегда дописывает виджеты в файл
+      пресета игрока, при этом внешние виджеты пропадают при смене пресета или
+      ранней регистрации до kPostPostLoad.
+    - UnregisterProviders() удаляет не всё: остаются hudReasons_, hiddenWidgets_,
+      widgetHiders_, compass markers_ и widgets_ плагина.
+    - RequestHudHidden(nullptr, nullptr, true) создаёт ключ "::" и навсегда прячет HUD.
+    - SetQuickSlot() (line 287) вызывает RE::TESForm::LookupByID из потока стороннего
+      мода без маршалинга на основной поток.
+
+[H-13] Дефекты DX11-бэкенда, ресайза, мыши, COM-апартаментов и утечки текстур
+       (из аудита 25.11 — не исправлено)
+  Файлы и строки:
+    - src/UI/FastImGuiDX11.cpp:268-304, 480-517
+    - src/UI/OverlayRenderer.cpp:148-153, 330-332, 550
+    - src/HUD/TextureManager.cpp:132
+    - src/HUD/ItemCapture.cpp:888, 908
+  Суть:
+    - FastImGuiDX11::CreateDeviceObjects() не проверяет HRESULT создания
+      Blend/Rasterizer/DepthStencil/Sampler стейтов; vbCursor/ibCursor обнуляются
+      ДО проверки успеха Map(D3D11_MAP_WRITE_DISCARD).
+    - OverlayRenderer::ResetRendererCaches() (lines 148-153) нигде не вызывается
+      (залипание размеров экрана после ResizeBuffers / Alt-Tab).
+    - WndProcHook (550) и RenderFrame (330-332) конкурируют за запись координат
+      мыши в ImGui (экранные vs RT-масштабированные -> дёрганье при апскейлерах/DPI).
+    - TextureManager.cpp:132 и ItemCapture.cpp:888 вызывают CoInitializeEx(COINIT_MULTITHREADED)
+      на UI/рендер-потоке без CoUninitialize(), нарушая STA COM-состояние окна.
+    - ItemCapture::LoadFromDisk() (line 908) делает sprites_.insert_or_assign без
+      освобождения старого ItemSprite (утечка D3D11-текстуры и SRV при коллизии).
+
+[H-14] Сломанный Undo/Redo, неатомарные флаги захвата клавиш и потеря dirtyEdit
+  Файлы и строки:
+    - src/UI/EditorWindow.cpp:575-591, 1006-1014, 1046-1054
+    - src/UI/EditorPanels.cpp
+  Суть:
+    - В RenderWorldHudTab слайдеры не создают Undo вообще, а пикеры цвета и
+      слайдеры RenderVanillaHudTab пушат по ~60 полных снимков пресета в секунду.
+    - NudgeSelectedWidget создаёт отдельный Undo на каждый повтор удержанной клавиши.
+    - Клик по рамке внешнего HUD-элемента без перетаскивания (RenderExternalFrames)
+      пишет в movedExternal и засоряет Undo.
+    - capturingEditorKey_ и capturingLoadoutKey_ не атомарны (игровой и рендер-потоки).
+    - Ранний return в Flip H/V / Anchor Point (lines 575-591) сбрасывает dirtyEdit
+      из других контролов того же кадра.
+
+[H-15] Ошибки LootPanel и контейнеров/свитков в InventoryModel (частично из 25.11)
+  Файлы и строки:
+    - src/UI/LootPanel.cpp:93-125, 220-290
+    - src/Game/InventoryModel.cpp:839-840, 988, 1049
+  Суть:
+    - LootPanel::visible_ залипает в true при открытии меню/загрузке; GameplayFrame
+      пропускает проверки InBeastForm(), IsDead(), IsGrabbing(), HasActorDoingCommand().
+    - LootPanel::Render рисует захардкоженные цвета Hearth вместо MenuSkin.
+    - В InventoryModel: свитки (Scroll) помечены consumable (нельзя снять экипированный
+      свиток), IsLootable не поддерживает кучки пепла (GetAshPileRef), RefreshContainer
+      не проверяет дружеский порог цены (IsPlayerAllowedToTakeItemWithValue).
+
+--------------------------------------------------------------------------------
+РАЗДЕЛ 3. ПРОБЛЕМЫ СРЕДНЕГО ПРИОРИТЕТА
+--------------------------------------------------------------------------------
+
+[M-01] Логические неточности телеметрии, CombatTracker и CompassTracker
+  Файлы и строки:
+    - src/Game/GameTelemetry.cpp:15-55, 167-180, 367-370, 464-468
+    - src/Game/CombatTracker.cpp:43, 228, 231-232, 304, 389-403, 621-644
+    - src/Game/CompassTracker.cpp:108-121, 151-161, 196, 243, 331
+  Суть:
+    - Обычные мирные essential/unique NPC (Лидия, Ярл Балгруф, торговцы)
+      отображаются в TargetBar как "[Boss Lv.X]"; критерий босса разнится в
+      трех местах (GameTelemetry, CombatTracker, CompassTracker).
+    - MenuBitForName не отслеживает Book Menu, GiftMenu, Training Menu, LevelUp Menu,
+      MessageBoxMenu и EleriumInventoryMenu (HUD остаётся поверх при Skyrim Souls).
+    - Заряд самодельных зачарований не берётся из ExtraEnchantment::charge (зажат
+      в 1000), а разряженное до 0% оружие падает на 100%.
+    - CombatTracker: урон от напарников вызывает хитмаркер игрока (line 228);
+      риск порядка блокировок (pendingMutex_ -> LookupByID на 231-232); на паузе
+      dt = 0 замораживает превью "Test Damage Burst" (304); устаревший lastHpMap_
+      даёт ложные числа лечения; DamageKind::Crit в реальном бою не генерируется.
+    - CompassTracker: лимит 512 маркеров карты; дедупликация в 64 ед. отбрасывает
+      второй квест; компас ориентирован по телу player->GetAngleZ(), а не камере;
+      сырые TESQuestTarget* читаются после отпускания GetQuestTargetsLock().
+
+[M-02] Логические неточности ConditionEvaluator, ProfileAutoSwitcher, SurvivalNeeds,
+       VanillaHudSuppressor
+  Файлы и строки:
+    - src/Game/ConditionEvaluator.cpp:136-157
+    - src/Game/ProfileAutoSwitcher.cpp:111, 160-175, 250-292
+    - src/Game/SurvivalNeeds.cpp:29
+    - src/Game/VanillaHudSuppressor.cpp:69-71, 219-231, 279-292, 367
+  Суть:
+    - HasEquippedForm проверяет только руки/крик/стрелы (игнорирует броню/кольца/
+      амулеты); Unarmed неверен, если в левой руке щит или спелл.
+    - ProfileAutoSwitcher::DetectBuild держит Archer при убранном луке вне боя;
+      SetConfig/Save пишут на диск синхронно с рендер-потока при движении слайдера.
+    - SurvivalNeeds в дефолтном survival_needs.json задаёт "stages": [] для
+      усталости (нет обратного отсчёта до следующей стадии).
+    - VanillaHudSuppressor::ResetCache не чистит bases_ (после перезагрузки смещаются
+      координаты чужих виджетов); при показе ванильных клипов ставит _alpha = 100
+      (проявляет скрытые движком элементы); при открытой Studio каждые 2 тика
+      вызывает ActionScript getBounds на всех открытых сторонних меню.
+
+[M-03] Ограничения 3D-захвата иконок ItemCapture (из аудита 25.11 — не исправлено)
+  Файл и строки: src/HUD/ItemCapture.cpp:166-172, 395-403, 443-454, 483-485, 544, 657, 684-703
+  Суть:
+    - Дедупликация по пути .nif игнорирует TESModelTextureSwap (варианты книг,
+      одежды, колец и зелий с разными текстурами получают чужую иконку).
+    - FindLoadedModel при сбое загрузки берёт loadedModels.back() и сохраняет на
+      диск спрайт предыдущего предмета.
+    - Лимит kCapMax = 1024 режет крупное оружие на 1440p/4K; нет поддержки HDR
+      (R16G16B16A16_FLOAT) и MSAA (ENB HDR / Community Shaders); ClearRect тихо
+      не работает без ID3D11DeviceContext1; двойное копирование 4K backbuffer;
+      альфа-маттинг считается в нелинейном sRGB.
+
+[M-04] Нарушения zero-alloc / lock-free в горячих циклах рендера и телеметрии
+  Файлы и строки:
+    - src/UI/OverlayRenderer.cpp:486
+    - src/UI/InventoryWindow.cpp:2257, 2971-2972, 3003, 3159, 3367, 3379, 3431, 3571, 3628
+    - src/HUD/CompassRenderer.cpp:48-52
+    - src/Game/GameTelemetry.cpp:472-526
+    - src/HUD/IconRenderer.cpp:422-437
+    - src/UI/InventoryMenu.cpp (слепой рефреш каждые 0.5 с даже на паузе)
+  Суть:
+    Частые вызовы ConfigManager::Get() с мьютексом и копированием строк в каждом
+    кадре; по 2 shared_lock + строковые аллокации на каждый маркер компаса в кадре;
+    глубокое ежекадровое копирование кэшированных карт/векторов/строк в GameTelemetry;
+    избыточное перестроение снимков инвентаря раз в 0.5 с на паузе.
+
+[M-05] Захардкоженные цвета Hearth в обход MenuSkin и сырые указатели во view_
+  Файлы и строки:
+    - src/UI/InventoryWindow.cpp:298-366, 1045-1063, 1858, 2090-2091, 2420-2421,
+      2484, 2502, 2846, 2885-2886, 3221-3229
+    - src/UI/LootPanel.cpp
+  Суть:
+    Множество элементов UI инвентаря и панели быстрого лута используют зашитые
+    цвета Hearth вместо MS(), ломая скины Slate, Minimal, Stone, MonoClarity.
+    InventoryWindow::view_ хранит сырые const InvItem*, а OrderKey вызывает
+    obj->GetFile(0) на сыром TESBoundObject*.
+
+[M-06] Пробелы локализации и рассинхрон Lang/template.json
+  Файлы и строки:
+    - src/UI/Localization.cpp:53-58, 99-106
+    - src/UI/MenuSkin.cpp:338, src/UI/Bundles.cpp:38
+    - data/SKSE/Plugins/EleriumUI/Lang/template.json
+    - src/Game/GameTelemetry.cpp:464, CompassTracker.cpp:172, 186, 219,
+      DataBindingProvider.cpp:115-151, ProfileAutoSwitcher.cpp:250-292,
+      HudCanvasRenderer.cpp, CompassRenderer.cpp
+  Суть:
+    - В коде 792 ключа Tr(...), в template.json — 785 (отсутствуют 7 строк).
+    - Первый вызов Tr() до загрузки Config::Load() навсегда фиксирует s_checked = true
+      на "en", блокируя автозагрузку стороннего языка из INI.
+    - Логика EN/RU в MenuSkin и Bundles не даёт переводить их из Lang/<code>.json.
+    - Десятки видимых пользователю строк (время, компас, скрытность, стадии выживания,
+      статусы автопрофилей) захардкожены только на английском.
+
+[M-07] Устаревший config/EleriumUI.ini и отсутствие очистки UTF-8 BOM (из 25.11)
+  Файлы и строки: config/EleriumUI.ini, src/Core/Config.cpp:58, 354
+  Суть:
+    Шаблон config/EleriumUI.ini не содержит секции [Loot] и большинства ключей v0.5
+    (menu_skin, icon_pack, active_bundle, barter_deal_mode, replace_magic_menu,
+    replace_container_menu, replace_barter_menu, replace_crafting_menu,
+    replace_tempering_menu, replace_alchemy_menu, replace_favorites_menu,
+    quick_slots_hold_items, truehud_bridge). Парсер Config.cpp:58 не убирает UTF-8 BOM
+    (после правки в Блокноте не читается секция [Hotkeys]); строка 354 содержит
+    устаревший комментарий по replace_crafting_menu.
+
+--------------------------------------------------------------------------------
+РАЗДЕЛ 4. МЕЛКИЕ НЕТОЧНОСТИ И ДОЛГ ПОДДЕРЖИВАЕМОСТИ (НИЗКИЙ ПРИОРИТЕТ)
+--------------------------------------------------------------------------------
+
+[L-01] Призванные существа в 3D World HUD красятся цветом нейтралов вместо союзников
+  Файл и строки: src/HUD/WorldHudRenderer.cpp:170-171 (перешло из аудита 25.11).
+
+[L-02] Разрастание монолитов кода (долг поддерживаемости)
+  Метрики:
+    - src/UI/InventoryWindow.cpp: 4 020 строк (рост с 1 546 строк на 25.11)
+    - src/HUD/HudLayoutEngine.cpp: 1 928 строк
+    - src/Game/InventoryModel.cpp: 1 733 строки
+  Повышает вероятность повторных регрессий наподобие [C-02] и коллизий ID [H-07].
+
+[L-03] Мёртвый код, дубликаты и одноразовые загрузки
+  - Неиспользуемые поля: EditorWindow::capturingHudKey_, ItemCapture::capBlack_/capWhite_.
+  - FastImGuiDX11.cpp:383: пустая DrawCallback_ResetRenderState.
+  - HudLayoutEngine.cpp:1731: AddMissingWidgets берёт WithPresetWrite только для чтения activeSkin.
+  - ProfileAutoSwitcher.cpp:231: повторный вызов engine->GetPublished() в том же выражении.
+  - VanillaHudSuppressor.cpp:69, 71: дубль "Lockpicking Menu" в kKnown.
+  - IconRenderer.cpp:339: effect_icons.json грузится один раз в static без hot-reload;
+    ключ форм 0x{:06X} без нормализации нулей (в отличие от SurvivalNeeds::NormKey).
+  - FormUtils.cpp:281-309: ExpandTextMarkup вырезает <mag>, <dur>, <Alias=...> вместо
+    подстановки или сохранения.
+
+[L-04] Защитные и диагностические мелочи
+  - include/Core/PatchGuard.h:12-20: не проверяет права чтения и границу страницы для
+    всех 5 байт инструкции E8 rel32.
+  - src/Core/PerfMonitor.cpp:39: фильтрует frameTime > 1000 мс (скрывает длинные фризы).
+  - src/HUD/TextureManager.cpp:118: отрицательный кэш (valid = false) держится вечно
+    до ручного ClearCache().
+  - src/UI/MenuSkin.cpp:216, src/Game/SurvivalNeeds.cpp:86: неатомарная запись
+    стартовых JSON напрямую через std::ofstream без проверки успеха записи.
+
+
+================================================================================
+ЧАСТЬ II. ПРЕДЛОЖЕНИЯ ПО УЛУЧШЕНИЮ (ОТ МЕЛКИХ ПРАВОК К КРУПНЫМ РЕАЛИЗАЦИЯМ)
+================================================================================
+
+--------------------------------------------------------------------------------
+УРОВЕНЬ 1. МЕЛКИЕ ПРАВКИ И БЫСТРАЯ ПОЛИРОВКА (QUICK WINS)
+--------------------------------------------------------------------------------
+1. Синхронизировать config/EleriumUI.ini, Config.cpp и Lang/template.json:
+   - Добавить все отсутствующие ключи v0.5+ и секцию [Loot] в шаблон EleriumUI.ini;
+   - Добавить снятие UTF-8 BOM при чтении INI и поправить комментарий на строке 354;
+   - Перегенерировать Lang/template.json (добавить недостающие 7 строк);
+   - Починить ранний захват s_checked в Localization::Tr().
+2. Точечные фиксы ImGui ID, поиска и локализации UI:
+   - Заменить совпадающую метку "Затемнение мира вокруг" в InventoryWindow.cpp и
+     дублирующийся "Duration (s)" в EditorPanels.cpp; проставить ###id на вкладках и
+     CollapsingHeader (не сбрасываются при смене языка EN/RU);
+   - Синхронизировать saveName в MenuSkinManager::DrawEditor при выборе скина;
+   - Локализовать хардкод-строки (PlayerInfoClock, StealthIndicator, ShoutCooldown,
+     Compass, DataBindingProvider, ProfileAutoSwitcher, GameTelemetry) и вынести
+     поля MenuSkin/Bundles в общую систему Tr/JSON;
+   - Добавить кнопку быстрой очистки "x" у всех поисковых полей (Inventory, Magic,
+     Craft, Studio).
+3. Быстрые логические поправки (1-5 строк):
+   - Вернуть InterfaceVersion::V2 из EleriumApiServer::GetInterfaceVersion();
+   - Вызывать ApplyStages() до invertFill и исправить defMax в DataBindingProvider;
+   - Поддержать коды с модификаторами в KeyCodes::IsValidScanCode / ScanCodeToShortName
+     и симметрично проверять Shift в ComboMatches;
+   - Окрашивать призванных существ как союзников в WorldHudRenderer;
+   - Вынести единый хэлпер IsBossActor() (исключив мирных essential/unique NPC);
+   - Исправить DetectBuild() (возврат лучника в Exploration при убранном луке);
+   - Заполнить реальные стадии усталости в дефолтном survival_needs.json;
+   - Убрать мёртвый код (capturingHudKey_, capBlack_/capWhite_, дубль Lockpicking Menu).
+4. Недостающие поля в Studio Settings + hot-reload JSON:
+   - Добавить в Studio Settings UI контролы для toggleHudKey, toggleInventoryKey,
+     uiScale, trueHudBridge, селектор iconPack и захват комбинаций с Ctrl/Shift/Alt;
+   - Добавить кнопку "Reload JSON" для перечитывания effect_icons.json (с NormKey) и
+     survival_needs.json без перезапуска игры.
+
+--------------------------------------------------------------------------------
+УРОВЕНЬ 2. СРЕДНИЕ УЛУЧШЕНИЯ, УНИФИЦИРОВАННЫЕ ИСПРАВЛЕНИЯ И КАСТОМИЗАЦИЯ
+--------------------------------------------------------------------------------
+5. Унифицированный мост сеансов крафта (полное устранение Известной ошибки №1):
+   - Для InventoryMenu на станках отказаться от заморозки входа Flags::kPausesGame
+     (либо откладывать захват управления до перехода актёра в kIsSitting);
+   - Закрывать ванильный станок строго через штатный RE::CraftingMenu::QuitMenu()
+     (RELOCATION_ID(50447, 51352)) с гарантированным выходом из мебели вместо гонки
+     сырого kHide + StopInteractingQuick(false);
+   - Проверять успех TemperModel::Attach() / AlchemyModel::Attach() ДО скрытия
+     ванильного uiMovie, разделить флаги replaceCraftingMenu / replaceTemperingMenu /
+     replaceAlchemyMenu, убрать опасный UnloadInventoryItem() на чужом
+     Inventory3DManager и вынести Watchdog() до раннего return по !hudEnabled.
+6. Комплексное закрытие всех пробелов кастомизации HUD-виджетов (Ошибка №2):
+   - Контекстный Inspector: отображать только реально поддерживаемые настройки
+     каждого WidgetKind (убрать ~25 фиктивных слайдеров/чекбоксов у не-баров);
+   - Включить в интерфейсе: customIconPath для баров, radialStartAngleDeg для
+     RadialArc, Rounding для панелей/слотов, опцию без рамки/тени для Orb/Line,
+     корректный textInset при наличии иконки, вынести weaponLeftHand в Data Binding;
+   - Добавить выделенные панели параметров для PlayerInfoClock (выбор полей, 12h/24h/
+     реальное время, 1-строчный вид), NotificationFeed (лимит, длительность, рост
+     вверх/вниз, фильтры, 3D-иконки), ActiveEffectsList (фильтры баффов/дебаффов/
+     постоянных, сортировка, лимит), CompanionBars (скрытие призывов, MP/SP, цвет
+     призыва), TargetBar/BossBar (цвет мирных целей, шаблон подписи), QuickSlotBar
+     (сетка в несколько рядов, точный Fit с учётом scale), EquipSlotWidget (убрать
+     конфликт horizontal/vertical, добавить use3DIcons и выбор слотов), Compass
+     (текстуры, скрытие указателя/подзаголовка, локализация), WorldHud (формы v0.5,
+     градиенты, эффекты, цвета MP/SP подбаров);
+   - Починить SkinManager (сохранение всех v0.5-полей, сохранность BarShape::Orb и
+     пользовательских текстур в ApplySkin/ApplyLook) и BundleManager::Apply
+     (применение hudSkin, compassSet и сброс пустого iconPack + кэш IconPacks()).
+7. Единая инфраструктура ресурсов, потокобезопасности и жизненного цикла:
+   - Внедрить единую DeferredReleaseQueue: фактический Release() всех D3D11 SRV/Texture
+     (TextureManager, ItemCapture, Bundles, Reset) строго в начале кадра до NewFrame()
+     -> гарантированно устраняет UAF в середине кадра;
+   - Перевести всё файловое I/O (FormUtils, ItemCapture PNG, OverlayRenderer UI INI,
+     ProfileAutoSwitcher) на один управляемый std::jthread с очередью и корректным
+     join() при выгрузке DLL -> устраняет exit-CTD и гонки на .tmp;
+   - Перевести GameTelemetry и Published<T> на публикацию immutable
+     std::shared_ptr<const Snapshot> -> 0 гонок и 0 глубоких копирований в кадр;
+   - Вынести LootPanel::Update, QueueAllInventory, Loadouts::Describe и работу с
+     PlayerCharacter из DX11-рендера на Main::Update / QueueMainTask;
+   - Собрать единый реестр SessionLifecycle::ResetAllOnLoad() для всех синглтонов
+     (включая ResetGameControlsOnLoad в OnNewGame, флаги крафта, GameTelemetry,
+     TrueHudBridge, LootPanel, VanillaHudSuppressor::bases_, ItemDescription,
+     модели крафта/магии, Loadouts 0..4, API).
+8. Безопасность, Undo/Redo, UTF-8, MenuSkin и декомпозиция монолита:
+   - Покрыть Utils::SafeStage модели инвентаря/крафта/магии/лута/комплектов и
+     внешние коллбэки API/TrueHUD;
+   - Заменить оставшиеся захардкоженные Hearth-цвета в InventoryWindow и LootPanel
+     на MenuSkin (MS() + единый стиль);
+   - Перевести поиск в CraftWindow/MagicWindow/FormUtils на UTF-8 ToLower,
+     закэшировать граф рецептов алхимии (убрать O(N^2) каждый кадр);
+   - Реализовать коалесцируемый Undo/Redo (IsItemActivated / IsItemDeactivatedAfterEdit)
+     во всех вкладках Studio и перевести захват клавиш на атомики;
+   - Разделить монолит InventoryWindow.cpp (4 020 строк) на модули (Grid, PaperDoll,
+     TradeView, FavoritesView, Popups, Settings) и зафиксировать стек кнопок [C-02];
+   - Починить сделки ExecuteDeal (int64_t арифметика, проверка реально перемещённых
+     предметов до списания золота), лут пепла (GetAshPileRef), дружеский порог
+     стоимости, ExtraOwnership и корректное снятие свитков.
+9. Графика DX11, примитивы баров, VR и совместимость:
+   - Переделать ThreeStop и sheen в BarPrimitives на безшовную вершинную развёртку
+     без PushClipRect (1 draw call вместо 4-6 и без ступеньки в центре);
+   - Индексировать IconRenderer::formCache_ парой (plugin, localId) с единым
+     6-значным hex-форматом и проверкой деления на ноль;
+   - Подключить ResetRendererCaches() при ResizeBuffers / Alt-Tab и единый
+     источник координат мыши; убрать CoInitializeEx(MT) из UI/рендер-потока;
+   - Добавить VR-индекс 0x106 в CombatTracker и чтение урона/критов из
+     middleHigh->lastHitData (как в TrueHUD), а мост TrueHUD перевести с патчинга
+     vtable + std::function через DLL на безопасный опциональный контракт.
+
+--------------------------------------------------------------------------------
+УРОВЕНЬ 3. КРУПНЫЕ РЕАЛИЗАЦИИ ДОПОЛНИТЕЛЬНЫХ ФУНКЦИЙ И АРХИТЕКТУРНЫЕ АПГРЕЙДЫ
+--------------------------------------------------------------------------------
+10. Умное управление инвентарём и большими контейнерами:
+    - Встроенный поиск, фильтры категорий и сортировка прямо внутри панели контейнера;
+    - Кнопки "Сложить совпадающие стаки" (Deposit Matching) и "Взять ценное"
+      (фильтр по соотношению цена/вес, золото, отмычки, зелья);
+    - Чипы быстрых фильтров ("Новое", "Избранное", "Краденое", "Зачарованное", "Квест")
+      и действие "Использовать/Съесть/Прочитать прямо из контейнера / QuickLoot";
+    - Информативные микро-индикаторы (moreHUD-уровень): метка прочитанной книги,
+      метка изученного зачарования на пентаграмме, уровень наполнения камней душ,
+      уровень заточки и превью итогового веса (245 + 12 / 300) в LootPanel.
+11. Полноценный интерфейс стола зачарования (Arcane Enchanter):
+    - Добавить EnchantModel и режим в CraftWindow (выбор предмета, изученного эффекта,
+      камня душ, расчёт зарядов/силы и фильтр неизученных предметов для разбора),
+      чтобы закрыть полный цикл замены всех 4 ванильных станков крафта.
+12. Радиальное колесо быстрого выбора (Wheeler-стиль) и реактивный HUD-Hotbar:
+    - Поверх существующих QuickSlots, Loadouts и 3D-иконок ItemCapture реализовать
+      круговое меню выбора оружия/заклинаний/криков/зелий/комплектов с плавным
+      замедлением времени и HUD-хотбар с таймерами восстановления и активной подсветкой.
+13. Полноценная навигация с клавиатуры и геймпада (Controller-First UX):
+    - Полное управление сеткой инвентаря, торговли, магии, крафта, LootPanel и
+      Studio с WASD / стрелок / D-pad / бамперов / триггеров с динамическими
+      подсказками клавиш из ControlMap и иконками геймпада (Xbox / PlayStation).
+14. Offscreen MSAA Render Target + GPU-маттинг + Texture Atlas для ItemCapture:
+    - Рендер 3D-моделей в собственный 512x512 offscreen RT с нейтральным 3-точечным
+      студийным светом, линейным альфа-маттингом, дилатацией краёв и даунсэмплом
+      на GPU с упаковкой в единый LRU-атлас 2048x2048. Решает разом HDR/MSAA/
+      ENB/Community Shaders, обрезку на 4K, тёмные иконки из пещер и 4K CopyResource.
+15. Конструктор кастомных текстовых шаблонов HUD и реактивных анимаций:
+    - Виджет шаблонов с переменными ({hp}/{hpMax}, {armor}, {gold}, {time}, {location},
+      {global:EDID}, {av:Smithing}) и система реактивных анимаций виджетов
+      (вспышка при крите/лечении/нехватке ресурса, тряска при уроне, плавный fade).
+16. Студийное освещение и контекстная камера PlayerPreview + Papyrus/MCM-мост:
+    - Мягкий временный key/rim-свет вокруг персонажа в тёмных подземельях (вне
+      коллбэка OnSave), плавный фокус камеры на зону тела при наведении на слот куклы
+      (голова / торс / руки / полный рост) и Papyrus-обёртка над EleriumAPI v2
+      для создателей сборок и модпаков.
+
+================================================================================
+КОНЕЦ ОТЧЁТА (АУДИТ ВЫПОЛНЕН БЕЗ ИЗМЕНЕНИЯ КОДА)
+================================================================================

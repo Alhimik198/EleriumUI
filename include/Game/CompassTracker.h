@@ -28,6 +28,8 @@ namespace Elerium::Game
 		float             deltaZ{ 0.0f };
 		bool              isDoor{ false };
 		bool              discovered{ true };
+		std::uint8_t      apiIcon{ 0 };               // a plugin's marker (EleriumAPI v2): its icon
+		ImVec4            apiColor{ 0, 0, 0, 0 };     // ... and colour (alpha 0: the kind's own)
 	};
 
 	struct CompassSnapshot

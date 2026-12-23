@@ -22,7 +22,19 @@
 - Extended compass (`CompassTracker` + `CompassRenderer`) projecting active quest targets/doors, custom waypoints, discovered/undiscovered `MARKER_TYPE` locations, hostile NPCs, elevation arrows, distance meters, and focused objective titles.
 - Character & debounced combat-build auto-profile switcher (`ProfileAutoSwitcher` -> `AutoProfiles.json`) plus `MageArcane` & `StealthArcher` showcase presets.
 
-## Phase 5: Full Gamepad Studio Navigation & Modpack Sharing UX (v0.4.0)
+## Phase 5: Elerium Inventory & Real 3D Item Icons (v0.4.0 — Implemented)
+- Grid inventory in an own engine menu, equipment doll, comparison tooltips, search/sort/filters, optional vanilla replacement.
+- `ItemCapture`: engine-rendered 3D item thumbnails with two-backdrop alpha, disk cache, live rotating preview; HUD widgets reuse the icons.
+
+## Phase 6: Containers, Barter & Quick Access (v0.5.0)
+- The same grid for containers / corpses / pickpocketing and merchants (two panels, drag between them, Take All).
+- Hotbar / cycling quick slots and a radial wheel (slow time while open), using the 3D icons.
+- Gamepad navigation in the inventory.
+
+## Phase 7: HUD additions (v0.6.0)
+- TrueHUD-style special (stagger) bar & insufficient-resource flash, level-tier nameplates, detection meter, directional damage indicator, radar, low-health vignette, level/skill-up popups, container peek.
+
+## Phase 8: Full Gamepad Studio Navigation & Modpack Sharing UX (v0.7.0)
 - Gamepad D-pad / analog stick cursor movement, selection, and snapping inside the Visual Editor.
 - Preset diff/partial merge browser & Modpack import wizard (`Presets\*.json` inside MO2 mods/BSAs).
 - Interactive widget animations (bounce/shake/glow triggers on heal/crit/low-resource) and multi-line custom text templates (`{hp}`, `{armor}`, `{gold}`, `{global:EDID}`).

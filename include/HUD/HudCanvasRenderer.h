@@ -9,6 +9,8 @@ namespace Elerium::Game
 
 namespace Elerium::HUD
 {
+	struct PublishedPreset;
+
 	class HudCanvasRenderer
 	{
 	public:
@@ -20,6 +22,24 @@ namespace Elerium::HUD
 			float                             a_dt,
 			bool                              a_editorOpen,
 			bool                              a_canDragCanvas);
+
+		// Studio: is one of our own widgets under this point, or being dragged (other mods' frames give way)
+		bool IsOverOwnWidget(ImVec2 a_p) const
+		{
+			for (const auto& h : hitList_) {
+				if (a_p.x >= h.rect.min.x && a_p.y >= h.rect.min.y && a_p.x <= h.rect.max.x && a_p.y <= h.rect.max.y) return true;
+			}
+			return false;
+		}
+		// Studio: the topmost widget of ours under a point ("" none), and what was clicked since the last call
+		// (nothing: nullopt; an empty place: "")
+		std::string                WidgetAt(ImVec2 a_p) const;
+		std::optional<std::string> TakeClick() { return std::exchange(clicked_, std::nullopt); }
+		bool IsDraggingOwn() const noexcept { return activeDrag_ != DragHandle::None; }
+		// the setup wizard shows a preset with sample values (as Studio's preview, without its frames) -
+		// its own copy, not the active one; null = off. Render thread only.
+		void SetShowcase(std::shared_ptr<const PublishedPreset> a_pub) noexcept { showcase_ = std::move(a_pub); }
+		bool IsShowcase() const noexcept { return showcase_ != nullptr; }
 
 	private:
 		HudCanvasRenderer() = default;
@@ -48,6 +68,7 @@ namespace Elerium::HUD
 
 		std::unordered_map<std::string, WidgetAnimState> animStates_;
 		std::vector<RenderedBounds>                      hitList_;
+		std::shared_ptr<const PublishedPreset>           showcase_;
 
 		// Canvas editor interaction state
 		DragHandle  activeDrag_{ DragHandle::None };
@@ -56,5 +77,6 @@ namespace Elerium::HUD
 		ImVec2      dragStartMin_{};
 		ImVec2      dragStartMax_{};
 		bool        undoPushedForDrag_{ false };
+		std::optional<std::string> clicked_;
 	};
 }

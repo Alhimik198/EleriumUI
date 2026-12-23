@@ -1,0 +1,148 @@
+[center][size=6][b]Elerium UI[/b][/size]
+[size=3]a HUD you drag around with the mouse, plus old-school RPG windows[/size]
+
+[b]SE 1.5.97 / AE 1.6.x[/b] | SKSE plugin | GPL-3[/center]
+
+[line]
+
+[size=5][b]Why I made this[/b][/size]
+
+I got tired of editing XML and restarting the game just to check if my health bar ended up where I wanted it. Every HUD mod I tried was either "here's the layout, take it or leave it" or "here's a config file, good luck".
+
+So Elerium is a HUD you edit in game. Press F8, the game stays in the background, grab a bar with the mouse and put it somewhere else. Pull a corner to make it bigger. Don't feel like doing it by hand? Pick a skin from the list. Close the editor and keep playing, it saves by itself.
+
+The other reason is that I miss the old RPG interfaces. Baldur's Gate, Diablo 2, Gothic, Morrowind... dark panels, brass frames, an inventory that's an actual grid with your guy standing in the middle of it. The windows in this mod are my attempt at that feeling, on a modern screen.
+
+Everything is drawn by the plugin itself (DirectX 11), no SWF files are replaced.
+
+[line]
+
+[size=5][b]Customization[/b][/size]
+
+This is most of the mod, so it gets the longest section.
+
+[size=4][b]The editor (F8)[/b][/size]
+Any widget can be moved with the mouse and resized from any side or corner. Arrow keys nudge it a pixel at a time, Shift+arrows by 10. There's a snap grid and guides that pull widgets into line with each other. Each widget is pinned to one of 9 anchors, so changing resolution doesn't wreck the layout. If you play on ultrawide, there are safe zone margins for 21:9 and 32:9.
+
+Ctrl+Z / Ctrl+Y work. Deleted something by accident? Ctrl+Z and it's back.
+
+There's a preview panel with sliders, so you don't have to go pick a fight to see how the HUD looks at low health, with a boss on screen or with damage numbers flying around. Move the slider and look.
+
+You can copy the style of one bar and paste it onto another, or apply it to all of them at once. Handy when you've tuned one bar and want the rest to match.
+
+[size=4][b]Widgets[/b][/size]
+23 kinds right now. The usual ones (health, magicka, stamina, shout, enemy and boss bars, compass), and then companions, the stealth eye, active effects, what you have equipped, quick slots, XP, breath underwater, a loot / notification feed, a clock and info panel, survival needs, and a generic bar for any actor value or global from any mod. Other mods can add their own widgets through the API.
+
+What you can change on a bar, roughly:
+[list]
+[*]the shape: plain, rounded, slanted, segmented, chevrons, pills, a thin line, ornate with end caps, a Diablo-style orb that fills up like a flask, a ring or an arc
+[*]which way it fills, vertical and from the middle included
+[*]colours: gradients with 2 or 3 stops, frame, background, a colour for when it's low. Also a "ghost" trail that drains behind the bar when you get hit, and pulsing when you're low
+[*]your own textures (PNG or DDS, 9-slice)
+[*]text: numbers, percent, a label, where it sits, font size, shadow
+[/list]
+
+Most widgets have their own options on top of that. The target bar can show name and level and go green for friendly NPCs, the feed can put new lines on top or at the bottom, the info panel lets you pick which lines you want, and so on.
+
+You also decide when a widget shows up. The simple options are there (always, in combat, when not full, when sneaking, weapon drawn). If that's not enough, you can build a condition from perks, spells, weapon type, keywords, actor values or globals with AND / OR / NOT. The editor shows PASS or FAIL next to it live, so you know it works before closing the window.
+
+[size=4][b]If you don't want to build it yourself[/b][/size]
+There are 47 layouts (presets) and 47 skins, and they're separate, so any skin goes on any layout. There are also 10 bundles that set everything at once: the HUD, the window look, the icon pack and the compass markers. Imperial Legion, Nordic Forge, Arcane Collegium, Brass Automaton, Parchment & Ink and others.
+
+A bunch of skins are inspired by games I like: souls-like, Elden Ring gold, Diablo orbs, BG3, Monster Hunter, NieR, Zelda hearts, a cyberpunk one, a Fallout-ish terminal. It's my take on the mood of those games, not a copy.
+
+[size=4][b]Other things you can change[/b][/size]
+[list]
+[*]17 icon packs, or drop your own PNGs into a folder
+[*]11 compass marker sets. Each marker type (quest, door, your waypoint, enemy, boss, location) can get its own icon, colour and size, or be turned off
+[*]14 skins for the windows (inventory, magic, crafting, trade). You edit them with the window open next to the editor and see changes right away
+[*]HUD elements from other mods (SkyUI widgets, TrueHUD, detection meters and such) can be hidden per layout, and a lot of them can be moved and scaled on the same canvas as Elerium's own
+[*]vanilla HUD bits can be turned off one by one: the "E Take" prompt, subtitles, notifications, quest updates, location names, arrow count, tutorial popups...
+[/list]
+
+Layouts are saved as plain JSON. Share them, back them up, edit them by hand if you want.
+
+[line]
+
+[size=5][b]The windows[/b][/size]
+
+All optional, each one can be turned on or off in the ini.
+
+[b]Inventory (F7).[/b] A real grid, like in Diablo or BG3. Put an item somewhere and it stays there. Icons are rendered in 3D from each item's own model, so items from other mods get a proper icon too, no icon patches needed. Your character stands in the middle of the window with the equipment slots around them. The slots follow the game's body slot rules, so modded cloaks, bags and jewellery end up where they should.
+
+Hover an item and it's compared to whatever it would replace: arrows on the cells and a "Replaces: ..." line in the tooltip.
+
+[b]Outfit and weapon profiles[/b], a bit like Kingdom Come: 5 outfits and 10 weapon sets, switched with a key. And [b]20 quick slots[/b] with their own keys and a bar on the HUD.
+
+[b]Magic page[/b] with spell icons. Drag a spell onto a hand to equip it. Active effects with timers are there too.
+
+[b]Looting:[/b] either a two-sided window (the container on the left, you on the right) or a small quick-loot list at the crosshair.
+
+[b]Trading[/b] is done as a deal, BG3-style. Put what you give and what you want on the table, check the balance, confirm. Prices, perks and merchant rules are vanilla.
+
+[b]Crafting, tempering and pickpocketing[/b] use the same style. Alchemy too, but that one is still a trial and off by default. The crafting itself is done by the game, so perks, XP and modded recipes work as usual.
+
+The favourites menu (Q) became a compact panel.
+
+[line]
+
+[size=5][b]Other stuff[/b][/size]
+[list]
+[*]extended compass: quests, doors, your markers, locations, enemies in combat, with up / down arrows and distances
+[*]health bars over enemies' heads, floating damage numbers (crits, sneak attacks, elements), hit and kill markers
+[*]auto profiles: the HUD can switch by itself depending on what you're doing (exploring, melee, archery, magic, sneaking, beast form), and per character
+[*]survival: Survival Mode, SunHelm, Frostfall and a few others. Needs are shown as bars with stages, plus the time to the next stage
+[*]English and Russian are built in. Other languages can be added with a JSON file, there's a template with every string
+[*]for mod authors there's a C++ API (bars, badges, feed messages, boss bars, tooltip lines, compass markers...). There's also an opt-in bridge for TrueHUD's API
+[/list]
+
+[line]
+
+[size=5][b]Requirements[/b][/size]
+[list]
+[*]Skyrim SE [b]1.5.97[/b] or AE [b]1.6.x[/b]. Same DLL for both. VR is not supported.
+[*][url=https://www.nexusmods.com/skyrimspecialedition/mods/30379]SKSE64[/url] for your game version
+[*][url=https://www.nexusmods.com/skyrimspecialedition/mods/32444]Address Library for SKSE Plugins[/url]
+[/list]
+There's no ESP, so it doesn't take a plugin slot.
+
+[size=5][b]Installing[/b][/size]
+MO2 or Vortex, nothing special. In game: F8 opens the editor, Shift+F8 hides / shows the HUD, F7 opens the inventory. Keys can be changed in [i]SKSE/Plugins/EleriumUI.ini[/i], combos like Ctrl+F8 work too.
+
+When updating, keep your ini, your own presets and the icon cache. With MO2 they sit in the overwrite folder anyway, so just install the new version on top.
+
+Removing it mid-playthrough should be safe. Quick slots and profiles are stored in the SKSE co-save and simply get ignored without the mod.
+
+[size=5][b]Compatibility[/b][/size]
+[list]
+[*][b]SkyUI[/b] works fine alongside. Elerium only replaces the menus you turn on in the ini, everything else stays SkyUI.
+[*][b]Other HUD mods.[/b] Elerium hides the vanilla HUD parts it replaces without touching SWF files. HUDs from other mods that are SkyUI widgets or Scaleform menus can be hidden or moved from the editor. Mods that draw on their own (ImGui, Direct3D) can't be hidden from here.
+[*][b]QuickLoot:[/b] Elerium's loot modes switch it off while they're active. If you'd rather keep QuickLoot, set [i][Loot] mode = off[/i].
+[*][b]TrueHUD[/b] works, and its HUD can be hidden in the editor. The bridge that brings lock-on targets and bosses into Elerium's bars is off by default ([i]truehud_bridge_trial[/i]).
+[*][b]Crafting animation mods[/b] should work. Leaving the bench closes the vanilla menu underneath. If you ever get stuck at a bench, jump, and please tell me which mod it was.
+[/list]
+
+[size=5][b]Known issues[/b][/size]
+[list]
+[*]No gamepad support yet, mouse and keyboard only.
+[*]Enchanting still uses the vanilla menu. Alchemy in the Elerium window is a trial and off by default.
+[*]It's a work in progress and bugs happen. If something breaks, please attach [i]Documents/My Games/Skyrim Special Edition/SKSE/EleriumUI.log[/i] to your report, it helps a lot.
+[/list]
+
+[line]
+
+[size=5][b]Credits[/b][/size]
+Thanks to the people whose code and research I used:
+[list]
+[*]the character view camera is ported from [b]Show Player In Inventory[/b] (ItzIvy) and [b]FLICK[/b] (Fuzzlesz), GPL-3
+[*]the barter price formula and what I know about pickpocket and crafting XP come from [b]Grid Inventory[/b] (skypia0147), GPL-3
+[*]unequip spell / shout addresses from [b]Wheeler[/b] (dTry), BSD-3
+[*]the TrueHUD API layout from [b]TrueHUD[/b] (Ersh), GPL-3
+[*]and of course [b]CommonLibSSE-NG[/b], [b]Dear ImGui[/b], [b]nlohmann/json[/b], [b]DirectXTK[/b], [b]spdlog[/b]
+[/list]
+The full list is in [i]THIRD_PARTY.md[/i] inside the archive.
+
+[size=5][b]License[/b][/size]
+GPL-3.0. The source code is in the Files tab (EleriumUI-[i]version[/i]-source.zip). Feel free to fork it or borrow from it, just keep your version open too.
+
+If you put together a HUD you like, post a screenshot. I'd really like to see what people come up with.

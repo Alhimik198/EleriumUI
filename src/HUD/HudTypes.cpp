@@ -1,5 +1,6 @@
 #include "HUD/HudTypes.h"
 #include "Utils/FormUtils.h"
+#include "UI/Localization.h"
 
 namespace Elerium::HUD
 {
@@ -142,6 +143,7 @@ namespace Elerium::HUD
 				eb.scaleWithDistance = j.value("scaleWithDistance", eb.scaleWithDistance);
 				eb.minScale = std::clamp(j.value("minScale", eb.minScale), 0.3f, 1.5f);
 				eb.maxScale = std::clamp(j.value("maxScale", eb.maxScale), 0.5f, 2.5f);
+				eb.maxScale = std::max(eb.minScale, eb.maxScale);
 				eb.showName = j.value("showName", eb.showName);
 				eb.showLevel = j.value("showLevel", eb.showLevel);
 				eb.showHpNumbers = j.value("showHpNumbers", eb.showHpNumbers);
@@ -278,206 +280,295 @@ namespace Elerium::HUD
 		case WidgetKind::BossBar: return "Boss Health Bar";
 		case WidgetKind::NotificationFeed: return "Loot / Event Feed";
 		case WidgetKind::ExternalPluginWidget: return "External Plugin Widget";
+		case WidgetKind::QuickSlotBar: return "Quick Slot Bar";
 		}
 		return "Widget";
+	}
+
+	// the same, in the UI language (WidgetKindName stays English: ids)
+	const char* WidgetKindTitle(WidgetKind a_kind)
+	{
+		switch (a_kind) {
+		case WidgetKind::HealthBar: return UI::Tr("Health Bar", "Полоса здоровья");
+		case WidgetKind::MagickaBar: return UI::Tr("Magicka Bar", "Полоса магии");
+		case WidgetKind::StaminaBar: return UI::Tr("Stamina Bar", "Полоса запаса сил");
+		case WidgetKind::ShoutCooldown: return UI::Tr("Shout Cooldown", "Перезарядка крика");
+		case WidgetKind::TargetBar: return UI::Tr("Target Bar", "Полоса цели");
+		case WidgetKind::CompassStrip: return UI::Tr("Compass Strip", "Компас");
+		case WidgetKind::StealthIndicator: return UI::Tr("Stealth Eye", "Глаз скрытности");
+		case WidgetKind::ActiveEffectsList: return UI::Tr("Active Effects", "Активные эффекты");
+		case WidgetKind::EquipmentSummary: return UI::Tr("Equipped Gear", "Экипировка");
+		case WidgetKind::PlayerInfoClock: return UI::Tr("Clock / Gold / Carry", "Часы / золото / вес");
+		case WidgetKind::CustomGlobalBar: return UI::Tr("Custom Global Bar", "Полоса глобальной переменной");
+		case WidgetKind::PerfStats: return UI::Tr("FPS & Perf Stats", "FPS и производительность");
+		case WidgetKind::ActorValueBar: return UI::Tr("ActorValue Bar (Non-Vanilla/Stat)", "Полоса ActorValue (стат / модовый)");
+		case WidgetKind::SurvivalBar: return UI::Tr("Survival / Need Bar", "Выживание / потребность");
+		case WidgetKind::WeaponChargeBar: return UI::Tr("Weapon Enchant Charge", "Заряд зачарования оружия");
+		case WidgetKind::OxygenBar: return UI::Tr("Underwater Oxygen Bar", "Воздух под водой");
+		case WidgetKind::XpProgressBar: return UI::Tr("Character XP Bar", "Опыт персонажа");
+		case WidgetKind::EquipSlotWidget: return UI::Tr("Equip Slot / Diamond Cross", "Слот экипировки / ромб");
+		case WidgetKind::CompanionBars: return UI::Tr("Companion / Summon Bars", "Спутники / призванные");
+		case WidgetKind::BossBar: return UI::Tr("Boss Health Bar", "Здоровье босса");
+		case WidgetKind::NotificationFeed: return UI::Tr("Loot / Event Feed", "Лента добычи и событий");
+		case WidgetKind::ExternalPluginWidget: return UI::Tr("External Plugin Widget", "Виджет другого плагина");
+		case WidgetKind::QuickSlotBar: return UI::Tr("Quick Slot Bar", "Панель быстрых слотов");
+		}
+		return UI::Tr("Widget", "Виджет");
+	}
+
+	const char* WidgetLabel(const std::string& a_label)
+	{
+		static constexpr UI::TrPair kNames[] = {
+			UI::TrP("Health", "Здоровье"),
+			UI::TrP("Magicka", "Магия"),
+			UI::TrP("Stamina", "Запас сил"),
+			UI::TrP("Shout", "Крик"),
+			UI::TrP("Target", "Цель"),
+			UI::TrP("Compass", "Компас"),
+			UI::TrP("Stealth", "Скрытность"),
+			UI::TrP("Active Effects", "Активные эффекты"),
+			UI::TrP("Equipped", "Снаряжение"),
+			UI::TrP("Character Info", "Сведения о персонаже"),
+			UI::TrP("Performance", "Производительность"),
+			UI::TrP("Hunger", "Голод"),
+			UI::TrP("Weapon Charge", "Заряд оружия"),
+			UI::TrP("Oxygen", "Воздух"),
+			UI::TrP("Breath", "Дыхание"),
+			UI::TrP("XP Progress", "Опыт"),
+			UI::TrP("Level XP", "Опыт уровня"),
+			UI::TrP("Hands", "Руки"),
+			UI::TrP("Loadout Cross", "Крест снаряжения"),
+			UI::TrP("Companions", "Спутники"),
+			UI::TrP("Boss", "Босс"),
+			UI::TrP("Loot Feed", "Лента добычи"),
+			UI::TrP("Quick Slots", "Быстрые слоты"),
+			UI::TrP("Quick Slot Bar", "Панель быстрых слотов"),
+			UI::TrP("Quiver", "Колчан"),
+			UI::TrP("Magic Resist", "Сопротивление магии"),
+		};
+		for (const auto& n : kNames) {
+			if (a_label == n.en) return n();
+		}
+		return a_label.c_str();
 	}
 
 	const char* AnchorPointName(AnchorPoint a_anchor)
 	{
 		switch (a_anchor) {
-		case AnchorPoint::TopLeft: return "Top-Left";
-		case AnchorPoint::TopCenter: return "Top-Center";
-		case AnchorPoint::TopRight: return "Top-Right";
-		case AnchorPoint::MiddleLeft: return "Middle-Left";
-		case AnchorPoint::Center: return "Center";
-		case AnchorPoint::MiddleRight: return "Middle-Right";
-		case AnchorPoint::BottomLeft: return "Bottom-Left";
-		case AnchorPoint::BottomCenter: return "Bottom-Center";
-		case AnchorPoint::BottomRight: return "Bottom-Right";
+		case AnchorPoint::TopLeft: return UI::Tr("Top-Left", "Вверху слева");
+		case AnchorPoint::TopCenter: return UI::Tr("Top-Center", "Вверху по центру");
+		case AnchorPoint::TopRight: return UI::Tr("Top-Right", "Вверху справа");
+		case AnchorPoint::MiddleLeft: return UI::Tr("Middle-Left", "Посередине слева");
+		case AnchorPoint::Center: return UI::Tr("Center", "По центру");
+		case AnchorPoint::MiddleRight: return UI::Tr("Middle-Right", "Посередине справа");
+		case AnchorPoint::BottomLeft: return UI::Tr("Bottom-Left", "Внизу слева");
+		case AnchorPoint::BottomCenter: return UI::Tr("Bottom-Center", "Внизу по центру");
+		case AnchorPoint::BottomRight: return UI::Tr("Bottom-Right", "Внизу справа");
 		}
-		return "Top-Left";
+		return UI::Tr("Top-Left", "Вверху слева");
 	}
 
 	const char* FillDirectionName(FillDirection a_dir)
 	{
 		switch (a_dir) {
-		case FillDirection::LeftToRight: return "Left -> Right";
-		case FillDirection::RightToLeft: return "Right -> Left";
-		case FillDirection::CenterOut: return "Horizontal Center-Out";
-		case FillDirection::BottomToTop: return "Bottom -> Top (Vertical)";
-		case FillDirection::TopToBottom: return "Top -> Bottom (Vertical)";
-		case FillDirection::VerticalCenterOut: return "Vertical Center-Out";
+		case FillDirection::LeftToRight: return UI::Tr("Left -> Right", "Слева -> направо");
+		case FillDirection::RightToLeft: return UI::Tr("Right -> Left", "Справа -> налево");
+		case FillDirection::CenterOut: return UI::Tr("Horizontal Center-Out", "От центра в стороны");
+		case FillDirection::BottomToTop: return UI::Tr("Bottom -> Top (Vertical)", "Снизу -> вверх (вертикально)");
+		case FillDirection::TopToBottom: return UI::Tr("Top -> Bottom (Vertical)", "Сверху -> вниз (вертикально)");
+		case FillDirection::VerticalCenterOut: return UI::Tr("Vertical Center-Out", "От центра вверх и вниз");
 		}
-		return "Left -> Right";
+		return UI::Tr("Left -> Right", "Слева -> направо");
 	}
 
 	const char* BarShapeName(BarShape a_shape)
 	{
 		switch (a_shape) {
-		case BarShape::Rounded: return "Rounded";
-		case BarShape::Skewed: return "Skewed";
-		case BarShape::Sharp: return "Sharp";
-		case BarShape::Segmented: return "Segmented";
-		case BarShape::Chevron: return "Chevron (Tapered)";
-		case BarShape::RadialRing: return "Radial Ring (360)";
-		case BarShape::RadialArc: return "Radial Arc (240)";
+		case BarShape::Rounded: return UI::Tr("Rounded", "Скруглённая");
+		case BarShape::Skewed: return UI::Tr("Skewed", "Скошенная");
+		case BarShape::Sharp: return UI::Tr("Sharp", "Прямоугольная");
+		case BarShape::Segmented: return UI::Tr("Segmented", "Сегменты");
+		case BarShape::Chevron: return UI::Tr("Chevron (Tapered)", "Шеврон (сужение)");
+		case BarShape::RadialRing: return UI::Tr("Radial Ring (360)", "Кольцо (360)");
+		case BarShape::RadialArc: return UI::Tr("Radial Arc (240)", "Дуга (240)");
+		case BarShape::Pill: return UI::Tr("Pill (Capsule)", "Капсула");
+		case BarShape::Beveled: return UI::Tr("Beveled Corners", "Срезанные углы");
+		case BarShape::Dots: return UI::Tr("Dots / Pips", "Точки");
+		case BarShape::Line: return UI::Tr("Thin Glow Line", "Тонкая светящаяся линия");
+		case BarShape::Ornate: return UI::Tr("Ornate Frame", "Узорная рамка");
+		case BarShape::Orb: return UI::Tr("Orb (Globe)", "Сфера");
+		default: break;
 		}
-		return "Rounded";
+		return UI::Tr("Rounded", "Скруглённая");
+	}
+
+	const char* GradientModeName(GradientMode a_mode)
+	{
+		switch (a_mode) {
+		case GradientMode::Axis: return UI::Tr("Along the bar", "Вдоль полосы");
+		case GradientMode::Solid: return UI::Tr("Solid colour", "Один цвет");
+		case GradientMode::Cross: return UI::Tr("Top -> bottom (tube)", "Сверху вниз (трубка)");
+		case GradientMode::ThreeStop: return UI::Tr("Three colours", "Три цвета");
+		case GradientMode::ByValue: return UI::Tr("Shift with value", "Меняется со значением");
+		default: break;
+		}
+		return UI::Tr("Along the bar", "Вдоль полосы");
 	}
 
 	const char* TextLayoutName(TextLayout a_layout)
 	{
 		switch (a_layout) {
-		case TextLayout::None: return "Hidden";
-		case TextLayout::InsideCenter: return "Inside Center";
-		case TextLayout::InsideSplit: return "Inside Split";
-		case TextLayout::Above: return "Above Bar";
-		case TextLayout::Below: return "Below Bar";
-		case TextLayout::Left: return "Left of Bar";
-		case TextLayout::Right: return "Right of Bar";
+		case TextLayout::None: return UI::Tr("Hidden", "Скрыт");
+		case TextLayout::InsideCenter: return UI::Tr("Inside Center", "Внутри по центру");
+		case TextLayout::InsideSplit: return UI::Tr("Inside Split", "Внутри по краям");
+		case TextLayout::Above: return UI::Tr("Above Bar", "Над полосой");
+		case TextLayout::Below: return UI::Tr("Below Bar", "Под полосой");
+		case TextLayout::Left: return UI::Tr("Left of Bar", "Слева от полосы");
+		case TextLayout::Right: return UI::Tr("Right of Bar", "Справа от полосы");
 		}
-		return "Inside Split";
+		return UI::Tr("Inside Split", "Внутри по краям");
 	}
 
 	const char* VisibilityModeName(VisibilityMode a_mode)
 	{
 		switch (a_mode) {
-		case VisibilityMode::Always: return "Always Visible";
-		case VisibilityMode::InCombat: return "In Combat";
-		case VisibilityMode::WeaponDrawn: return "Weapon Drawn";
-		case VisibilityMode::Sneaking: return "While Sneaking";
-		case VisibilityMode::WhenDamaged: return "Below 100%";
-		case VisibilityMode::HasTarget: return "When Target Valid";
-		case VisibilityMode::HasActiveEffects: return "When Active Effects";
-		case VisibilityMode::InCombatOrDamaged: return "Combat or Damaged";
-		case VisibilityMode::OutOfCombat: return "Out of Combat";
-		case VisibilityMode::BelowThreshold: return "Below Threshold %";
-		case VisibilityMode::AboveThreshold: return "Above Threshold %";
-		case VisibilityMode::Swimming: return "While Swimming";
-		case VisibilityMode::Underwater: return "While Underwater";
-		case VisibilityMode::OnMount: return "While Mounted";
-		case VisibilityMode::HasBoss: return "When Boss Active";
-		case VisibilityMode::HasCompanions: return "When Companions Active";
+		case VisibilityMode::Always: return UI::Tr("Always Visible", "Всегда");
+		case VisibilityMode::InCombat: return UI::Tr("In Combat", "В бою");
+		case VisibilityMode::WeaponDrawn: return UI::Tr("Weapon Drawn", "Оружие обнажено");
+		case VisibilityMode::Sneaking: return UI::Tr("While Sneaking", "В скрытности");
+		case VisibilityMode::WhenDamaged: return UI::Tr("Below 100%", "Ниже 100%");
+		case VisibilityMode::HasTarget: return UI::Tr("When Target Valid", "Есть цель");
+		case VisibilityMode::HasActiveEffects: return UI::Tr("When Active Effects", "Есть активные эффекты");
+		case VisibilityMode::InCombatOrDamaged: return UI::Tr("Combat or Damaged", "В бою или ранен");
+		case VisibilityMode::OutOfCombat: return UI::Tr("Out of Combat", "Вне боя");
+		case VisibilityMode::BelowThreshold: return UI::Tr("Below Threshold %", "Ниже порога %");
+		case VisibilityMode::AboveThreshold: return UI::Tr("Above Threshold %", "Выше порога %");
+		case VisibilityMode::Swimming: return UI::Tr("While Swimming", "Вплавь");
+		case VisibilityMode::Underwater: return UI::Tr("While Underwater", "Под водой");
+		case VisibilityMode::OnMount: return UI::Tr("While Mounted", "Верхом");
+		case VisibilityMode::HasBoss: return UI::Tr("When Boss Active", "Есть босс");
+		case VisibilityMode::HasCompanions: return UI::Tr("When Companions Active", "Есть спутники");
 		}
-		return "Always Visible";
+		return UI::Tr("Always Visible", "Всегда");
 	}
 
 	const char* DisplayModeName(DisplayMode a_mode)
 	{
 		switch (a_mode) {
-		case DisplayMode::TextOnly: return "Text Only";
-		case DisplayMode::IconOnly: return "Icon / Thumbnail Only";
-		case DisplayMode::IconAndText: return "Icon + Text";
-		case DisplayMode::IconTopTextBottom: return "Icon Top / Text Bottom";
-		case DisplayMode::DiamondCross: return "Diamond Cross (Souls)";
+		case DisplayMode::TextOnly: return UI::Tr("Text Only", "Только текст");
+		case DisplayMode::IconOnly: return UI::Tr("Icon / Thumbnail Only", "Только иконка");
+		case DisplayMode::IconAndText: return UI::Tr("Icon + Text", "Иконка + текст");
+		case DisplayMode::IconTopTextBottom: return UI::Tr("Icon Top / Text Bottom", "Иконка сверху, текст снизу");
+		case DisplayMode::DiamondCross: return UI::Tr("Diamond Cross (Souls)", "Ромб (как в Souls)");
+		case DisplayMode::SlotSquares: return UI::Tr("Slot Squares (as quick slots)", "Квадраты (как быстрые слоты)");
 		}
-		return "Icon + Text";
+		return UI::Tr("Icon + Text", "Иконка + текст");
 	}
 
 	const char* EquipSlotTargetName(EquipSlotTarget a_target)
 	{
 		switch (a_target) {
-		case EquipSlotTarget::AllSummary: return "All Equipped Summary";
-		case EquipSlotTarget::RightHand: return "Right Hand";
-		case EquipSlotTarget::LeftHand: return "Left Hand";
-		case EquipSlotTarget::ShoutOrPower: return "Shout / Power";
-		case EquipSlotTarget::Ammo: return "Equipped Ammo";
-		case EquipSlotTarget::LoadoutCross: return "4-Slot Diamond Cross";
+		case EquipSlotTarget::AllSummary: return UI::Tr("All Equipped Summary", "Вся экипировка");
+		case EquipSlotTarget::RightHand: return UI::Tr("Right Hand", "Правая рука");
+		case EquipSlotTarget::LeftHand: return UI::Tr("Left Hand", "Левая рука");
+		case EquipSlotTarget::ShoutOrPower: return UI::Tr("Shout / Power", "Крик / способность");
+		case EquipSlotTarget::Ammo: return UI::Tr("Equipped Ammo", "Боеприпасы");
+		case EquipSlotTarget::LoadoutCross: return UI::Tr("4-Slot Diamond Cross", "Ромб из 4 слотов");
 		}
-		return "All Equipped Summary";
+		return UI::Tr("All Equipped Summary", "Вся экипировка");
 	}
 
 	const char* DataSourceKindName(DataSourceKind a_kind)
 	{
 		switch (a_kind) {
-		case DataSourceKind::TESGlobal: return "TESGlobal Variable (EDID / FormID)";
-		case DataSourceKind::ActorValue: return "ActorValue (Raw)";
-		case DataSourceKind::ActorValuePctOfMax: return "ActorValue (% of Max)";
-		case DataSourceKind::SurvivalPreset: return "Survival Mod Need Preset";
-		case DataSourceKind::ComputedStat: return "Computed Character Stat";
-		case DataSourceKind::InventoryItemCount: return "Inventory Item Count";
+		case DataSourceKind::TESGlobal: return UI::Tr("TESGlobal Variable (EDID / FormID)", "Глобальная переменная (EDID / FormID)");
+		case DataSourceKind::ActorValue: return UI::Tr("ActorValue (Raw)", "ActorValue (как есть)");
+		case DataSourceKind::ActorValuePctOfMax: return UI::Tr("ActorValue (% of Max)", "ActorValue (% от максимума)");
+		case DataSourceKind::SurvivalPreset: return UI::Tr("Survival Mod Need Preset", "Потребность мода выживания");
+		case DataSourceKind::ComputedStat: return UI::Tr("Computed Character Stat", "Вычисляемый стат персонажа");
+		case DataSourceKind::InventoryItemCount: return UI::Tr("Inventory Item Count", "Число предметов в инвентаре");
 		}
-		return "TESGlobal Variable";
+		return UI::Tr("TESGlobal Variable", "Глобальная переменная");
 	}
 
 	const char* SurvivalPresetName(SurvivalPreset a_preset)
 	{
 		switch (a_preset) {
-		case SurvivalPreset::CC_Hunger: return "Survival Mode: Hunger";
-		case SurvivalPreset::CC_Cold: return "Survival Mode: Cold";
-		case SurvivalPreset::CC_Exhaustion: return "Survival Mode: Fatigue";
-		case SurvivalPreset::SunHelm_Hunger: return "SunHelm: Hunger";
-		case SurvivalPreset::SunHelm_Thirst: return "SunHelm: Thirst";
-		case SurvivalPreset::SunHelm_Fatigue: return "SunHelm: Fatigue";
-		case SurvivalPreset::SunHelm_Cold: return "SunHelm: Cold";
-		case SurvivalPreset::Frostfall_Exposure: return "Frostfall: Exposure";
-		case SurvivalPreset::Frostfall_Wetness: return "Frostfall: Wetness";
-		case SurvivalPreset::WarmthRating: return "Warmth Rating";
+		case SurvivalPreset::CC_Hunger: return UI::Tr("Survival Mode: Hunger", "Режим выживания: голод");
+		case SurvivalPreset::CC_Cold: return UI::Tr("Survival Mode: Cold", "Режим выживания: холод");
+		case SurvivalPreset::CC_Exhaustion: return UI::Tr("Survival Mode: Fatigue", "Режим выживания: усталость");
+		case SurvivalPreset::SunHelm_Hunger: return UI::Tr("SunHelm: Hunger", "SunHelm: голод");
+		case SurvivalPreset::SunHelm_Thirst: return UI::Tr("SunHelm: Thirst", "SunHelm: жажда");
+		case SurvivalPreset::SunHelm_Fatigue: return UI::Tr("SunHelm: Fatigue", "SunHelm: усталость");
+		case SurvivalPreset::SunHelm_Cold: return UI::Tr("SunHelm: Cold", "SunHelm: холод");
+		case SurvivalPreset::Frostfall_Exposure: return UI::Tr("Frostfall: Exposure", "Frostfall: переохлаждение");
+		case SurvivalPreset::Frostfall_Wetness: return UI::Tr("Frostfall: Wetness", "Frostfall: намокание");
+		case SurvivalPreset::WarmthRating: return UI::Tr("Warmth Rating", "Рейтинг тепла");
 		}
-		return "Survival Mode: Hunger";
+		return UI::Tr("Survival Mode: Hunger", "Режим выживания: голод");
 	}
 
 	const char* ComputedStatName(ComputedStatKind a_stat)
 	{
 		switch (a_stat) {
-		case ComputedStatKind::EncumbrancePct: return "Carry Encumbrance %";
-		case ComputedStatKind::RightChargePct: return "Right Weapon Charge %";
-		case ComputedStatKind::LeftChargePct: return "Left Weapon Charge %";
-		case ComputedStatKind::ArmorRating: return "Armor Rating";
-		case ComputedStatKind::WarmthRating: return "Warmth Rating";
-		case ComputedStatKind::DragonSouls: return "Dragon Souls";
-		case ComputedStatKind::GoldCount: return "Gold Septims";
-		case ComputedStatKind::AmmoCount: return "Equipped Ammo Count";
-		case ComputedStatKind::XpPct: return "Character Level XP %";
-		case ComputedStatKind::OxygenPct: return "Underwater Breath %";
-		case ComputedStatKind::ActiveBuffCount: return "Active Timed Effects";
-		case ComputedStatKind::SpeedMult: return "Movement Speed %";
-		case ComputedStatKind::CritChance: return "Critical Chance %";
-		case ComputedStatKind::MagicResist: return "Magic Resistance %";
-		case ComputedStatKind::FireResist: return "Fire Resistance %";
-		case ComputedStatKind::FrostResist: return "Frost Resistance %";
-		case ComputedStatKind::ShockResist: return "Shock Resistance %";
-		case ComputedStatKind::PoisonResist: return "Poison Resistance %";
+		case ComputedStatKind::EncumbrancePct: return UI::Tr("Carry Encumbrance %", "Нагрузка %");
+		case ComputedStatKind::RightChargePct: return UI::Tr("Right Weapon Charge %", "Заряд правого оружия %");
+		case ComputedStatKind::LeftChargePct: return UI::Tr("Left Weapon Charge %", "Заряд левого оружия %");
+		case ComputedStatKind::ArmorRating: return UI::Tr("Armor Rating", "Рейтинг брони");
+		case ComputedStatKind::WarmthRating: return UI::Tr("Warmth Rating", "Рейтинг тепла");
+		case ComputedStatKind::DragonSouls: return UI::Tr("Dragon Souls", "Души драконов");
+		case ComputedStatKind::GoldCount: return UI::Tr("Gold Septims", "Золото (септимы)");
+		case ComputedStatKind::AmmoCount: return UI::Tr("Equipped Ammo Count", "Число экипированных стрел");
+		case ComputedStatKind::XpPct: return UI::Tr("Character Level XP %", "Опыт уровня %");
+		case ComputedStatKind::OxygenPct: return UI::Tr("Underwater Breath %", "Воздух под водой %");
+		case ComputedStatKind::ActiveBuffCount: return UI::Tr("Active Timed Effects", "Временные эффекты");
+		case ComputedStatKind::SpeedMult: return UI::Tr("Movement Speed %", "Скорость передвижения %");
+		case ComputedStatKind::CritChance: return UI::Tr("Critical Chance %", "Шанс крита %");
+		case ComputedStatKind::MagicResist: return UI::Tr("Magic Resistance %", "Сопротивление магии %");
+		case ComputedStatKind::FireResist: return UI::Tr("Fire Resistance %", "Сопротивление огню %");
+		case ComputedStatKind::FrostResist: return UI::Tr("Frost Resistance %", "Сопротивление холоду %");
+		case ComputedStatKind::ShockResist: return UI::Tr("Shock Resistance %", "Сопротивление электричеству %");
+		case ComputedStatKind::PoisonResist: return UI::Tr("Poison Resistance %", "Сопротивление ядам %");
 		}
-		return "Armor Rating";
+		return UI::Tr("Armor Rating", "Рейтинг брони");
 	}
 
 	const char* ValueFormatName(ValueFormat a_fmt)
 	{
 		switch (a_fmt) {
-		case ValueFormat::Auto: return "Auto";
-		case ValueFormat::CurrentSlashMax: return "Current / Max";
-		case ValueFormat::CurrentOnly: return "Current Value";
-		case ValueFormat::Percent: return "Percent (%)";
-		case ValueFormat::StageName: return "Stage Label Only";
-		case ValueFormat::StageAndPercent: return "Stage + Percent";
-		case ValueFormat::StageAndValue: return "Stage + Value";
+		case ValueFormat::Auto: return UI::Tr("Auto", "Авто");
+		case ValueFormat::CurrentSlashMax: return UI::Tr("Current / Max", "Текущее / макс.");
+		case ValueFormat::CurrentOnly: return UI::Tr("Current Value", "Текущее значение");
+		case ValueFormat::Percent: return UI::Tr("Percent (%)", "Проценты (%)");
+		case ValueFormat::StageName: return UI::Tr("Stage Label Only", "Только стадия");
+		case ValueFormat::StageAndPercent: return UI::Tr("Stage + Percent", "Стадия + проценты");
+		case ValueFormat::StageAndValue: return UI::Tr("Stage + Value", "Стадия + значение");
 		}
-		return "Auto";
+		return UI::Tr("Auto", "Авто");
 	}
 
 	const char* ConditionKindName(ConditionKind a_kind)
 	{
 		switch (a_kind) {
-		case ConditionKind::InCombat: return "Player In Combat";
-		case ConditionKind::WeaponDrawn: return "Weapon / Magic Drawn";
-		case ConditionKind::Sneaking: return "Player Sneaking";
-		case ConditionKind::Swimming: return "Player Swimming";
-		case ConditionKind::Underwater: return "Player Underwater";
-		case ConditionKind::OnMount: return "Player On Mount";
-		case ConditionKind::Sprinting: return "Player Sprinting";
-		case ConditionKind::HasTarget: return "Has Crosshair / Combat Target";
-		case ConditionKind::HasBoss: return "Has Active Boss";
-		case ConditionKind::HasCompanions: return "Has Companions / Summons";
-		case ConditionKind::HasPerk: return "Has Perk (EDID / FormID)";
-		case ConditionKind::HasSpell: return "Knows Spell (EDID / FormID)";
-		case ConditionKind::HasEquippedForm: return "Has Equipped Item/Spell (EDID / FormID)";
-		case ConditionKind::EquippedWeaponCategory: return "Equipped Weapon / Hand Category";
-		case ConditionKind::ActorValueCompare: return "ActorValue Comparison";
-		case ConditionKind::GlobalCompare: return "TESGlobal Comparison";
-		case ConditionKind::HasKeywordOnPlayer: return "Player / Race Has Keyword";
+		case ConditionKind::InCombat: return UI::Tr("Player In Combat", "Игрок в бою");
+		case ConditionKind::WeaponDrawn: return UI::Tr("Weapon / Magic Drawn", "Оружие / магия в руках");
+		case ConditionKind::Sneaking: return UI::Tr("Player Sneaking", "Игрок крадётся");
+		case ConditionKind::Swimming: return UI::Tr("Player Swimming", "Игрок плывёт");
+		case ConditionKind::Underwater: return UI::Tr("Player Underwater", "Игрок под водой");
+		case ConditionKind::OnMount: return UI::Tr("Player On Mount", "Игрок верхом");
+		case ConditionKind::Sprinting: return UI::Tr("Player Sprinting", "Игрок бежит");
+		case ConditionKind::HasTarget: return UI::Tr("Has Crosshair / Combat Target", "Есть цель (прицел / бой)");
+		case ConditionKind::HasBoss: return UI::Tr("Has Active Boss", "Есть босс");
+		case ConditionKind::HasCompanions: return UI::Tr("Has Companions / Summons", "Есть спутники / призванные");
+		case ConditionKind::HasPerk: return UI::Tr("Has Perk (EDID / FormID)", "Есть перк (EDID / FormID)");
+		case ConditionKind::HasSpell: return UI::Tr("Knows Spell (EDID / FormID)", "Знает заклинание (EDID / FormID)");
+		case ConditionKind::HasEquippedForm: return UI::Tr("Has Equipped Item/Spell (EDID / FormID)", "Экипирован предмет / заклинание (EDID / FormID)");
+		case ConditionKind::EquippedWeaponCategory: return UI::Tr("Equipped Weapon / Hand Category", "Тип оружия в руке");
+		case ConditionKind::ActorValueCompare: return UI::Tr("ActorValue Comparison", "Сравнение ActorValue");
+		case ConditionKind::GlobalCompare: return UI::Tr("TESGlobal Comparison", "Сравнение глобальной переменной");
+		case ConditionKind::HasKeywordOnPlayer: return UI::Tr("Player / Race Has Keyword", "У игрока / расы есть ключевое слово");
 		}
-		return "Player In Combat";
+		return UI::Tr("Player In Combat", "Игрок в бою");
 	}
 
 	const char* CompareOpName(CompareOp a_op)
@@ -496,16 +587,16 @@ namespace Elerium::HUD
 	const char* WeaponCategoryName(WeaponCategory a_cat)
 	{
 		switch (a_cat) {
-		case WeaponCategory::AnyMelee: return "Any Melee Weapon";
-		case WeaponCategory::OneHanded: return "One-Handed Weapon";
-		case WeaponCategory::TwoHanded: return "Two-Handed Weapon";
-		case WeaponCategory::BowOrCrossbow: return "Bow or Crossbow";
-		case WeaponCategory::Spell: return "Equipped Spell";
-		case WeaponCategory::Staff: return "Equipped Staff";
-		case WeaponCategory::Shield: return "Equipped Shield";
-		case WeaponCategory::Unarmed: return "Unarmed";
+		case WeaponCategory::AnyMelee: return UI::Tr("Any Melee Weapon", "Любое ближнее оружие");
+		case WeaponCategory::OneHanded: return UI::Tr("One-Handed Weapon", "Одноручное оружие");
+		case WeaponCategory::TwoHanded: return UI::Tr("Two-Handed Weapon", "Двуручное оружие");
+		case WeaponCategory::BowOrCrossbow: return UI::Tr("Bow or Crossbow", "Лук или арбалет");
+		case WeaponCategory::Spell: return UI::Tr("Equipped Spell", "Заклинание");
+		case WeaponCategory::Staff: return UI::Tr("Equipped Staff", "Посох");
+		case WeaponCategory::Shield: return UI::Tr("Equipped Shield", "Щит");
+		case WeaponCategory::Unarmed: return UI::Tr("Unarmed", "Без оружия");
 		}
-		return "Any Melee Weapon";
+		return UI::Tr("Any Melee Weapon", "Любое ближнее оружие");
 	}
 
 	WidgetRect ComputeWidgetRect(
@@ -538,6 +629,60 @@ namespace Elerium::HUD
 		float fx = 0.0f, fy = 0.0f;
 		AnchorPivotFactors(a_w.anchor, fx, fy);
 		return ImVec2(a_topLeft.x + fx * effW - anc.x, a_topLeft.y + fy * effH - anc.y);
+	}
+
+	namespace
+	{
+		int SquareCount(const HudWidgetConfig& a_w)
+		{
+			return a_w.kind == WidgetKind::QuickSlotBar ? std::clamp(a_w.itemOpts.quickCount, 1, 20) : 4;  // hands: L R V + ammo
+		}
+		// the name under a square, in widget units (the renderer sizes its font in pixels)
+		float SquareCaptionH(const HudWidgetConfig& a_w, float a_side)
+		{
+			if (!a_w.itemOpts.showNames) return 0.0f;
+			const float sc = std::clamp(a_w.scale, 0.4f, 3.0f);
+			const float fs = std::clamp(a_side * sc * 0.24f, 9.0f, 18.0f) * std::clamp(a_w.style.fontScale, 0.6f, 1.6f);
+			return (fs + 4.0f) / sc;
+		}
+	}
+
+	bool IsSlotSquares(const HudWidgetConfig& a_w) noexcept
+	{
+		return a_w.kind == WidgetKind::QuickSlotBar ||
+		       ((a_w.kind == WidgetKind::EquipmentSummary || a_w.kind == WidgetKind::EquipSlotWidget) && a_w.itemOpts.displayMode == DisplayMode::SlotSquares);
+	}
+
+	void FitSlotSquares(HudWidgetConfig& a_w)
+	{
+		auto& o = a_w.itemOpts;
+		o.iconSize = std::clamp(o.iconSize, 20.0f, 120.0f);
+		o.slotSpacing = std::max(0.0f, o.slotSpacing);
+		const int   n = SquareCount(a_w);
+		const float s = o.iconSize, c = SquareCaptionH(a_w, s);
+		const float along = n * s + (n - 1) * o.slotSpacing;
+		if (o.vertical) {
+			a_w.width = s;
+			a_w.height = along + n * c;
+		} else {
+			a_w.width = along;
+			a_w.height = s + c;
+		}
+	}
+
+	void SlotSquaresFromBox(HudWidgetConfig& a_w, float a_width, float a_height, bool a_useW, bool a_useH)
+	{
+		auto&       o = a_w.itemOpts;
+		const int   n = SquareCount(a_w);
+		const float g = std::max(0.0f, o.slotSpacing), c = SquareCaptionH(a_w, o.iconSize);
+		const float fromW = o.vertical ? a_width : (a_width - (n - 1) * g) / n;
+		const float fromH = o.vertical ? (a_height - (n - 1) * g) / n - c : a_height - c;
+		float s = o.iconSize;
+		if (a_useW && !a_useH) s = fromW;
+		else if (a_useH && !a_useW) s = fromH;
+		else if (a_useW && a_useH) s = o.vertical ? fromH : fromW;  // a corner: along the row
+		o.iconSize = std::clamp(s, 20.0f, 120.0f);
+		FitSlotSquares(a_w);
 	}
 
 	nlohmann::json WidgetToJson(const HudWidgetConfig& a_w)
@@ -614,6 +759,8 @@ namespace Elerium::HUD
 				{ "skewDeg", RoundFloatJson(a_w.style.skewDeg) },
 				{ "segments", a_w.style.segments },
 				{ "fontScale", RoundFloatJson(a_w.style.fontScale) },
+				{ "textGap", RoundFloatJson(a_w.style.textGap) },
+				{ "textInset", RoundFloatJson(a_w.style.textInset) },
 				{ "showTextShadow", a_w.style.showTextShadow },
 				{ "showValueNumbers", a_w.style.showValueNumbers },
 				{ "showPercent", a_w.style.showPercent },
@@ -626,7 +773,14 @@ namespace Elerium::HUD
 				{ "radialThickness", RoundFloatJson(a_w.style.radialThickness) },
 				{ "radialStartAngleDeg", RoundFloatJson(a_w.style.radialStartAngleDeg) },
 				{ "bgTexturePath", a_w.style.bgTexturePath },
-				{ "frameTexturePath", a_w.style.frameTexturePath }
+				{ "frameTexturePath", a_w.style.frameTexturePath },
+				{ "gradient", static_cast<int>(a_w.style.gradient) },
+				{ "fillColorMid", ColorToJson(a_w.style.fillColorMid) },
+				{ "gloss", a_w.style.gloss },
+				{ "sheen", a_w.style.sheen },
+				{ "glow", a_w.style.glow },
+				{ "leadingEdge", a_w.style.leadingEdge },
+				{ "ticks", a_w.style.ticks }
 			}},
 			{ "dataBinding", {
 				{ "sourceKind", static_cast<int>(a_w.dataBinding.sourceKind) },
@@ -654,7 +808,32 @@ namespace Elerium::HUD
 				{ "showAmmoCount", a_w.itemOpts.showAmmoCount },
 				{ "showSchoolTag", a_w.itemOpts.showSchoolTag },
 				{ "showWeaponType", a_w.itemOpts.showWeaponType },
+				{ "vertical", a_w.itemOpts.vertical },
+				{ "slotSpacing", RoundFloatJson(a_w.itemOpts.slotSpacing) },
+				{ "showKeys", a_w.itemOpts.showKeys },
+				{ "showCounts", a_w.itemOpts.showCounts },
+				{ "showEmpty", a_w.itemOpts.showEmpty },
+				{ "showNames", a_w.itemOpts.showNames },
+				{ "use3DIcons", a_w.itemOpts.use3DIcons },
+				{ "quickFirst", a_w.itemOpts.quickFirst },
+				{ "quickCount", a_w.itemOpts.quickCount },
 				{ "customIconPath", a_w.itemOpts.customIconPath }
+			}},
+			{ "kindOpts", {
+				{ "showName", a_w.kindOpts.showName },
+				{ "showLevel", a_w.kindOpts.showLevel },
+				{ "recolorFriendly", a_w.kindOpts.recolorFriendly },
+				{ "showCooldown", a_w.kindOpts.showCooldown },
+				{ "showStateText", a_w.kindOpts.showStateText },
+				{ "showTime", a_w.kindOpts.showTime },
+				{ "showGold", a_w.kindOpts.showGold },
+				{ "showWeight", a_w.kindOpts.showWeight },
+				{ "showDate", a_w.kindOpts.showDate },
+				{ "maxRows", a_w.kindOpts.maxRows },
+				{ "newestFirst", a_w.kindOpts.newestFirst },
+				{ "showIcons", a_w.kindOpts.showIcons },
+				{ "showSummons", a_w.kindOpts.showSummons },
+				{ "rowSpacing", RoundFloatJson(a_w.kindOpts.rowSpacing) }
 			}},
 			{ "compassOpts", {
 				{ "fovDeg", RoundFloatJson(a_w.compassOpts.fovDeg) },
@@ -669,7 +848,15 @@ namespace Elerium::HUD
 				{ "maxLocationDistance", RoundFloatJson(a_w.compassOpts.maxLocationDistance) },
 				{ "maxEnemyDistance", RoundFloatJson(a_w.compassOpts.maxEnemyDistance) },
 				{ "iconScale", RoundFloatJson(a_w.compassOpts.iconScale) },
-				{ "maxMarkers", a_w.compassOpts.maxMarkers }
+				{ "maxMarkers", a_w.compassOpts.maxMarkers },
+				{ "markerSet", a_w.compassOpts.markerSet },
+				{ "markers", [&]() {
+					nlohmann::json arr = nlohmann::json::array();
+					for (const auto& lk : a_w.compassOpts.looks) {
+						arr.push_back({ { "icon", lk.icon }, { "tint", lk.tint }, { "useTint", lk.useTint }, { "scale", RoundFloatJson(lk.scale) }, { "hidden", lk.hidden } });
+					}
+					return arr;
+				}() }
 			}}
 		};
 	}
@@ -680,7 +867,7 @@ namespace Elerium::HUD
 		if (!a_j.is_object()) return w;
 		w.id = a_j.value("id", "");
 		w.label = a_j.value("label", "Widget");
-		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::ExternalPluginWidget)));
+		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::QuickSlotBar)));
 		w.enabled = a_j.value("enabled", true);
 		w.locked = a_j.value("locked", false);
 		w.zOrder = a_j.value("zOrder", 0);
@@ -691,7 +878,7 @@ namespace Elerium::HUD
 		w.height = std::clamp(a_j.value("height", 18.0f), 6.0f, 2160.0f);
 		w.scale = std::clamp(a_j.value("scale", 1.0f), 0.4f, 3.0f);
 		w.fillDir = static_cast<FillDirection>(std::clamp(a_j.value("fillDir", 0), 0, static_cast<int>(FillDirection::VerticalCenterOut)));
-		w.barShape = static_cast<BarShape>(std::clamp(a_j.value("barShape", 0), 0, static_cast<int>(BarShape::RadialArc)));
+		w.barShape = static_cast<BarShape>(std::clamp(a_j.value("barShape", 0), 0, static_cast<int>(BarShape::COUNT) - 1));
 		w.textLayout = static_cast<TextLayout>(std::clamp(a_j.value("textLayout", 2), 0, static_cast<int>(TextLayout::Right)));
 
 		w.customGlobalEdid = a_j.value("customGlobalEdid", "");
@@ -714,6 +901,7 @@ namespace Elerium::HUD
 			w.visibility.hideInDialogue = v.value("hideInDialogue", true);
 			w.visibility.minOpacity = std::clamp(v.value("minOpacity", 0.0f), 0.0f, 1.0f);
 			w.visibility.maxOpacity = std::clamp(v.value("maxOpacity", 0.95f), 0.0f, 1.0f);
+			w.visibility.maxOpacity = std::max(w.visibility.minOpacity, w.visibility.maxOpacity);
 			w.visibility.fadeInSpeed = std::clamp(v.value("fadeInSpeed", 8.0f), 0.5f, 30.0f);
 			w.visibility.fadeOutSpeed = std::clamp(v.value("fadeOutSpeed", 3.0f), 0.2f, 30.0f);
 			w.visibility.thresholdPct = std::clamp(v.value("thresholdPct", 0.75f), 0.0f, 1.0f);
@@ -751,6 +939,8 @@ namespace Elerium::HUD
 			w.style.skewDeg = std::clamp(s.value("skewDeg", w.style.skewDeg), -25.0f, 25.0f);
 			w.style.segments = std::clamp(s.value("segments", w.style.segments), 2, 40);
 			w.style.fontScale = std::clamp(s.value("fontScale", w.style.fontScale), 0.5f, 2.5f);
+			w.style.textGap = std::clamp(s.value("textGap", -1.0f), -1.0f, 80.0f);
+			w.style.textInset = std::clamp(s.value("textInset", -1.0f), -1.0f, 80.0f);
 			w.style.showTextShadow = s.value("showTextShadow", w.style.showTextShadow);
 			w.style.showValueNumbers = s.value("showValueNumbers", w.style.showValueNumbers);
 			w.style.showPercent = s.value("showPercent", w.style.showPercent);
@@ -764,6 +954,13 @@ namespace Elerium::HUD
 			w.style.radialStartAngleDeg = std::clamp(s.value("radialStartAngleDeg", -90.0f), -360.0f, 360.0f);
 			w.style.bgTexturePath = s.value("bgTexturePath", "");
 			w.style.frameTexturePath = s.value("frameTexturePath", "");
+			w.style.gradient = static_cast<GradientMode>(std::clamp(s.value("gradient", 0), 0, static_cast<int>(GradientMode::COUNT) - 1));
+			w.style.fillColorMid = ColorFromJson(s.value("fillColorMid", nlohmann::json{}), w.style.fillColorMid);
+			w.style.gloss = s.value("gloss", false);
+			w.style.sheen = s.value("sheen", false);
+			w.style.glow = s.value("glow", false);
+			w.style.leadingEdge = s.value("leadingEdge", false);
+			w.style.ticks = s.value("ticks", false);
 		}
 		if (a_j.contains("dataBinding") && a_j["dataBinding"].is_object()) {
 			const auto& b = a_j["dataBinding"];
@@ -795,9 +992,9 @@ namespace Elerium::HUD
 		}
 		if (a_j.contains("itemOpts") && a_j["itemOpts"].is_object()) {
 			const auto& o = a_j["itemOpts"];
-			w.itemOpts.displayMode = static_cast<DisplayMode>(std::clamp(o.value("displayMode", static_cast<int>(w.itemOpts.displayMode)), 0, static_cast<int>(DisplayMode::DiamondCross)));
+			w.itemOpts.displayMode = static_cast<DisplayMode>(std::clamp(o.value("displayMode", static_cast<int>(w.itemOpts.displayMode)), 0, static_cast<int>(DisplayMode::SlotSquares)));
 			w.itemOpts.slotTarget = static_cast<EquipSlotTarget>(std::clamp(o.value("slotTarget", static_cast<int>(w.itemOpts.slotTarget)), 0, static_cast<int>(EquipSlotTarget::LoadoutCross)));
-			w.itemOpts.iconSize = std::clamp(o.value("iconSize", 24.0f), 10.0f, 96.0f);
+			w.itemOpts.iconSize = std::clamp(o.value("iconSize", 24.0f), 10.0f, 120.0f);  // Studio's slot squares go to 120
 			w.itemOpts.horizontalLayout = o.value("horizontalLayout", false);
 			w.itemOpts.showDamage = o.value("showDamage", true);
 			w.itemOpts.showMagickaCost = o.value("showMagickaCost", true);
@@ -806,7 +1003,34 @@ namespace Elerium::HUD
 			w.itemOpts.showAmmoCount = o.value("showAmmoCount", true);
 			w.itemOpts.showSchoolTag = o.value("showSchoolTag", true);
 			w.itemOpts.showWeaponType = o.value("showWeaponType", false);
+			w.itemOpts.vertical = o.value("vertical", false);
+			w.itemOpts.slotSpacing = std::clamp(o.value("slotSpacing", 4.0f), 0.0f, 40.0f);
+			w.itemOpts.showKeys = o.value("showKeys", true);
+			w.itemOpts.showCounts = o.value("showCounts", true);
+			w.itemOpts.showEmpty = o.value("showEmpty", true);
+			w.itemOpts.showNames = o.value("showNames", false);
+			w.itemOpts.use3DIcons = o.value("use3DIcons", true);
+			w.itemOpts.quickFirst = std::clamp(o.value("quickFirst", 0), 0, 19);
+			w.itemOpts.quickCount = std::clamp(o.value("quickCount", 10), 1, 20);
 			w.itemOpts.customIconPath = o.value("customIconPath", "");
+		}
+		if (a_j.contains("kindOpts") && a_j["kindOpts"].is_object()) {
+			const auto& k = a_j["kindOpts"];
+			auto& o = w.kindOpts;
+			o.showName = k.value("showName", true);
+			o.showLevel = k.value("showLevel", true);
+			o.recolorFriendly = k.value("recolorFriendly", true);
+			o.showCooldown = k.value("showCooldown", true);
+			o.showStateText = k.value("showStateText", true);
+			o.showTime = k.value("showTime", true);
+			o.showGold = k.value("showGold", true);
+			o.showWeight = k.value("showWeight", true);
+			o.showDate = k.value("showDate", true);
+			o.maxRows = std::clamp(k.value("maxRows", 0), 0, 20);
+			o.newestFirst = k.value("newestFirst", true);
+			o.showIcons = k.value("showIcons", true);
+			o.showSummons = k.value("showSummons", true);
+			o.rowSpacing = std::clamp(k.value("rowSpacing", -1.0f), -1.0f, 40.0f);
 		}
 		if (a_j.contains("compassOpts") && a_j["compassOpts"].is_object()) {
 			const auto& c = a_j["compassOpts"];
@@ -823,6 +1047,24 @@ namespace Elerium::HUD
 			w.compassOpts.maxEnemyDistance = std::clamp(c.value("maxEnemyDistance", w.compassOpts.maxEnemyDistance), 400.0f, 8000.0f);
 			w.compassOpts.iconScale = std::clamp(c.value("iconScale", w.compassOpts.iconScale), 0.5f, 2.5f);
 			w.compassOpts.maxMarkers = std::clamp(c.value("maxMarkers", w.compassOpts.maxMarkers), 4, 64);
+			if (c.contains("markerSet") && c["markerSet"].is_string()) w.compassOpts.markerSet = c["markerSet"].get<std::string>();
+			if (c.contains("markers") && c["markers"].is_array()) {
+				const auto& arr = c["markers"];
+				for (std::size_t i = 0; i < arr.size() && i < w.compassOpts.looks.size(); ++i) {
+					const auto& m = arr[i];
+					if (!m.is_object()) continue;
+					auto& lk = w.compassOpts.looks[i];
+					if (m.contains("icon") && m["icon"].is_string()) lk.icon = m["icon"].get<std::string>();
+					if (m.contains("tint") && m["tint"].is_array() && m["tint"].size() == 4) {
+						for (std::size_t k = 0; k < 4; ++k) {
+							if (m["tint"][k].is_number()) lk.tint[k] = std::clamp(m["tint"][k].get<float>(), 0.0f, 1.0f);
+						}
+					}
+					if (m.contains("useTint") && m["useTint"].is_boolean()) lk.useTint = m["useTint"].get<bool>();
+					if (m.contains("scale") && m["scale"].is_number()) lk.scale = std::clamp(m["scale"].get<float>(), 0.3f, 3.0f);
+					if (m.contains("hidden") && m["hidden"].is_boolean()) lk.hidden = m["hidden"].get<bool>();
+				}
+			}
 		}
 		return w;
 	}
@@ -833,7 +1075,7 @@ namespace Elerium::HUD
 		for (const auto& w : a_p.widgets) {
 			arr.push_back(WidgetToJson(w));
 		}
-		return {
+		nlohmann::json out = {
 			{ "format", "EleriumUI-Preset" },
 			{ "version", 3 },
 			{ "name", a_p.name },
@@ -851,11 +1093,114 @@ namespace Elerium::HUD
 				{ "hideStealth", a_p.vanillaHud.hideStealth },
 				{ "hideCrosshair", a_p.vanillaHud.hideCrosshair },
 				{ "hideEnemyHealth", a_p.vanillaHud.hideEnemyHealth },
-				{ "hideChargeMeters", a_p.vanillaHud.hideChargeMeters }
+				{ "hideChargeMeters", a_p.vanillaHud.hideChargeMeters },
+				{ "hideActivatePrompt", a_p.vanillaHud.hideActivatePrompt },
+				{ "hideSubtitles", a_p.vanillaHud.hideSubtitles },
+				{ "hideNotifications", a_p.vanillaHud.hideNotifications },
+				{ "hideQuestUpdates", a_p.vanillaHud.hideQuestUpdates },
+				{ "hideLevelMeter", a_p.vanillaHud.hideLevelMeter },
+				{ "hideLocationName", a_p.vanillaHud.hideLocationName },
+				{ "hideArrowCount", a_p.vanillaHud.hideArrowCount },
+				{ "hideQuestMarker", a_p.vanillaHud.hideQuestMarker },
+				{ "hideTutorials", a_p.vanillaHud.hideTutorials },
+				{ "hiddenExternal", a_p.vanillaHud.hiddenExternal },
+				{ "movedExternal", [&] {
+					 nlohmann::json arr = nlohmann::json::array();
+					 for (const auto& t : a_p.vanillaHud.movedExternal) arr.push_back({ { "key", t.key }, { "x", t.x }, { "y", t.y }, { "scale", t.scale } });
+					 return arr;
+				 }() }
 			}},
 			{ "worldHud", WorldHudToJson(a_p.worldHud) },
+			{ "tweenMenu", TweenLayoutToJson(a_p.tween) },
+			{ "sleepWait", SleepWaitLayoutToJson(a_p.sleepWait) },
 			{ "widgets", std::move(arr) }
 		};
+		if (a_p.stock) out["stock"] = true;
+		if (!a_p.basedOn.empty()) out["basedOn"] = a_p.basedOn;
+		return out;
+	}
+
+	nlohmann::json TweenLayoutToJson(const TweenLayout& a_t)
+	{
+		nlohmann::json entries = nlohmann::json::array();
+		for (const auto& e : a_t.entries) {
+			entries.push_back({ { "id", e.id }, { "category", e.category }, { "order", e.order }, { "hidden", e.hidden } });
+		}
+		return {
+			{ "style", a_t.style == 1 ? "column" : "cross" },
+			{ "scale", a_t.scale },
+			{ "offsetX", a_t.offsetX },
+			{ "offsetY", a_t.offsetY },
+			{ "spread", a_t.spread },
+			{ "names", { { "top", a_t.names[0] }, { "left", a_t.names[1] }, { "right", a_t.names[2] }, { "bottom", a_t.names[3] } } },
+			{ "entries", std::move(entries) }
+		};
+	}
+
+	nlohmann::json SleepWaitLayoutToJson(const SleepWaitLayout& a_s)
+	{
+		static constexpr const char* kStyles[4] = { "band", "dial24", "dial12", "compact" };
+		return {
+			{ "style", kStyles[std::clamp(a_s.style, 0, 3)] },
+			{ "scale", a_s.scale },
+			{ "offsetX", a_s.offsetX },
+			{ "offsetY", a_s.offsetY },
+			{ "showDate", a_s.showDate },
+			{ "showQuick", a_s.showQuick },
+			{ "showEnd", a_s.showEnd },
+			{ "dayNight", a_s.dayNight },
+			{ "allNumbers", a_s.allNumbers },
+			{ "timeFormat", a_s.timeFormat == 1 ? "24h" : a_s.timeFormat == 2 ? "12h" : "auto" }
+		};
+	}
+
+	SleepWaitLayout SleepWaitLayoutFromJson(const nlohmann::json& a_j)
+	{
+		SleepWaitLayout s;
+		if (!a_j.is_object()) return s;
+		const auto st = a_j.value("style", std::string("band"));
+		s.style = st == "dial24" ? 1 : st == "dial12" ? 2 : st == "compact" ? 3 : 0;
+		s.scale = std::clamp(a_j.value("scale", 1.0f), 0.5f, 2.0f);
+		s.offsetX = std::clamp(a_j.value("offsetX", 0.0f), -0.45f, 0.45f);
+		s.offsetY = std::clamp(a_j.value("offsetY", 0.0f), -0.45f, 0.45f);
+		s.showDate = a_j.value("showDate", true);
+		s.showQuick = a_j.value("showQuick", true);
+		s.showEnd = a_j.value("showEnd", true);
+		s.dayNight = a_j.value("dayNight", true);
+		s.allNumbers = a_j.value("allNumbers", false);
+		{
+			const auto tf = a_j.value("timeFormat", std::string("auto"));
+			s.timeFormat = tf == "24h" ? 1 : tf == "12h" ? 2 : 0;
+		}
+		return s;
+	}
+
+	TweenLayout TweenLayoutFromJson(const nlohmann::json& a_j)
+	{
+		TweenLayout t;
+		if (!a_j.is_object()) return t;
+		t.style = a_j.value("style", std::string("cross")) == "column" ? 1 : 0;
+		t.scale = std::clamp(a_j.value("scale", 1.0f), 0.5f, 2.0f);
+		t.offsetX = std::clamp(a_j.value("offsetX", 0.0f), -0.45f, 0.45f);
+		t.offsetY = std::clamp(a_j.value("offsetY", 0.0f), -0.45f, 0.45f);
+		t.spread = std::clamp(a_j.value("spread", 1.0f), 0.5f, 1.8f);
+		if (a_j.contains("names") && a_j["names"].is_object()) {
+			const auto& n = a_j["names"];
+			const char* keys[4] = { "top", "left", "right", "bottom" };
+			for (int i = 0; i < 4; ++i) t.names[static_cast<std::size_t>(i)] = n.value(keys[i], std::string{});
+		}
+		if (a_j.contains("entries") && a_j["entries"].is_array()) {
+			for (const auto& e : a_j["entries"]) {
+				if (!e.is_object() || !e.contains("id") || !e["id"].is_string()) continue;
+				TweenEntryConfig c;
+				c.id = e["id"].get<std::string>();
+				c.category = std::clamp(e.value("category", 0), 0, 3);
+				c.order = e.value("order", 0);
+				c.hidden = e.value("hidden", false);
+				t.entries.push_back(std::move(c));
+			}
+		}
+		return t;
 	}
 
 	HudPreset PresetFromJson(const nlohmann::json& a_j, std::string_view a_fallbackName)
@@ -867,6 +1212,8 @@ namespace Elerium::HUD
 		p.author = a_j.value("author", "User");
 		p.savedAt = a_j.value("savedAt", "");
 		p.activeSkin = a_j.value("activeSkin", "EleriumObsidian");
+		p.stock = a_j.value("stock", false);
+		p.basedOn = a_j.value("basedOn", "");
 		p.safeZoneMarginX = std::clamp(a_j.value("safeZoneMarginX", 0.0f), 0.0f, 0.35f);
 		p.safeZoneMarginY = std::clamp(a_j.value("safeZoneMarginY", 0.0f), 0.0f, 0.35f);
 
@@ -881,9 +1228,40 @@ namespace Elerium::HUD
 			p.vanillaHud.hideCrosshair = v.value("hideCrosshair", false);
 			p.vanillaHud.hideEnemyHealth = v.value("hideEnemyHealth", false);
 			p.vanillaHud.hideChargeMeters = v.value("hideChargeMeters", false);
+			p.vanillaHud.hideActivatePrompt = v.value("hideActivatePrompt", false);
+			p.vanillaHud.hideSubtitles = v.value("hideSubtitles", false);
+			p.vanillaHud.hideNotifications = v.value("hideNotifications", false);
+			p.vanillaHud.hideQuestUpdates = v.value("hideQuestUpdates", false);
+			p.vanillaHud.hideLevelMeter = v.value("hideLevelMeter", false);
+			p.vanillaHud.hideLocationName = v.value("hideLocationName", false);
+			p.vanillaHud.hideArrowCount = v.value("hideArrowCount", false);
+			p.vanillaHud.hideQuestMarker = v.value("hideQuestMarker", false);
+			p.vanillaHud.hideTutorials = v.value("hideTutorials", false);
+			if (v.contains("hiddenExternal") && v["hiddenExternal"].is_array()) {
+				for (const auto& e : v["hiddenExternal"]) {
+					if (e.is_string()) p.vanillaHud.hiddenExternal.push_back(e.get<std::string>());
+				}
+			}
+			if (v.contains("movedExternal") && v["movedExternal"].is_array()) {
+				for (const auto& e : v["movedExternal"]) {
+					if (!e.is_object() || !e.contains("key") || !e["key"].is_string()) continue;
+					ExternalTransform t;
+					t.key = e["key"].get<std::string>();
+					t.x = std::clamp(e.value("x", 0.0f), -1.0f, 1.0f);
+					t.y = std::clamp(e.value("y", 0.0f), -1.0f, 1.0f);
+					t.scale = std::clamp(e.value("scale", 1.0f), 0.2f, 4.0f);
+					p.vanillaHud.movedExternal.push_back(std::move(t));
+				}
+			}
 		}
 		if (a_j.contains("worldHud") && a_j["worldHud"].is_object()) {
 			p.worldHud = WorldHudFromJson(a_j["worldHud"]);
+		}
+		if (a_j.contains("sleepWait") && a_j["sleepWait"].is_object()) {
+			p.sleepWait = SleepWaitLayoutFromJson(a_j["sleepWait"]);
+		}
+		if (a_j.contains("tweenMenu") && a_j["tweenMenu"].is_object()) {
+			p.tween = TweenLayoutFromJson(a_j["tweenMenu"]);
 		}
 		if (a_j.contains("widgets") && a_j["widgets"].is_array()) {
 			for (const auto& wj : a_j["widgets"]) {

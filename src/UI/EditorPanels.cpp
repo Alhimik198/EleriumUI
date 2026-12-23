@@ -1,4 +1,5 @@
 #include "UI/EditorPanels.h"
+#include "UI/Bundles.h"
 #include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
@@ -11,6 +12,7 @@
 #include "UI/Localization.h"
 #include "UI/Theme.h"
 #include "Utils/FormUtils.h"
+#include "UI/WheelCombo.h"
 
 namespace Elerium::UI::EditorPanels
 {
@@ -31,15 +33,15 @@ namespace Elerium::UI::EditorPanels
 		ImGui::TextColored(Theme::kAccent, "%s", Tr("Data Binding Source", "Источник данных виджета"));
 
 		int srcIdx = static_cast<int>(bind.sourceKind);
-		if (ImGui::BeginCombo(Tr("Source Type", "Тип источника"), HUD::DataSourceKindName(bind.sourceKind))) {
+		if (UI::BeginComboW(Tr("Source Type", "Тип источника"), HUD::DataSourceKindName(bind.sourceKind))) {
 			for (int i = 0; i <= static_cast<int>(HUD::DataSourceKind::InventoryItemCount); ++i) {
 				const auto sk = static_cast<HUD::DataSourceKind>(i);
-				if (ImGui::Selectable(HUD::DataSourceKindName(sk), i == srcIdx)) {
+				if (UI::ComboItem(HUD::DataSourceKindName(sk), i == srcIdx)) {
 					bind.sourceKind = sk;
 					a_dirty = true;
 				}
 			}
-			ImGui::EndCombo();
+			UI::EndComboW();
 		}
 
 		if (bind.sourceKind == HUD::DataSourceKind::TESGlobal) {
@@ -85,15 +87,15 @@ namespace Elerium::UI::EditorPanels
 		} else if (bind.sourceKind == HUD::DataSourceKind::ActorValue ||
 		           bind.sourceKind == HUD::DataSourceKind::ActorValuePctOfMax) {
 			const auto cat = Game::DataBindingProvider::GetActorValueCatalog();
-			const char* curName = "Custom ActorValue";
+			const char* curName = Tr("Custom ActorValue", "Свой ActorValue");
 			for (const auto& item : cat) {
-				if (item.id == bind.actorValueId) { curName = item.name; break; }
+				if (item.id == bind.actorValueId) { curName = item.name(); break; }
 			}
-			if (ImGui::BeginCombo(Tr("ActorValue Stat", "Параметр ActorValue"), curName)) {
+			if (UI::BeginComboW(Tr("ActorValue Stat", "Параметр ActorValue"), curName)) {
 				for (const auto& item : cat) {
 					char itemLbl[128];
-					std::snprintf(itemLbl, sizeof(itemLbl), "[%s] %s (%u)", item.category, item.name, item.id);
-					if (ImGui::Selectable(itemLbl, item.id == bind.actorValueId)) {
+					std::snprintf(itemLbl, sizeof(itemLbl), "[%s] %s (%u)", item.category(), item.name(), item.id);
+					if (UI::ComboItem(itemLbl, item.id == bind.actorValueId)) {
 						bind.actorValueId = item.id;
 						bind.minVal = item.defaultMin;
 						bind.maxVal = item.defaultMax;
@@ -102,7 +104,7 @@ namespace Elerium::UI::EditorPanels
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 			int avRaw = static_cast<int>(bind.actorValueId);
 			if (ImGui::InputInt(Tr("ActorValue ID (0..163)", "ID ActorValue (0..163)"), &avRaw)) {
@@ -111,16 +113,16 @@ namespace Elerium::UI::EditorPanels
 			}
 		} else if (bind.sourceKind == HUD::DataSourceKind::SurvivalPreset) {
 			int spIdx = static_cast<int>(bind.survivalPreset);
-			if (ImGui::BeginCombo(Tr("Survival Need", "Параметр выживания"), HUD::SurvivalPresetName(bind.survivalPreset))) {
+			if (UI::BeginComboW(Tr("Survival Need", "Параметр выживания"), HUD::SurvivalPresetName(bind.survivalPreset))) {
 				for (int i = 0; i <= static_cast<int>(HUD::SurvivalPreset::WarmthRating); ++i) {
 					const auto sp = static_cast<HUD::SurvivalPreset>(i);
-					if (ImGui::Selectable(HUD::SurvivalPresetName(sp), i == spIdx)) {
+					if (UI::ComboItem(HUD::SurvivalPresetName(sp), i == spIdx)) {
 						bind.survivalPreset = sp;
 						bind.stages = Game::DataBindingProvider::GetDefaultStagesForSurvival(sp);
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 			if (ImGui::SmallButton(Tr("Populate Default Stages", "Заполнить стадии по умолчанию"))) {
 				bind.stages = Game::DataBindingProvider::GetDefaultStagesForSurvival(bind.survivalPreset);
@@ -128,15 +130,15 @@ namespace Elerium::UI::EditorPanels
 			}
 		} else if (bind.sourceKind == HUD::DataSourceKind::ComputedStat) {
 			int csIdx = static_cast<int>(bind.computedStat);
-			if (ImGui::BeginCombo(Tr("Computed Stat", "Вычисляемый стат"), HUD::ComputedStatName(bind.computedStat))) {
+			if (UI::BeginComboW(Tr("Computed Stat", "Вычисляемый стат"), HUD::ComputedStatName(bind.computedStat))) {
 				for (int i = 0; i <= static_cast<int>(HUD::ComputedStatKind::PoisonResist); ++i) {
 					const auto cs = static_cast<HUD::ComputedStatKind>(i);
-					if (ImGui::Selectable(HUD::ComputedStatName(cs), i == csIdx)) {
+					if (UI::ComboItem(HUD::ComputedStatName(cs), i == csIdx)) {
 						bind.computedStat = cs;
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 		} else if (bind.sourceKind == HUD::DataSourceKind::InventoryItemCount) {
 			a_dirty |= ImGui::InputTextWithHint(Tr("Item EditorID or Mod|Hex", "EditorID или Mod.esp|0xHex"),
@@ -154,15 +156,15 @@ namespace Elerium::UI::EditorPanels
 		a_dirty |= ImGui::Checkbox(Tr("Invert Fill (1 - pct)", "Инвертировать заполнение"), &bind.invertFill);
 
 		int fmtIdx = static_cast<int>(bind.valueFormat);
-		if (ImGui::BeginCombo(Tr("Value Format", "Формат текста"), HUD::ValueFormatName(bind.valueFormat))) {
+		if (UI::BeginComboW(Tr("Value Format", "Формат текста"), HUD::ValueFormatName(bind.valueFormat))) {
 			for (int i = 0; i <= static_cast<int>(HUD::ValueFormat::StageAndValue); ++i) {
 				const auto vf = static_cast<HUD::ValueFormat>(i);
-				if (ImGui::Selectable(HUD::ValueFormatName(vf), i == fmtIdx)) {
+				if (UI::ComboItem(HUD::ValueFormatName(vf), i == fmtIdx)) {
 					bind.valueFormat = vf;
 					a_dirty = true;
 				}
 			}
-			ImGui::EndCombo();
+			UI::EndComboW();
 		}
 
 		if (ImGui::TreeNode(Tr("Threshold Stages & Colors", "Стадии и цвета порогов"))) {
@@ -199,49 +201,299 @@ namespace Elerium::UI::EditorPanels
 		ImGui::Separator();
 		ImGui::TextColored(Theme::kAccent, "%s", Tr("Icons, Thumbnails & Slot Details", "Иконки, миниатюры и детали слотов"));
 
+		if (a_edited.kind == HUD::WidgetKind::QuickSlotBar) {
+			// the quick slot bar: which slots, how big, what is written on them
+			a_dirty |= ImGui::SliderFloat(Tr("Slot size (px)", "Размер слота (px)"), &o.iconSize, 20.0f, 120.0f, "%.0f px");
+			a_dirty |= ImGui::SliderFloat(Tr("Spacing (px)", "Промежуток (px)"), &o.slotSpacing, 0.0f, 30.0f, "%.0f px");
+			int first = o.quickFirst + 1;
+			if (ImGui::SliderInt(Tr("First slot", "Первый слот"), &first, 1, 20)) {
+				o.quickFirst = first - 1;
+				a_dirty = true;
+			}
+			a_dirty |= ImGui::SliderInt(Tr("Slots shown", "Сколько слотов"), &o.quickCount, 1, 20);
+			a_dirty |= ImGui::Checkbox(Tr("Vertical", "Вертикально"), &o.vertical);
+			ImGui::SameLine();
+			a_dirty |= ImGui::Checkbox(Tr("Empty slots", "Пустые слоты"), &o.showEmpty);
+			a_dirty |= ImGui::Checkbox(Tr("Keys", "Клавиши"), &o.showKeys);
+			ImGui::SameLine();
+			a_dirty |= ImGui::Checkbox(Tr("Counts", "Количество"), &o.showCounts);
+			ImGui::SameLine();
+			a_dirty |= ImGui::Checkbox(Tr("Names", "Названия"), &o.showNames);
+			a_dirty |= ImGui::Checkbox(Tr("3D icons", "3D-иконки"), &o.use3DIcons);
+			if (a_dirty) HUD::FitSlotSquares(a_edited);  // the box always hugs the slots
+			ImGui::TextDisabled("%s", Tr("Fill the slots in the inventory (the bar between the hands); keys: right-click a slot there.",
+			                            "Слоты заполняются в инвентаре (полоса между руками); клавиши: ПКМ по слоту там."));
+			return;
+		}
+
+		const bool equip = a_edited.kind == HUD::WidgetKind::EquipSlotWidget || a_edited.kind == HUD::WidgetKind::EquipmentSummary;
+		const bool effects = a_edited.kind == HUD::WidgetKind::ActiveEffectsList;
+
+		// the modes a kind draws differently: the effects list knows text, icons and both
 		int dmIdx = static_cast<int>(o.displayMode);
-		if (ImGui::BeginCombo(Tr("Display Mode", "Режим отображения"), HUD::DisplayModeName(o.displayMode))) {
-			for (int i = 0; i <= static_cast<int>(HUD::DisplayMode::DiamondCross); ++i) {
+		if (UI::BeginComboW(Tr("Display Mode", "Режим отображения"), HUD::DisplayModeName(o.displayMode))) {
+			for (int i = 0; i <= static_cast<int>(HUD::DisplayMode::SlotSquares); ++i) {
 				const auto dm = static_cast<HUD::DisplayMode>(i);
-				if (ImGui::Selectable(HUD::DisplayModeName(dm), i == dmIdx)) {
+				if (effects && dm != HUD::DisplayMode::TextOnly && dm != HUD::DisplayMode::IconOnly && dm != HUD::DisplayMode::IconAndText && i != dmIdx) continue;
+				if (UI::ComboItem(HUD::DisplayModeName(dm), i == dmIdx)) {
 					o.displayMode = dm;
+					// the cross is a display mode; the old "cross" slot would keep it over any other mode
+					if (o.slotTarget == HUD::EquipSlotTarget::LoadoutCross) o.slotTarget = HUD::EquipSlotTarget::AllSummary;
 					a_dirty = true;
 				}
 			}
-			ImGui::EndCombo();
+			UI::EndComboW();
 		}
 
-		if (a_edited.kind == HUD::WidgetKind::EquipSlotWidget || a_edited.kind == HUD::WidgetKind::EquipmentSummary) {
+		if (effects) {
+			a_dirty |= ImGui::SliderFloat(Tr("Icon Size (px)", "Размер иконки (px)"), &o.iconSize, 12.0f, 52.0f, "%.0f px");
+			return;
+		}
+		if (!equip) return;
+
+		const auto dm = o.displayMode;
+		const bool squares = dm == HUD::DisplayMode::SlotSquares;
+		const bool cross = !squares && (dm == HUD::DisplayMode::DiamondCross || o.slotTarget == HUD::EquipSlotTarget::LoadoutCross);
+		const bool iconOnly = !squares && !cross && dm == HUD::DisplayMode::IconOnly;
+		const bool text = !squares && !cross && !iconOnly;  // text only, icon + text, icon above text
+
+		if (!squares && !cross) {
 			int stIdx = static_cast<int>(o.slotTarget);
-			if (ImGui::BeginCombo(Tr("Target Slot", "Отображаемый слот"), HUD::EquipSlotTargetName(o.slotTarget))) {
-				for (int i = 0; i <= static_cast<int>(HUD::EquipSlotTarget::LoadoutCross); ++i) {
+			if (UI::BeginComboW(Tr("Target Slot", "Отображаемый слот"), HUD::EquipSlotTargetName(o.slotTarget))) {
+				// the cross is chosen as the display mode (the slot of that name is kept for old presets)
+				for (int i = 0; i < static_cast<int>(HUD::EquipSlotTarget::LoadoutCross); ++i) {
 					const auto st = static_cast<HUD::EquipSlotTarget>(i);
-					if (ImGui::Selectable(HUD::EquipSlotTargetName(st), i == stIdx)) {
+					if (UI::ComboItem(HUD::EquipSlotTargetName(st), i == stIdx)) {
 						o.slotTarget = st;
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
-			a_dirty |= ImGui::Checkbox(Tr("Horizontal Row Layout", "Горизонтальное расположение"), &o.horizontalLayout);
+			if (o.slotTarget == HUD::EquipSlotTarget::AllSummary) {
+				a_dirty |= ImGui::Checkbox(Tr("Horizontal Row Layout", "Горизонтальное расположение"), &o.horizontalLayout);
+			}
+		}
+		if (squares) {
+			a_dirty |= ImGui::SliderFloat(Tr("Slot size (px)", "Размер слота (px)"), &o.iconSize, 20.0f, 120.0f, "%.0f px");
+			a_dirty |= ImGui::SliderFloat(Tr("Spacing (px)", "Промежуток (px)"), &o.slotSpacing, 0.0f, 30.0f, "%.0f px");
+			a_dirty |= ImGui::Checkbox(Tr("Vertical", "Вертикально"), &o.vertical);
+			ImGui::SameLine();
+			a_dirty |= ImGui::Checkbox(Tr("Hand letters", "Буквы рук"), &o.showKeys);
+			ImGui::SameLine();
+		} else if (dm == HUD::DisplayMode::IconAndText || dm == HUD::DisplayMode::IconTopTextBottom) {
+			a_dirty |= ImGui::SliderFloat(Tr("Icon Size (px)", "Размер иконки (px)"), &o.iconSize, 12.0f, 72.0f, "%.0f px");
+		}
+		if (squares || cross) a_dirty |= ImGui::Checkbox(Tr("Names", "Названия"), &o.showNames);
+		if (dm != HUD::DisplayMode::TextOnly || cross) {
+			a_dirty |= ImGui::InputTextWithHint(Tr("Custom Icon (.png/.dds)", "Своя иконка (.png/.dds)"),
+				"custom_icon.png", &o.customIconPath);
 		}
 
-		a_dirty |= ImGui::SliderFloat(Tr("Icon Size (px)", "Размер иконки (px)"), &o.iconSize, 12.0f, 72.0f, "%.0f px");
-		a_dirty |= ImGui::InputTextWithHint(Tr("Custom Icon (.png/.dds)", "Своя иконка (.png/.dds)"),
-			"custom_icon.png", &o.customIconPath);
-
-		if (a_edited.kind != HUD::WidgetKind::ActiveEffectsList) {
-			a_dirty |= ImGui::Checkbox(Tr("Weapon Damage", "Урон оружия"), &o.showDamage);
+		// what is written about the items: the text modes write it all, the icons only the counts / charge
+		a_dirty |= ImGui::Checkbox(Tr("Enchant Charge Bar", "Полоска заряда"), &o.showChargeBar);
+		ImGui::SameLine();
+		a_dirty |= ImGui::Checkbox(Tr("Ammo Count", "Кол-во стрел"), &o.showAmmoCount);
+		if (squares || text) {
 			ImGui::SameLine();
 			a_dirty |= ImGui::Checkbox(Tr("Spell MP Cost", "Стоимость магии"), &o.showMagickaCost);
-			a_dirty |= ImGui::Checkbox(Tr("Enchant Charge Bar", "Полоска заряда"), &o.showChargeBar);
+		}
+		if (text) {
+			a_dirty |= ImGui::Checkbox(Tr("Weapon Damage", "Урон оружия"), &o.showDamage);
 			ImGui::SameLine();
 			a_dirty |= ImGui::Checkbox(Tr("Active Poison", "Активный яд"), &o.showPoison);
-			a_dirty |= ImGui::Checkbox(Tr("Ammo Count", "Кол-во стрел"), &o.showAmmoCount);
-			ImGui::SameLine();
 			a_dirty |= ImGui::Checkbox(Tr("School Tag", "Школа магии"), &o.showSchoolTag);
+			ImGui::SameLine();
 			a_dirty |= ImGui::Checkbox(Tr("Weapon Type Tag", "Тип оружия"), &o.showWeaponType);
 		}
+		if (a_dirty && HUD::IsSlotSquares(a_edited)) HUD::FitSlotSquares(a_edited);  // the box always hugs the slots
+	}
+
+	namespace
+	{
+		std::filesystem::path IconsDir() { return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI" / "Icons"; }
+
+		std::vector<std::string> ListMarkerSets()
+		{
+			std::vector<std::string> out;
+			std::error_code          ec;
+			const auto               dir = IconsDir() / "compass_sets";
+			if (!std::filesystem::exists(dir, ec)) return out;
+			for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+				if (e.is_directory(ec)) out.push_back(FormUtils::PathToUtf8(e.path().filename()));
+			}
+			std::ranges::sort(out);
+			return out;
+		}
+
+		// Pictures a marker can use: the active set's folder first, then everything under Icons.
+		std::vector<std::string> ListMarkerIcons(const std::string& a_set)
+		{
+			std::vector<std::string> out;
+			std::error_code          ec;
+			const auto               root = IconsDir();
+			if (!std::filesystem::exists(root, ec)) return out;
+			for (auto it = std::filesystem::recursive_directory_iterator(root, ec); it != std::filesystem::recursive_directory_iterator() && out.size() < 400; it.increment(ec)) {
+				if (ec || !it->is_regular_file(ec)) continue;
+				const auto ext = FormUtils::ToLower(FormUtils::PathToUtf8(it->path().extension()));
+				if (ext != ".png" && ext != ".dds") continue;
+				auto rel = FormUtils::PathToUtf8(std::filesystem::relative(it->path(), root, ec));
+				std::ranges::replace(rel, '\\', '/');
+				out.push_back(std::move(rel));
+			}
+			const std::string pref = a_set.empty() || a_set == "*drawn" ? std::string("compass/") : "compass_sets/" + a_set + "/";
+			std::ranges::stable_sort(out, [&](const std::string& a, const std::string& b) {
+				const bool pa = a.starts_with(pref), pb = b.starts_with(pref);
+				return pa != pb ? pa : a < b;
+			});
+			return out;
+		}
+
+		void WriteMarkerSetReadme(const std::filesystem::path& a_dir)
+		{
+			std::ofstream f(a_dir / "README.txt", std::ios::binary);
+			f << "Elerium UI compass marker set\n"
+			     "Put .png (with alpha) or .dds files here, any size (square looks best). Missing ones fall back to the drawn glyphs.\n\n"
+			     "quest.png        main quest target\nquest_misc.png   side / misc objective\nquest_door.png   quest target behind a door\n"
+			     "waypoint.png     your own map marker\nenemy.png        hostile in combat\nenemy_boss.png   boss\n"
+			     "marker_<N>.png   map location of type N (1 city, 2 town, 3 settlement, 4 cave, 5 camp, 6 fort, 7 nordic ruin,\n"
+			     "                 8 dwemer ruin, 9 shipwreck, 10 grove, 11 landmark, 12 dragon lair, 13 farm, 14 wood mill, 15 mine,\n"
+			     "                 16 military camp, 17 doomstone, 18 wheat mill, 19 smelter, 20 stable, 21 imperial tower, 22 clearing,\n"
+			     "                 23 pass, 24 altar, 25 rock, 26 lighthouse, 27 orc stronghold, 28 giant camp, 29 shack, 30 nordic tower,\n"
+			     "                 31 nordic dwelling, 32 docks, 33 shrine, 34 riften castle, 35 windhelm castle, ... 60 standing stone)\n\n"
+			     "Icons from another mod: copy its PNG/DDS files here under these names, or pick any texture per marker in Studio\n"
+			     "(Compass widget > Markers > icon), e.g. textures/mymod/icons/quest.dds.\n";
+		}
+	}
+
+	void RenderCompassMarkersInspector(HUD::HudWidgetConfig& a_edited, bool& a_dirty)
+	{
+		auto& co = a_edited.compassOpts;
+		if (!ImGui::TreeNodeEx(Tr("Markers: icons, colours, sizes", "Метки: иконки, цвета, размеры"), ImGuiTreeNodeFlags_SpanAvailWidth)) return;
+
+		// --- icon set ---
+		static std::vector<std::string> s_sets;
+		static bool                     s_scanned = false;
+		if (!s_scanned) {
+			s_sets = ListMarkerSets();
+			s_scanned = true;
+		}
+		const std::string cur = co.markerSet.empty() ? std::string(Tr("Icons/compass (default)", "Icons/compass (по умолчанию)"))
+		                        : co.markerSet == "*drawn" ? std::string(Tr("Drawn glyphs only", "Только нарисованные значки"))
+		                                                    : co.markerSet;
+		ImGui::SetNextItemWidth(260);
+		if (UI::BeginComboW(Tr("Icon set", "Набор иконок"), cur.c_str())) {
+			if (UI::ComboItem(Tr("Icons/compass (default)", "Icons/compass (по умолчанию)"), co.markerSet.empty())) {
+				co.markerSet.clear();
+				a_dirty = true;
+			}
+			if (UI::ComboItem(Tr("Drawn glyphs only", "Только нарисованные значки"), co.markerSet == "*drawn")) {
+				co.markerSet = "*drawn";
+				a_dirty = true;
+			}
+			for (const auto& s : s_sets) {
+				if (UI::ComboItem(s.c_str(), co.markerSet == s)) {
+					co.markerSet = s;
+					a_dirty = true;
+				}
+			}
+			UI::EndComboW();
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton(Tr("Rescan", "Обновить"))) s_scanned = false;
+		ImGui::SameLine();
+		if (ImGui::SmallButton(Tr("New set...", "Новый набор..."))) ImGui::OpenPopup("##newmarkerset");
+		if (ImGui::BeginPopup("##newmarkerset")) {
+			static std::string s_name = "MyMarkers";
+			ImGui::SetNextItemWidth(200);
+			ImGui::InputText("##setname", &s_name);
+			if (ImGui::Button(Tr("Create folder", "Создать папку"))) {
+				const auto clean = FormUtils::SanitizeFilename(s_name);
+				if (!clean.empty()) {
+					std::error_code ec;
+					const auto      dir = IconsDir() / "compass_sets" / FormUtils::Utf8ToPath(clean);
+					std::filesystem::create_directories(dir, ec);
+					WriteMarkerSetReadme(dir);
+					co.markerSet = clean;
+					a_dirty = true;
+					s_scanned = false;
+				}
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::TextDisabled("%s", Tr("Data/SKSE/Plugins/EleriumUI/Icons/compass_sets/<name>/ - see README.txt there",
+				"Data/SKSE/Plugins/EleriumUI/Icons/compass_sets/<имя>/ - список файлов в README.txt"));
+			ImGui::EndPopup();
+		}
+		ImGui::TextDisabled("%s", Tr("Sets: folders in Icons/compass_sets (yours or from a mod). Per marker below you can also pick any texture.",
+			"Наборы - папки в Icons/compass_sets (свои или из мода). Ниже для каждой метки можно выбрать любую текстуру."));
+
+		// --- per kind ---
+		static constexpr TrPair kMarkerNames[] = { TrP("Main quest", "Главный квест"), TrP("Side quest", "Побочный квест"),
+			TrP("Quest door", "Квест за дверью"), TrP("My waypoint", "Свой маркер"), TrP("Boss", "Босс"), TrP("Enemy", "Враг"),
+			TrP("Location", "Локация"), TrP("Undiscovered", "Неоткрытая") };
+		static std::vector<std::string> s_icons;
+		static std::string              s_iconsFor = "\x01";
+		if (s_iconsFor != co.markerSet) {
+			s_icons = ListMarkerIcons(co.markerSet);
+			s_iconsFor = co.markerSet;
+		}
+		if (ImGui::BeginTable("##markerlooks", 5, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+			ImGui::TableSetupColumn(Tr("Marker", "Метка"));
+			ImGui::TableSetupColumn(Tr("Show", "Показ"));
+			ImGui::TableSetupColumn(Tr("Size", "Размер"));
+			ImGui::TableSetupColumn(Tr("Colour", "Цвет"));
+			ImGui::TableSetupColumn(Tr("Icon", "Иконка"), ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableHeadersRow();
+			for (int i = 0; i < HUD::kMarkerKinds; ++i) {
+				auto& lk = co.looks[static_cast<std::size_t>(i)];
+				ImGui::PushID(i);
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(kMarkerNames[i]());
+				ImGui::TableNextColumn();
+				bool show = !lk.hidden;
+				if (ImGui::Checkbox("##show", &show)) {
+					lk.hidden = !show;
+					a_dirty = true;
+				}
+				ImGui::TableNextColumn();
+				ImGui::SetNextItemWidth(80);
+				a_dirty |= ImGui::SliderFloat("##scale", &lk.scale, 0.4f, 2.5f, "%.2fx");
+				ImGui::TableNextColumn();
+				a_dirty |= ImGui::Checkbox("##tint", &lk.useTint);
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!lk.useTint);
+				a_dirty |= ImGui::ColorEdit4("##tintcol", lk.tint.data(), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+				ImGui::EndDisabled();
+				ImGui::TableNextColumn();
+				ImGui::SetNextItemWidth(-28);
+				a_dirty |= ImGui::InputTextWithHint("##icon", Tr("from the set / drawn", "из набора / нарисованная"), &lk.icon);
+				ImGui::SameLine(0, 2);
+				if (ImGui::Button("...", ImVec2(24, 0))) ImGui::OpenPopup("##pickicon");
+				if (ImGui::BeginPopup("##pickicon")) {
+					if (ImGui::Selectable(Tr("(none: from the set / drawn)", "(нет: из набора / нарисованная)"))) {
+						lk.icon.clear();
+						a_dirty = true;
+					}
+					ImGui::Separator();
+					if (s_icons.empty()) ImGui::TextDisabled("%s", Tr("No PNG/DDS under Icons yet", "В папке Icons пока нет PNG/DDS"));
+					for (const auto& ic : s_icons) {
+						if (ImGui::Selectable(ic.c_str(), lk.icon == ic)) {
+							lk.icon = ic;
+							a_dirty = true;
+						}
+					}
+					ImGui::EndPopup();
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+		if (ImGui::SmallButton(Tr("Reset markers", "Сбросить метки"))) {
+			co.looks = {};
+			a_dirty = true;
+		}
+		ImGui::TreePop();
 	}
 
 	void RenderCompassOptionsInspector(HUD::HudWidgetConfig& a_edited, bool& a_dirty)
@@ -289,7 +541,7 @@ namespace Elerium::UI::EditorPanels
 			Tr("ALL clauses must match (AND)", "ВСЕ условия (И / AND)"),
 			Tr("ANY clause matches (OR)", "ХОТЯ БЫ ОДНО (ИЛИ / OR)")
 		};
-		if (ImGui::Combo(Tr("Logic Operator", "Логика"), &modeIdx, modes, 2)) {
+		if (UI::WheelCombo(Tr("Logic Operator", "Логика"), &modeIdx, modes, 2)) {
 			cg.matchAll = (modeIdx == 0);
 			a_dirty = true;
 		}
@@ -307,15 +559,15 @@ namespace Elerium::UI::EditorPanels
 			a_dirty |= ImGui::Checkbox("NOT", &cl.negate);
 			ImGui::SameLine();
 			ImGui::SetNextItemWidth(210.0f);
-			if (ImGui::BeginCombo("##ckind", HUD::ConditionKindName(cl.kind))) {
+			if (UI::BeginComboW("##ckind", HUD::ConditionKindName(cl.kind))) {
 				for (int k = 0; k <= static_cast<int>(HUD::ConditionKind::HasKeywordOnPlayer); ++k) {
 					const auto ck = static_cast<HUD::ConditionKind>(k);
-					if (ImGui::Selectable(HUD::ConditionKindName(ck), ck == cl.kind)) {
+					if (UI::ComboItem(HUD::ConditionKindName(ck), ck == cl.kind)) {
 						cl.kind = ck;
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 			ImGui::SameLine();
 			if (ImGui::SmallButton("X##delcl")) removeIdx = i;
@@ -328,15 +580,15 @@ namespace Elerium::UI::EditorPanels
 					"Skyrim.esm|0x12F1A or EDID", &cl.formSpec);
 			} else if (cl.kind == HUD::ConditionKind::EquippedWeaponCategory) {
 				ImGui::SetNextItemWidth(190.0f);
-				if (ImGui::BeginCombo(Tr("Weapon / Hand", "Категория оружия"), HUD::WeaponCategoryName(cl.weaponCat))) {
+				if (UI::BeginComboW(Tr("Weapon / Hand", "Категория оружия"), HUD::WeaponCategoryName(cl.weaponCat))) {
 					for (int c = 0; c <= static_cast<int>(HUD::WeaponCategory::Unarmed); ++c) {
 						const auto wc = static_cast<HUD::WeaponCategory>(c);
-						if (ImGui::Selectable(HUD::WeaponCategoryName(wc), wc == cl.weaponCat)) {
+						if (UI::ComboItem(HUD::WeaponCategoryName(wc), wc == cl.weaponCat)) {
 							cl.weaponCat = wc;
 							a_dirty = true;
 						}
 					}
-					ImGui::EndCombo();
+					UI::EndComboW();
 				}
 			} else if (cl.kind == HUD::ConditionKind::ActorValueCompare || cl.kind == HUD::ConditionKind::GlobalCompare) {
 				if (cl.kind == HUD::ConditionKind::GlobalCompare) {
@@ -346,28 +598,28 @@ namespace Elerium::UI::EditorPanels
 					const auto cat = Game::DataBindingProvider::GetActorValueCatalog();
 					const char* avName = "ActorValue";
 					for (const auto& item : cat) {
-						if (item.id == cl.actorValueId) { avName = item.name; break; }
+						if (item.id == cl.actorValueId) { avName = item.name(); break; }
 					}
-					if (ImGui::BeginCombo(Tr("ActorValue", "Параметр AV"), avName)) {
+					if (UI::BeginComboW(Tr("ActorValue", "Параметр AV"), avName)) {
 						for (const auto& item : cat) {
-							if (ImGui::Selectable(item.name, item.id == cl.actorValueId)) {
+							if (UI::ComboItem(item.name(), item.id == cl.actorValueId)) {
 								cl.actorValueId = item.id;
 								a_dirty = true;
 							}
 						}
-						ImGui::EndCombo();
+						UI::EndComboW();
 					}
 				}
 				ImGui::SetNextItemWidth(70.0f);
-				if (ImGui::BeginCombo("##op", HUD::CompareOpName(cl.op))) {
+				if (UI::BeginComboW("##op", HUD::CompareOpName(cl.op))) {
 					for (int o = 0; o <= static_cast<int>(HUD::CompareOp::NotEqual); ++o) {
 						const auto op = static_cast<HUD::CompareOp>(o);
-						if (ImGui::Selectable(HUD::CompareOpName(op), op == cl.op)) {
+						if (UI::ComboItem(HUD::CompareOpName(op), op == cl.op)) {
 							cl.op = op;
 							a_dirty = true;
 						}
 					}
-					ImGui::EndCombo();
+					UI::EndComboW();
 				}
 				ImGui::SameLine();
 				ImGui::SetNextItemWidth(110.0f);
@@ -395,22 +647,31 @@ namespace Elerium::UI::EditorPanels
 		const auto regList = API::EleriumApiServer::GetSingleton()->GetAllRegisteredWidgets();
 		if (!regList.empty()) {
 			const std::string curPreview = std::format("{}::{}", a_edited.externalPlugin, a_edited.externalKey);
-			if (ImGui::BeginCombo(Tr("Registered API Widgets", "Зарегистрированные виджеты SDK"), curPreview.c_str())) {
+			if (UI::BeginComboW(Tr("Registered API Widgets", "Зарегистрированные виджеты SDK"), curPreview.c_str())) {
 				for (const auto& item : regList) {
 					const std::string optLbl = std::format("{}::{} ({})", item.pluginName, item.widgetKey, item.label);
 					const bool selected = FormUtils::IEquals(item.pluginName, a_edited.externalPlugin) &&
 					                      FormUtils::IEquals(item.widgetKey, a_edited.externalKey);
-					if (ImGui::Selectable(optLbl.c_str(), selected)) {
+					if (UI::ComboItem(optLbl.c_str(), selected)) {
 						a_edited.externalPlugin = item.pluginName;
 						a_edited.externalKey = item.widgetKey;
 						a_dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 		}
 		a_dirty |= ImGui::InputTextWithHint(Tr("Plugin Name", "Имя плагина"), "MySKSEPlugin", &a_edited.externalPlugin);
 		a_dirty |= ImGui::InputTextWithHint(Tr("Widget Key", "Ключ виджета"), "arcane_resonance", &a_edited.externalKey);
+	}
+
+	// the next checkbox goes on this line when it fits, else under it (long words, a narrow panel)
+	static void SameLineIfFits(const char* a_label)
+	{
+		const auto& st = ImGui::GetStyle();
+		const float need = ImGui::GetFrameHeight() + st.ItemInnerSpacing.x + ImGui::CalcTextSize(a_label, nullptr, true).x;
+		const float left = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x - ImGui::GetItemRectMax().x - st.ItemSpacing.x;
+		if (need <= left) ImGui::SameLine();
 	}
 
 	void RenderWorldHudTab()
@@ -424,20 +685,21 @@ namespace Elerium::UI::EditorPanels
 		if (ImGui::Button(Tr("Spawn Preview Damage Burst", "Тестовый всплеск урона"))) {
 			Game::CombatTracker::GetSingleton()->SpawnPreviewDamageBurst();
 		}
-		ImGui::SameLine();
-		ImGui::TextDisabled("%s", Tr("(Use Preview mode to inspect 3D bar & popups)", "(Включите Предпросмотр для наглядности)"));
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+		ImGui::TextWrapped("%s", Tr("(Use Preview mode to inspect 3D bar & popups)", "(Включите Предпросмотр для наглядности)"));
+		ImGui::PopStyleColor();
 
 		if (ImGui::CollapsingHeader(Tr("3D Enemy & Ally Health Bars", "3D-шкалы врагов и союзников"), ImGuiTreeNodeFlags_DefaultOpen)) {
 			auto& eb = wh.enemyBars;
 			dirty |= ImGui::Checkbox(Tr("Enable 3D Actor Bars", "Включить 3D-шкалы над NPC"), &eb.enabled);
 			dirty |= ImGui::Checkbox(Tr("Show Hostiles", "Враги"), &eb.showHostiles);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Show Allies", "Союзники"));
 			dirty |= ImGui::Checkbox(Tr("Show Allies", "Союзники"), &eb.showAllies);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Show Neutrals", "Нейтралы"));
 			dirty |= ImGui::Checkbox(Tr("Show Neutrals", "Нейтралы"), &eb.showNeutrals);
 
 			dirty |= ImGui::Checkbox(Tr("Only in Combat or Damaged", "Только в бою или раненые"), &eb.onlyInCombatOrDamaged);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("LOS Visibility Check", "Проверка прямой видимости (LOS)"));
 			dirty |= ImGui::Checkbox(Tr("LOS Visibility Check", "Проверка прямой видимости (LOS)"), &eb.losCheck);
 			dirty |= ImGui::Checkbox(Tr("Always Show Crosshair Target", "Всегда показывать цель под прицелом"), &eb.showCrosshairTarget);
 
@@ -447,48 +709,57 @@ namespace Elerium::UI::EditorPanels
 			if (ImGui::SliderFloat(Tr("Bar Height", "Высота шкалы"), &eb.barHeight, 4.0f, 28.0f, "%.0f px")) { dirty = true; pushUndo = false; }
 			if (ImGui::SliderFloat(Tr("Vertical Offset", "Смещение над головой"), &eb.verticalOffset, -20.0f, 80.0f, "%.0f")) { dirty = true; pushUndo = false; }
 			dirty |= ImGui::Checkbox(Tr("Scale with Distance", "Масштабировать от дистанции"), &eb.scaleWithDistance);
+			if (eb.scaleWithDistance) {
+				if (ImGui::SliderFloat(Tr("Far scale", "Масштаб вдали"), &eb.minScale, 0.3f, 1.0f, "%.2f")) { dirty = true; pushUndo = false; }
+				if (ImGui::SliderFloat(Tr("Near scale", "Масштаб вблизи"), &eb.maxScale, 1.0f, 2.0f, "%.2f")) { dirty = true; pushUndo = false; }
+			}
 			dirty |= ImGui::Checkbox(Tr("Show Name", "Имя"), &eb.showName);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Show Level", "Уровень"));
 			dirty |= ImGui::Checkbox(Tr("Show Level", "Уровень"), &eb.showLevel);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("HP Numbers", "Цифры HP"));
 			dirty |= ImGui::Checkbox(Tr("HP Numbers", "Цифры HP"), &eb.showHpNumbers);
 			dirty |= ImGui::Checkbox(Tr("Magicka / Stamina Sub-Bars", "Полоски магии и запаса сил"), &eb.showSubBars);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Phantom Damage Trail", "Фантом урона"));
 			dirty |= ImGui::Checkbox(Tr("Phantom Damage Trail", "Фантом урона"), &eb.showPhantomTrail);
 
 			int shIdx = static_cast<int>(eb.barShape);
-			if (ImGui::BeginCombo(Tr("3D Bar Shape", "Форма 3D-шкал"), HUD::BarShapeName(eb.barShape))) {
+			if (UI::BeginComboW(Tr("3D Bar Shape", "Форма 3D-шкал"), HUD::BarShapeName(eb.barShape))) {
 				for (int i = 0; i <= static_cast<int>(HUD::BarShape::Chevron); ++i) {
 					const auto sh = static_cast<HUD::BarShape>(i);
-					if (ImGui::Selectable(HUD::BarShapeName(sh), i == shIdx)) {
+					if (UI::ComboItem(HUD::BarShapeName(sh), i == shIdx)) {
 						eb.barShape = sh;
 						dirty = true;
 					}
 				}
-				ImGui::EndCombo();
+				UI::EndComboW();
 			}
 			dirty |= ColorEdit4Row(Tr("Hostile Start", "Враг цвет 1"), eb.hostileStart);
 			dirty |= ColorEdit4Row(Tr("Hostile End", "Враг цвет 2"), eb.hostileEnd);
 			dirty |= ColorEdit4Row(Tr("Ally Start", "Союзник цвет 1"), eb.allyStart);
+			dirty |= ColorEdit4Row(Tr("Ally End", "Союзник цвет 2"), eb.allyEnd);
+			dirty |= ColorEdit4Row(Tr("Neutral Start", "Нейтрал цвет 1"), eb.neutralStart);
+			dirty |= ColorEdit4Row(Tr("Neutral End", "Нейтрал цвет 2"), eb.neutralEnd);
 			dirty |= ColorEdit4Row(Tr("Boss Accent", "Акцент босса"), eb.bossAccent);
+			dirty |= ColorEdit4Row(Tr("Background", "Фон"), eb.bgColor);
+			dirty |= ColorEdit4Row(Tr("Border", "Рамка"), eb.borderColor);
 		}
 
 		if (ImGui::CollapsingHeader(Tr("Floating Damage & Healing Numbers", "Всплывающие цифры урона и лечения"), ImGuiTreeNodeFlags_DefaultOpen)) {
 			auto& fd = wh.floatingDamage;
 			dirty |= ImGui::Checkbox(Tr("Enable Floating Damage", "Включить Floating Damage"), &fd.enabled);
 			dirty |= ImGui::Checkbox(Tr("Player Dealt", "Урон игрока"), &fd.showPlayerDealt);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Player Taken", "Урон по игроку"));
 			dirty |= ImGui::Checkbox(Tr("Player Taken", "Урон по игроку"), &fd.showPlayerTaken);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("NPC vs NPC", "NPC против NPC"));
 			dirty |= ImGui::Checkbox(Tr("NPC vs NPC", "NPC против NPC"), &fd.showNpcVsNpc);
 			dirty |= ImGui::Checkbox(Tr("Show Healing (+HP)", "Показывать лечение"), &fd.showHealing);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Show Blocked", "Блокированный урон"));
 			dirty |= ImGui::Checkbox(Tr("Show Blocked", "Блокированный урон"), &fd.showBlocked);
-			ImGui::SameLine();
+			SameLineIfFits(Tr("Type Icons", "Иконки стихий/типа"));
 			dirty |= ImGui::Checkbox(Tr("Type Icons", "Иконки стихий/типа"), &fd.showTypeIcon);
 
 			if (ImGui::SliderFloat(Tr("DoT Merge Window (s)", "Объединение DoT (сек)"), &fd.aggregateDotSec, 0.0f, 1.0f, "%.2fs")) { dirty = true; pushUndo = false; }
-			if (ImGui::SliderFloat(Tr("Duration (s)", "Длительность (сек)"), &fd.durationSec, 0.4f, 3.0f, "%.2fs")) { dirty = true; pushUndo = false; }
+			if (ImGui::SliderFloat(std::format("{}##fdDur", Tr("Duration (s)", "Длительность (сек)")).c_str(), &fd.durationSec, 0.4f, 3.0f, "%.2fs")) { dirty = true; pushUndo = false; }
 			if (ImGui::SliderFloat(Tr("Number Font Scale", "Размер цифр"), &fd.fontScale, 0.6f, 2.5f, "%.2fx")) { dirty = true; pushUndo = false; }
 			if (ImGui::SliderFloat(Tr("Crit Scale Mult", "Масштаб крита"), &fd.critScaleMul, 1.0f, 2.2f, "%.2fx")) { dirty = true; pushUndo = false; }
 			if (ImGui::SliderFloat(Tr("Launch Speed Y", "Начальная скорость Y"), &fd.initialSpeedY, -280.0f, -20.0f, "%.0f")) { dirty = true; pushUndo = false; }
@@ -515,7 +786,8 @@ namespace Elerium::UI::EditorPanels
 			auto& hm = wh.hitMarker;
 			dirty |= ImGui::Checkbox(Tr("Enable Hit Marker", "Включить маркер попадания"), &hm.enabled);
 			if (ImGui::SliderFloat(Tr("Size (px)", "Размер штрихов"), &hm.size, 4.0f, 26.0f, "%.0f")) { dirty = true; pushUndo = false; }
-			if (ImGui::SliderFloat(Tr("Duration (s)", "Длительность"), &hm.durationSec, 0.06f, 0.6f, "%.2fs")) { dirty = true; pushUndo = false; }
+			if (ImGui::SliderFloat(std::format("{}##hmDur", Tr("Duration (s)", "Длительность")).c_str(), &hm.durationSec, 0.06f, 0.6f, "%.2fs")) { dirty = true; pushUndo = false; }
+			if (ImGui::SliderFloat(Tr("Thickness (px)", "Толщина (px)"), &hm.thickness, 1.0f, 6.0f, "%.1f")) { dirty = true; pushUndo = false; }
 			dirty |= ColorEdit4Row(Tr("Hit Color", "Цвет попадания"), hm.colorNormal);
 			dirty |= ColorEdit4Row(Tr("Crit Hit Color", "Цвет крита"), hm.colorCrit);
 			dirty |= ColorEdit4Row(Tr("Kill Confirm Color", "Цвет добивания"), hm.colorKill);
@@ -528,12 +800,10 @@ namespace Elerium::UI::EditorPanels
 		}
 	}
 
-	void RenderSkinsAndPresetsTab(std::string& a_newPresetName, std::string& a_newSkinName, std::string& a_feedback)
+	void RenderSafeZonePanel()
 	{
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		auto* skinMgr = HUD::SkinManager::GetSingleton();
 		auto  preset = engine->GetPresetCopy();
-
 		ImGui::TextColored(Theme::kAccent, "%s", Tr("Ultrawide (21:9 / 32:9) Safe-Zone Margins", "Отступы безопасной зоны (Ultrawide 21:9 / 32:9)"));
 		float sx = preset.safeZoneMarginX * 100.0f;
 		float sy = preset.safeZoneMarginY * 100.0f;
@@ -551,7 +821,129 @@ namespace Elerium::UI::EditorPanels
 			});
 		}
 
-		ImGui::Separator();
+	}
+
+	void RenderSkinsAndPresetsTab(std::string& a_newPresetName, std::string& a_newSkinName, std::string& a_feedback)
+	{
+		auto* engine = HUD::HudLayoutEngine::GetSingleton();
+		auto* skinMgr = HUD::SkinManager::GetSingleton();
+		auto  preset = engine->GetPresetCopy();
+		const float unit = ImGui::GetFontSize() / 17.5f;
+
+		// --- the preset in use
+		ImGui::PushFont(nullptr, ImGui::GetFontSize() * 1.15f);
+		ImGui::TextColored(Theme::kAccent, "%s", preset.name.c_str());
+		ImGui::PopFont();
+		ImGui::PushTextWrapPos(0.0f);
+		if (preset.stock) {
+			ImGui::TextColored(Theme::kMuted, "%s", Tr("A ready-made preset. The first change makes a copy of it for you; the preset itself stays as it is.",
+				"Готовый пресет. Первая же правка создаст вашу копию, сам пресет останется как был."));
+		} else if (!preset.basedOn.empty()) {
+			ImGui::TextColored(Theme::kMuted, Tr("Yours, made from \"%s\". Changes are saved by themselves.", "Ваш, сделан из «%s». Правки сохраняются сами."), preset.basedOn.c_str());
+		} else {
+			ImGui::TextColored(Theme::kMuted, "%s", Tr("Yours. Changes are saved by themselves.", "Ваш. Правки сохраняются сами."));
+		}
+		ImGui::PopTextWrapPos();
+		if (ImGui::Button(Tr("Save as...", "Сохранить как..."))) {
+			a_newPresetName = preset.stock ? std::string() : preset.name + " 2";
+			ImGui::OpenPopup("##saveas");
+		}
+		if (ImGui::BeginPopup("##saveas")) {
+			if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+			ImGui::SetNextItemWidth(220.0f * unit);
+			const bool enter = ImGui::InputTextWithHint("##presetName", Tr("Preset name...", "Имя пресета..."), &a_newPresetName, ImGuiInputTextFlags_EnterReturnsTrue);
+			ImGui::SameLine();
+			const auto have = engine->ListPresets();
+			const bool taken = std::ranges::any_of(have, [&](const std::string& n) { return FormUtils::IEquals(n, a_newPresetName); });
+			if (ImGui::Button(taken ? Tr("Replace", "Заменить") : Tr("Save", "Сохранить")) || (enter && !taken)) {
+				if (engine->SavePreset(a_newPresetName, a_feedback)) ImGui::CloseCurrentPopup();
+			}
+			if (taken) ImGui::TextColored(Theme::kAmber, "%s", Tr("A preset with this name is there already.", "Пресет с таким именем уже есть."));
+			ImGui::EndPopup();
+		}
+		if (!preset.stock && !preset.basedOn.empty()) {
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("As it was", "Вернуть как было"))) engine->RestoreOriginal(a_feedback);
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Your copy looks again as the ready-made preset. Undo brings your changes back.", "Ваша копия снова станет как готовый пресет. «Отмена» вернёт ваши правки."));
+		}
+		if (!a_feedback.empty()) ImGui::TextColored(Theme::kGood, "%s", a_feedback.c_str());
+
+		// --- every preset
+		ImGui::SeparatorText(Tr("All presets", "Все пресеты"));
+		if (ImGui::BeginChild("PresetList", ImVec2(0.0f, 190.0f * unit), ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeY)) {
+			static std::string s_armed;  // a preset file is gone for good: the second click deletes it
+			auto row = [&](const std::string& name, bool a_stock) {
+				ImGui::PushID(name.c_str());
+				const bool active = FormUtils::IEquals(name, preset.name);
+				ImGui::SetNextItemAllowOverlap();
+				if (ImGui::Selectable(name.c_str(), active) && !active) engine->LoadPreset(name, a_feedback);
+				if (!a_stock && !active) {
+					const char* del = s_armed == name ? Tr("Delete?", "Удалить?") : "x";
+					ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(del).x - 10.0f * unit);
+					if (s_armed == name) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.16f, 0.14f, 1.0f));
+					const bool armed = s_armed == name;
+					const bool hit = ImGui::SmallButton(del);
+					if (armed) ImGui::PopStyleColor();
+					if (!armed && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Delete this preset", "Удалить этот пресет"));
+					if (hit) {
+						if (armed) engine->DeletePreset(name);
+						s_armed = armed ? std::string() : name;
+					} else if (armed && !ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+						s_armed.clear();  // a click anywhere else: not deleted
+					}
+				}
+				ImGui::PopID();
+			};
+			const auto list = engine->ListPresets();
+			std::vector<std::string> own, stock;
+			for (const auto& name : list) (engine->IsStockPreset(name) ? stock : own).push_back(name);
+			if (!own.empty()) {
+				ImGui::TextColored(Theme::kMuted, "%s", Tr("Yours", "Ваши"));
+				for (const auto& n : own) row(n, false);
+			}
+			if (!stock.empty()) {
+				ImGui::TextColored(Theme::kMuted, "%s", Tr("Ready-made", "Готовые"));
+				for (const auto& n : stock) row(n, true);
+			}
+		}
+		ImGui::EndChild();
+		if (ImGui::SmallButton(Tr("Read the folder again", "Перечитать папку"))) {
+			engine->InvalidatePresetList();
+			skinMgr->InvalidateSkinList();
+		}
+
+		// --- other looks
+		if (ImGui::CollapsingHeader(Tr("Ready-made bundles (HUD + window skin)", "Готовые наборы (HUD + скин окон)"), ImGuiTreeNodeFlags_DefaultOpen)) {
+			BundleManager::GetSingleton()->DrawPanel();
+		}
+		if (ImGui::CollapsingHeader(Tr("Only the colours: HUD skins", "Только цвета: скины HUD"))) {
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextColored(Theme::kMuted, "%s", Tr("A skin repaints every widget; their places stay.", "Скин перекрашивает все виджеты, места остаются."));
+			ImGui::PopTextWrapPos();
+			if (ImGui::BeginChild("SkinListBox", ImVec2(0.0f, 150.0f * unit), ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeY)) {
+				for (const auto& sk : skinMgr->ListSkins()) {
+					if (ImGui::Selectable(sk.c_str(), FormUtils::IEquals(sk, preset.activeSkin))) engine->ApplySkinPack(sk, a_feedback);
+				}
+			}
+			ImGui::EndChild();
+			ImGui::SetNextItemWidth(190.0f * unit);
+			ImGui::InputTextWithHint("##skinName", Tr("Skin pack name...", "Имя скина..."), &a_newSkinName);
+			ImGui::SameLine();
+			ImGui::BeginDisabled(a_newSkinName.empty());
+			if (ImGui::Button(Tr("Save Skin", "Сохранить скин"))) skinMgr->SaveSkinFromPreset(a_newSkinName, preset, a_feedback);
+			ImGui::EndDisabled();
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", Tr("The colours the widgets have now, as a skin of your own.", "Нынешние цвета виджетов как ваш собственный скин."));
+		}
+
+		// --- the HUD as a whole
+		if (ImGui::CollapsingHeader(Tr("The whole HUD", "Весь HUD"))) {
+			if (ImGui::Button(Tr("Add the missing widgets (in this skin)", "Добавить недостающие виджеты (в этом скине)"))) engine->AddMissingWidgets(a_feedback);
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("%s", Tr("Compass, target / boss, stealth, effects, hands, quick slots, info, companions, feed - whatever this preset lacks.",
+				                           "Компас, цель / босс, скрытность, эффекты, руки, быстрые слоты, инфо, спутники, лента - всё, чего нет в этом пресете."));
+			}
+			RenderSafeZonePanel();
+		}
 		if (ImGui::CollapsingHeader(Tr("Character & Combat-Build Auto-Profiles", "Авто-профили по персонажу и стилю боя"))) {
 			auto* sw = Game::ProfileAutoSwitcher::GetSingleton();
 			auto  apCfg = sw->GetConfigCopy();
@@ -582,18 +974,18 @@ namespace Elerium::UI::EditorPanels
 					std::string& bound = apCfg.buildPresets[i];
 					const char* preview = bound.empty() ? Tr("(No Auto-Switch)", "(Не переключать)") : bound.c_str();
 					ImGui::PushID(static_cast<int>(i));
-					if (ImGui::BeginCombo(Game::CombatBuildSlotName(slot), preview)) {
-						if (ImGui::Selectable(Tr("(No Auto-Switch)", "(Не переключать)"), bound.empty())) {
+					if (UI::BeginComboW(Game::CombatBuildSlotName(slot), preview)) {
+						if (UI::ComboItem(Tr("(No Auto-Switch)", "(Не переключать)"), bound.empty())) {
 							bound.clear();
 							apChanged = true;
 						}
 						for (const auto& pn : allPresets) {
-							if (ImGui::Selectable(pn.c_str(), FormUtils::IEquals(pn, bound))) {
+							if (UI::ComboItem(pn.c_str(), FormUtils::IEquals(pn, bound))) {
 								bound = pn;
 								apChanged = true;
 							}
 						}
-						ImGui::EndCombo();
+						UI::EndComboW();
 					}
 					ImGui::PopID();
 				}
@@ -602,72 +994,6 @@ namespace Elerium::UI::EditorPanels
 				sw->SetConfig(apCfg);
 			}
 		}
-
-		ImGui::Separator();
-		if (ImGui::CollapsingHeader(Tr("Theme / Skin Packs (Preserve Layout)", "Пакеты скинов (не сбивают позиции)"), ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::SetNextItemWidth(190.0f);
-			ImGui::InputTextWithHint("##skinName", Tr("Skin pack name...", "Имя скина..."), &a_newSkinName);
-			ImGui::SameLine();
-			if (ImGui::Button(Tr("Save Skin", "Сохранить скин"))) {
-				skinMgr->SaveSkinFromPreset(a_newSkinName, preset, a_feedback);
-			}
-			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Refresh##sk", "Обновить##sk"))) {
-				skinMgr->InvalidateSkinList();
-			}
-
-			const auto skins = skinMgr->ListSkins();
-			if (ImGui::BeginChild("SkinListBox", ImVec2(0.0f, 120.0f), true)) {
-				for (const auto& sk : skins) {
-					ImGui::PushID(sk.c_str());
-					const bool active = FormUtils::IEquals(sk, preset.activeSkin);
-					if (active) ImGui::TextColored(Theme::kGood, "* %s", sk.c_str());
-					else ImGui::TextUnformatted(sk.c_str());
-					ImGui::SameLine(230.0f);
-					if (ImGui::SmallButton(Tr("Apply Style", "Применить стиль"))) {
-						engine->ApplySkinPack(sk, a_feedback);
-					}
-					ImGui::PopID();
-				}
-			}
-			ImGui::EndChild();
-		}
-
-		ImGui::Separator();
-		ImGui::TextColored(Theme::kAccent, "%s", Tr("Full Layout Presets (JSON)", "Полные пресеты раскладки (JSON)"));
-		ImGui::SetNextItemWidth(200.0f);
-		ImGui::InputTextWithHint("##presetName", Tr("Preset name...", "Имя пресета..."), &a_newPresetName);
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("Save As", "Сохранить как"))) {
-			engine->SavePreset(a_newPresetName, a_feedback);
-		}
-		ImGui::SameLine();
-		if (ImGui::SmallButton(Tr("Refresh##pr", "Обновить##pr"))) {
-			engine->InvalidatePresetList();
-		}
-		if (!a_feedback.empty()) {
-			ImGui::TextColored(Theme::kGood, "%s", a_feedback.c_str());
-		}
-
-		const auto list = engine->ListPresets();
-		if (ImGui::BeginChild("PresetList", ImVec2(0.0f, 0.0f), true)) {
-			for (const auto& name : list) {
-				ImGui::PushID(name.c_str());
-				const bool active = FormUtils::IEquals(name, preset.name);
-				if (active) ImGui::TextColored(Theme::kGood, "* %s", name.c_str());
-				else ImGui::TextUnformatted(name.c_str());
-				ImGui::SameLine(225.0f);
-				if (ImGui::SmallButton(Tr("Load", "Загрузить"))) {
-					engine->LoadPreset(name, a_feedback);
-				}
-				ImGui::SameLine();
-				if (ImGui::SmallButton(Tr("Delete", "Удалить"))) {
-					engine->DeletePreset(name);
-				}
-				ImGui::PopID();
-			}
-		}
-		ImGui::EndChild();
 	}
 
 	void RenderExternalApiPanel()

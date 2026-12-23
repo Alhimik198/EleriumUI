@@ -1,0 +1,492 @@
+{
+  "name": "BorealGlass",
+  "author": "Elerium Community Pack",
+  "panel": {
+    "panelBg": [
+      0.042,
+      0.075,
+      0.095,
+      0.92
+    ],
+    "paneBg": [
+      0.025,
+      0.048,
+      0.065,
+      0.84
+    ],
+    "frame": [
+      0.32,
+      0.76,
+      0.88,
+      1.0
+    ],
+    "popupTop": [
+      0.075,
+      0.135,
+      0.17,
+      0.96
+    ],
+    "popupBottom": [
+      0.032,
+      0.058,
+      0.078,
+      0.96
+    ],
+    "stageTop": [
+      0.085,
+      0.145,
+      0.18,
+      0.96
+    ],
+    "stageBottom": [
+      0.032,
+      0.058,
+      0.078,
+      0.96
+    ],
+    "worldDim": [
+      0.027,
+      0.049,
+      0.062,
+      0.92
+    ],
+    "worldDimFar": [
+      0.059,
+      0.101,
+      0.126,
+      0.85
+    ]
+  },
+  "text": {
+    "gold": [
+      0.38,
+      0.9,
+      0.96,
+      1.0
+    ],
+    "title": [
+      0.93,
+      0.98,
+      1.0,
+      1.0
+    ],
+    "label": [
+      0.82,
+      0.91,
+      0.94,
+      1.0
+    ],
+    "effect": [
+      0.84,
+      0.96,
+      1.0,
+      1.0
+    ],
+    "desc": [
+      0.7,
+      0.82,
+      0.87,
+      1.0
+    ],
+    "good": [
+      0.42,
+      0.94,
+      0.72,
+      1.0
+    ],
+    "bad": [
+      0.94,
+      0.34,
+      0.42,
+      1.0
+    ],
+    "magicka": [
+      0.42,
+      0.9,
+      1.0,
+      1.0
+    ]
+  },
+  "marks": {
+    "enchanted": [
+      0.46,
+      0.78,
+      1.0,
+      1.0
+    ],
+    "quest": [
+      0.52,
+      0.96,
+      0.88,
+      1.0
+    ],
+    "stolen": [
+      0.94,
+      0.34,
+      0.42,
+      1.0
+    ],
+    "worn": [
+      0.42,
+      0.94,
+      0.72,
+      1.0
+    ],
+    "canDrop": [
+      0.38,
+      0.9,
+      0.96,
+      1.0
+    ]
+  },
+  "cells": {
+    "cellTop": [
+      0.085,
+      0.145,
+      0.18,
+      0.95
+    ],
+    "cellTopHover": [
+      0.13,
+      0.22,
+      0.27,
+      0.96
+    ],
+    "cellBottom": [
+      0.038,
+      0.068,
+      0.088,
+      0.95
+    ],
+    "cellEdge": [
+      0.2,
+      0.46,
+      0.56,
+      0.95
+    ],
+    "cellEdgeHover": [
+      0.44,
+      0.92,
+      0.98,
+      1.0
+    ],
+    "questTop": [
+      0.14,
+      0.42,
+      0.46,
+      1.0
+    ],
+    "questBottom": [
+      0.05,
+      0.18,
+      0.22,
+      1.0
+    ],
+    "questEdge": [
+      0.52,
+      0.96,
+      0.88,
+      1.0
+    ],
+    "magicTop": [
+      0.12,
+      0.26,
+      0.46,
+      1.0
+    ],
+    "magicBottom": [
+      0.04,
+      0.1,
+      0.2,
+      1.0
+    ],
+    "magicEdge": [
+      0.46,
+      0.78,
+      1.0,
+      1.0
+    ]
+  },
+  "slots": {
+    "slotTop": [
+      0.1,
+      0.28,
+      0.36,
+      1.0
+    ],
+    "slotTopHover": [
+      0.15,
+      0.38,
+      0.48,
+      1.0
+    ],
+    "slotBottom": [
+      0.04,
+      0.12,
+      0.16,
+      1.0
+    ],
+    "slotEdge": [
+      0.38,
+      0.86,
+      0.96,
+      1.0
+    ],
+    "emptyTop": [
+      0.085,
+      0.145,
+      0.18,
+      0.95
+    ],
+    "emptyTopHover": [
+      0.13,
+      0.22,
+      0.27,
+      0.96
+    ],
+    "emptyBottom": [
+      0.038,
+      0.068,
+      0.088,
+      0.95
+    ],
+    "emptyEdge": [
+      0.2,
+      0.46,
+      0.56,
+      0.95
+    ],
+    "spellTop": [
+      0.12,
+      0.26,
+      0.46,
+      1.0
+    ],
+    "spellBottom": [
+      0.04,
+      0.1,
+      0.2,
+      1.0
+    ],
+    "spellEdge": [
+      0.46,
+      0.78,
+      1.0,
+      1.0
+    ],
+    "quickBg": [
+      0.025,
+      0.048,
+      0.065,
+      0.84
+    ],
+    "quickEdge": [
+      0.44,
+      0.92,
+      0.98,
+      1.0
+    ],
+    "spellCellTop": [
+      0.085,
+      0.145,
+      0.18,
+      0.95
+    ],
+    "spellCellBottom": [
+      0.038,
+      0.068,
+      0.088,
+      0.95
+    ]
+  },
+  "tabs": {
+    "tabTop": [
+      0.12,
+      0.44,
+      0.54,
+      1.0
+    ],
+    "tabBottom": [
+      0.06,
+      0.22,
+      0.3,
+      1.0
+    ],
+    "tabEdge": [
+      0.46,
+      0.92,
+      0.98,
+      1.0
+    ],
+    "tabIdleTop": [
+      0.09,
+      0.17,
+      0.21,
+      1.0
+    ],
+    "tabIdleBottom": [
+      0.045,
+      0.09,
+      0.115,
+      1.0
+    ],
+    "tabText": [
+      0.95,
+      0.99,
+      1.0,
+      1.0
+    ],
+    "tabIdleText": [
+      0.7,
+      0.82,
+      0.86,
+      1.0
+    ],
+    "select": [
+      0.12,
+      0.44,
+      0.54,
+      1.0
+    ]
+  },
+  "shape": {
+    "cellRounding": 5.0,
+    "slotRounding": 6.0,
+    "panelRounding": 8.0,
+    "borderWidth": 1.2,
+    "glow": 1.25,
+    "gradient": 1.0,
+    "innerShadow": 1.0
+  },
+  "sizes": {
+    "craftCell": 58.0,
+    "craftPicture": 150.0,
+    "magicCell": 1.0,
+    "quickCell": 1.0,
+    "listRow": 1.0
+  },
+  "parts": {
+    "showStats": true,
+    "showFooter": true,
+    "showQuickBar": true,
+    "showHints": true,
+    "showCellCounts": true,
+    "showCompareArrows": true
+  },
+  "tween": {
+    "tweenDim": [
+      0,
+      0,
+      0,
+      0.5
+    ],
+    "tweenEmblem": [
+      0.47,
+      0.805,
+      0.898,
+      0.55
+    ],
+    "tweenEmblemActive": [
+      0.38,
+      0.9,
+      0.96,
+      1
+    ],
+    "tweenFont": 1.0,
+    "tweenGlow": 1.25,
+    "tweenHeaderBg": [
+      0.042,
+      0.075,
+      0.095,
+      0.88
+    ],
+    "tweenHeaderEdge": [
+      0.32,
+      0.76,
+      0.88,
+      0.9
+    ],
+    "tweenOpenTime": 0.15,
+    "tweenOption": [
+      0.7,
+      0.82,
+      0.87,
+      0.55
+    ],
+    "tweenOptionActive": [
+      0.93,
+      0.98,
+      1.0,
+      1
+    ],
+    "tweenPlateBottom": [
+      0.025,
+      0.045,
+      0.057,
+      0.92
+    ],
+    "tweenPlateEdge": [
+      0.42,
+      0.79,
+      0.892,
+      0.85
+    ],
+    "tweenPlateEdgeActive": [
+      0.38,
+      0.9,
+      0.96,
+      1
+    ],
+    "tweenPlateHeight": 52.0,
+    "tweenPlateTip": 14.0,
+    "tweenPlateTop": [
+      0.099,
+      0.131,
+      0.149,
+      0.92
+    ],
+    "tweenPlateWidth": 270.0,
+    "tweenSelectBg": [
+      0.38,
+      0.9,
+      0.96,
+      0.16
+    ],
+    "tweenShowEmblem": true,
+    "tweenShowGold": false,
+    "tweenShowHeader": true,
+    "tweenShowOptions": true,
+    "tweenShowOrnaments": true,
+    "tweenText": [
+      0.82,
+      0.91,
+      0.94,
+      1
+    ],
+    "tweenTextActive": [
+      0.93,
+      0.98,
+      1.0,
+      1
+    ],
+    "tweenUppercase": true,
+    "tweenXpBg": [
+      0.025,
+      0.048,
+      0.065,
+      0.9
+    ],
+    "tweenXpFill": [
+      0.623,
+      0.935,
+      1.0,
+      1
+    ],
+    "tweenXpFillEnd": [
+      0.42,
+      0.9,
+      1.0,
+      1
+    ]
+  }
+}

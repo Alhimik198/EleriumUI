@@ -32,10 +32,12 @@
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <shared_mutex>
 #include <source_location>
 #include <sstream>

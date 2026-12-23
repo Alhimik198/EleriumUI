@@ -1,24 +1,67 @@
 #include "UI/EditorWindow.h"
 #include "Core/Config.h"
-#include "Core/PerfMonitor.h"
 #include "Core/SessionManager.h"
+#include "Game/VanillaHudSuppressor.h"
+#include "HUD/HudCanvasRenderer.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/HudTypes.h"
-#include "HUD/TextureManager.h"
 #include "UI/EditorPanels.h"
 #include "UI/HotkeyManager.h"
 #include "UI/Localization.h"
-#include "UI/OverlayRenderer.h"
+#include "UI/ScreenElements.h"
+#include "UI/SettingsCenter.h"
 #include "UI/Theme.h"
-#include "Utils/KeyCodes.h"
+#include "UI/WheelCombo.h"
+#include "Utils/FormUtils.h"
 
 namespace Elerium::UI
 {
 	namespace
 	{
-		bool ColorEditRow(const char* a_label, ImVec4& a_col)
+		// a size given for the interface scale of 100 %
+		float Px(float a_v) { return a_v * ImGui::GetFontSize() / 17.5f; }
+
+		// Studio's windows keep the place the player gave them until the interface scale or the screen's
+		// size changes: then they are laid out anew (a wider panel would hang over the screen's edge)
+		ImGuiCond g_place = ImGuiCond_FirstUseEver;
+		void UpdatePlacement()
 		{
-			return ImGui::ColorEdit4(a_label, &a_col.x, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_DisplayHex);
+			static float  s_font = 0.0f;
+			static ImVec2 s_disp;
+			const float   font = ImGui::GetFontSize();
+			const ImVec2  disp = ImGui::GetIO().DisplaySize;
+			const bool    changed = s_font > 0.0f && (std::abs(s_font - font) > 0.1f || s_disp.x != disp.x || s_disp.y != disp.y);
+			g_place = changed ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
+			s_font = font;
+			s_disp = disp;
+		}
+
+		constexpr HUD::WidgetKind kKinds[] = {
+			HUD::WidgetKind::HealthBar, HUD::WidgetKind::MagickaBar, HUD::WidgetKind::StaminaBar,
+			HUD::WidgetKind::ShoutCooldown, HUD::WidgetKind::OxygenBar, HUD::WidgetKind::XpProgressBar,
+			HUD::WidgetKind::TargetBar, HUD::WidgetKind::BossBar, HUD::WidgetKind::CompanionBars,
+			HUD::WidgetKind::CompassStrip, HUD::WidgetKind::StealthIndicator,
+			HUD::WidgetKind::EquipmentSummary, HUD::WidgetKind::EquipSlotWidget, HUD::WidgetKind::QuickSlotBar,
+			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed,
+			HUD::WidgetKind::ActorValueBar, HUD::WidgetKind::SurvivalBar, HUD::WidgetKind::WeaponChargeBar,
+			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats, HUD::WidgetKind::ExternalPluginWidget
+		};
+
+		// a button that stays pressed while a_on
+		bool Toggle(const char* a_label, bool a_on, const char* a_tip = nullptr)
+		{
+			if (a_on) Theme::PushActiveButtonStyle();
+			const bool hit = ImGui::Button(a_label);
+			if (a_on) Theme::PopActiveButtonStyle();
+			if (a_tip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", a_tip);
+			return hit;
+		}
+
+		void Wrapped(const ImVec4& a_col, const char* a_text)
+		{
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextColored(a_col, "%s", a_text);
+			ImGui::PopTextWrapPos();
 		}
 	}
 
@@ -30,660 +73,511 @@ namespace Elerium::UI
 
 	void EditorWindow::CancelKeyCaptures()
 	{
-		capturingEditorKey_ = false;
-		capturingHudKey_ = false;
+		SettingsCenter::GetSingleton()->CancelKeyCapture();
+		settingsOpen_ = false;  // Studio closes: opened again, it starts with the canvas
+	}
+
+	// Other mods' HUD elements on Studio's canvas: a dashed frame with "another mod's HUD", dragged
+	// to move it, the wheel over it to scale it. Our own widgets come first under the mouse.
+	void EditorWindow::RenderExternalFrames()
+	{
+		if (!Core::ConfigManager::GetSingleton()->Get().studioOtherHuds) {
+			extDragKey_.clear();
+			return;
+		}
+		auto*       engine = HUD::HudLayoutEngine::GetSingleton();
+		auto*       sup = Game::VanillaHudSuppressor::GetSingleton();
+		const auto  bounds = sup->ExternalBounds();
+		if (bounds.empty()) return;
+		const auto  flags = engine->GetVanillaFlags();
+		const ImVec2 disp = ImGui::GetIO().DisplaySize;
+		auto*       fg = ImGui::GetForegroundDrawList();
+		const ImVec2 m = ImGui::GetIO().MousePos;
+		const bool  free = !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) && !ImGui::IsAnyItemActive() &&
+		                   !HUD::HudCanvasRenderer::GetSingleton()->IsDraggingOwn() && !HUD::HudCanvasRenderer::GetSingleton()->IsOverOwnWidget(m);
+		std::string hovered;
+		for (const auto& [key, b] : bounds) {
+			if (std::ranges::find(flags.hiddenExternal, key) != flags.hiddenExternal.end()) continue;
+			const ImVec2 p0(b.x * disp.x, b.y * disp.y), p1(b.z * disp.x, b.w * disp.y);
+			if (p1.x - p0.x < 4 || p1.y - p0.y < 4 || p1.x - p0.x > disp.x * 1.5f) continue;
+			const bool hov = free && m.x >= p0.x && m.y >= p0.y && m.x <= p1.x && m.y <= p1.y;
+			const bool drag = extDragKey_ == key;
+			if (hov) hovered = key;
+			const ImU32 col = drag || hov ? IM_COL32(255, 170, 60, 255) : IM_COL32(255, 170, 60, 130);
+			// dashed
+			auto dash = [&](ImVec2 a, ImVec2 c) {
+				const float len = std::hypot(c.x - a.x, c.y - a.y);
+				for (float t = 0; t < len; t += 10.0f) {
+					const float t1 = std::min(len, t + 6.0f);
+					fg->AddLine(ImVec2(a.x + (c.x - a.x) * t / len, a.y + (c.y - a.y) * t / len), ImVec2(a.x + (c.x - a.x) * t1 / len, a.y + (c.y - a.y) * t1 / len), col, 1.5f);
+				}
+			};
+			dash(p0, ImVec2(p1.x, p0.y));
+			dash(ImVec2(p1.x, p0.y), p1);
+			dash(p1, ImVec2(p0.x, p1.y));
+			dash(ImVec2(p0.x, p1.y), p0);
+			const std::string tag = std::string(Tr("another mod's HUD: ", "чужой HUD: ")) + key;
+			fg->AddRectFilled(ImVec2(p0.x, p0.y - ImGui::GetFontSize() - 4), ImVec2(p0.x + ImGui::CalcTextSize(tag.c_str()).x + 8, p0.y), IM_COL32(40, 24, 6, 200), 3.0f);
+			fg->AddText(ImVec2(p0.x + 4, p0.y - ImGui::GetFontSize() - 2), col, tag.c_str());
+		}
+		auto edit = [&](const std::string& a_key, auto&& a_fn, bool a_undo) {
+			engine->WithPresetWrite([&](HUD::HudPreset& p) {
+				auto& list = p.vanillaHud.movedExternal;
+				auto  it = std::ranges::find(list, a_key, &HUD::ExternalTransform::key);
+				if (it == list.end()) {
+					list.push_back({ a_key, 0.0f, 0.0f, 1.0f });
+					it = list.end() - 1;
+				}
+				a_fn(*it);
+			}, a_undo);
+		};
+		if (!hovered.empty()) {
+			ImGui::SetTooltip("%s\n%s", (std::string(Tr("Another mod's HUD: ", "Чужой HUD: ")) + hovered).c_str(),
+				Tr("Drag: move.  Wheel: scale.  Exact values, reset: Who draws what, on the left.", "Тащите: сдвинуть.  Колесо: масштаб.  Точные значения, сброс: «Кто что рисует», слева."));
+			if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+				extDragKey_ = hovered;
+				view_ = View::Elements;
+				extDragLast_ = m;
+				edit(hovered, [](HUD::ExternalTransform&) {}, true);  // one undo step for the drag
+			}
+			const float wheel = ImGui::GetIO().MouseWheel;
+			if (wheel != 0.0f) edit(hovered, [&](HUD::ExternalTransform& t) { t.scale = std::clamp(t.scale * (wheel > 0 ? 1.05f : 1.0f / 1.05f), 0.2f, 4.0f); }, true);
+		}
+		if (!extDragKey_.empty()) {
+			if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+				const ImVec2 d(m.x - extDragLast_.x, m.y - extDragLast_.y);
+				if (d.x != 0.0f || d.y != 0.0f) {
+					edit(extDragKey_, [&](HUD::ExternalTransform& t) {
+						t.x = std::clamp(t.x + d.x / disp.x, -1.0f, 1.0f);
+						t.y = std::clamp(t.y + d.y / disp.y, -1.0f, 1.0f);
+					}, false);
+					extDragLast_ = m;
+				}
+			} else {
+				extDragKey_.clear();
+			}
+		}
 	}
 
 	void EditorWindow::Render()
 	{
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
+		auto* canvas = HUD::HudCanvasRenderer::GetSingleton();
+		RenderExternalFrames();
+		UpdatePlacement();
 		if (!ImGui::GetIO().WantTextInput && !HotkeyManager::GetSingleton()->IsCaptureActive()) {
 			const float step = ImGui::GetIO().KeyShift ? 10.0f : 1.0f;
 			if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) engine->NudgeSelectedWidget(-step, 0.0f);
 			if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) engine->NudgeSelectedWidget(step, 0.0f);
 			if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) engine->NudgeSelectedWidget(0.0f, -step);
 			if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) engine->NudgeSelectedWidget(0.0f, step);
+			// Delete: the selected widget goes (Ctrl+Z brings it back)
+			if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) engine->DeleteSelectedWidget();
 		}
 
-		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
-		if (cfg.compactBar) {
-			RenderCompactBar();
-			suppressCanvasDrag_ = ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) || ImGui::IsAnyItemHovered() || ImGui::IsAnyItemActive();
-			return;
-		}
-
-		const ImVec2 disp = ImGui::GetIO().DisplaySize;
-		ImGui::SetNextWindowSizeConstraints(ImVec2(450.0f, 380.0f), ImVec2(std::max(480.0f, disp.x * 0.95f), std::max(420.0f, disp.y * 0.95f)));
-		if (cfg.editorWidth >= 420.0f && cfg.editorHeight >= 360.0f) {
-			const ImVec2 tsz(
-				std::clamp(cfg.editorWidth, 450.0f, std::max(480.0f, disp.x - 16.0f)),
-				std::clamp(cfg.editorHeight, 380.0f, std::max(420.0f, disp.y - 16.0f)));
-			ImGui::SetNextWindowSize(tsz, ImGuiCond_Once);
-		} else {
-			ImGui::SetNextWindowSize(ImVec2(std::min(580.0f, disp.x * 0.44f), std::min(780.0f, disp.y * 0.86f)), ImGuiCond_FirstUseEver);
-		}
-		if (cfg.editorPosX >= 0.0f && cfg.editorPosY >= 0.0f) {
-			const ImVec2 tpos(
-				std::clamp(cfg.editorPosX, 0.0f, std::max(0.0f, disp.x - 140.0f)),
-				std::clamp(cfg.editorPosY, 0.0f, std::max(0.0f, disp.y - 60.0f)));
-			ImGui::SetNextWindowPos(tpos, ImGuiCond_Once);
-		} else {
-			ImGui::SetNextWindowPos(ImVec2(disp.x - 600.0f, 42.0f), ImGuiCond_FirstUseEver);
-		}
-
-		bool open = true;
-		const std::string title = std::format("Elerium UI Studio v{}###EleriumEditorWin", ELERIUM_VERSION_STRING);
-		if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
-			const ImVec2 curPos = ImGui::GetWindowPos();
-			const ImVec2 curSize = ImGui::GetWindowSize();
-			if (!winGeomInit_) {
-				winGeomInit_ = true;
-				lastPosX_ = curPos.x;
-				lastPosY_ = curPos.y;
-				lastW_ = curSize.x;
-				lastH_ = curSize.y;
-			} else {
-				const bool moved =
-					std::abs(curPos.x - lastPosX_) >= 1.0f ||
-					std::abs(curPos.y - lastPosY_) >= 1.0f ||
-					std::abs(curSize.x - lastW_) >= 1.0f ||
-					std::abs(curSize.y - lastH_) >= 1.0f;
-				if (moved) {
-					lastPosX_ = curPos.x;
-					lastPosY_ = curPos.y;
-					lastW_ = curSize.x;
-					lastH_ = curSize.y;
-					winGeomDirty_ = true;
-				}
-				if (winGeomDirty_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-					winGeomDirty_ = false;
-					Core::ConfigManager::GetSingleton()->Update([curPos, curSize](Core::PluginConfig& c) {
-						c.editorPosX = std::max(0.0f, curPos.x);
-						c.editorPosY = std::max(0.0f, curPos.y);
-						c.editorWidth = curSize.x;
-						c.editorHeight = curSize.y;
-					});
-					Core::ConfigManager::GetSingleton()->FlushIfDirty();
-					OverlayRenderer::GetSingleton()->RequestSaveUiIni();
-				}
+		// a click on the canvas: its widget on the right; an empty place: the presets again
+		if (const auto clicked = canvas->TakeClick()) {
+			if (!clicked->empty()) {
+				view_ = View::Widget;
+				listFollow_ = true;
+			} else if (view_ == View::Widget) {
+				view_ = View::Presets;
 			}
+		}
 
-			RenderToolbar();
-			ImGui::Separator();
-
-			if (ImGui::BeginTabBar("EleriumTabs")) {
-				if (ImGui::BeginTabItem(Tr("Widgets & Inspector", "Виджеты и Свойства"))) {
-					RenderWidgetsTab();
-					ImGui::EndTabItem();
-				}
-				if (ImGui::BeginTabItem(Tr("3D World & Damage", "3D-мир и Урон"))) {
-					EditorPanels::RenderWorldHudTab();
-					ImGui::EndTabItem();
-				}
-				if (ImGui::BeginTabItem(Tr("Skins & Presets", "Скины и Пресеты"))) {
-					EditorPanels::RenderSkinsAndPresetsTab(newPresetName_, newSkinName_, presetFeedback_);
-					ImGui::EndTabItem();
-				}
-				if (ImGui::BeginTabItem(Tr("Vanilla HUD", "Ванильный HUD"))) {
-					RenderVanillaHudTab();
-					ImGui::EndTabItem();
-				}
-				if (ImGui::BeginTabItem(Tr("Settings & Perf", "Настройки и FPS"))) {
-					RenderSettingsTab();
-					ImGui::EndTabItem();
-				}
-				ImGui::EndTabBar();
-			}
+		RenderBar();
+		if (!Core::ConfigManager::GetSingleton()->Get().compactBar) {
+			// out of the way while something is dragged under them
+			const bool faded = canvas->IsDraggingOwn() || !extDragKey_.empty();
+			if (faded) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.25f);
+			RenderList();
+			RenderPanel();
+			if (faded) ImGui::PopStyleVar();
+		}
+		if (settingsOpen_) {
+			const ImVec2 disp = ImGui::GetIO().DisplaySize;
+			const ImVec2 size(std::min(Px(860.0f), disp.x * 0.9f), std::min(Px(640.0f), disp.y * 0.85f));
+			SettingsCenter::GetSingleton()->RenderWindow(settingsOpen_, ImVec2((disp.x - size.x) * 0.5f, (disp.y - size.y) * 0.5f), size);
 		}
 		suppressCanvasDrag_ = ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByPopup) ||
+		                      ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) ||
 		                      ImGui::IsAnyItemHovered() || ImGui::IsAnyItemActive();
-		ImGui::End();
-
-		if (!open) {
-			Core::SessionManager::GetSingleton()->CloseEditor();
-		}
 	}
 
-	void EditorWindow::RenderCompactBar()
+	// ------------------------------------------------------------------ the bar on top
+	void EditorWindow::RenderBar()
 	{
+		auto*        session = Core::SessionManager::GetSingleton();
+		auto*        engine = HUD::HudLayoutEngine::GetSingleton();
+		auto*        cm = Core::ConfigManager::GetSingleton();
+		const auto   cfg = cm->Get();
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
-		ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, 12.0f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.0f));
-		if (ImGui::Begin("Elerium Studio Bar###EleriumCompactBar", nullptr,
-				ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse)) {
-			auto* engine = HUD::HudLayoutEngine::GetSingleton();
+		ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, 8.0f), g_place, ImVec2(0.5f, 0.0f));
+		if (ImGui::Begin("###EleriumStudioBar", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar)) {
+			ImGui::AlignTextToFramePadding();
 			ImGui::TextColored(Theme::kAccent, "Elerium UI");
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Elerium UI Studio v%s", ELERIUM_VERSION_STRING);
 			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Expand Studio", "Развернуть студию"))) {
-				Core::ConfigManager::GetSingleton()->Update([](Core::PluginConfig& c) { c.compactBar = false; });
+			if (Toggle(cfg.hudEnabled ? Tr("HUD: on###hud", "HUD: вкл###hud") : Tr("HUD: off###hud", "HUD: выкл###hud"), cfg.hudEnabled,
+					Tr("Elerium's HUD in the game. Off: the game's own HUD.", "HUD Elerium в игре. Выкл: родной HUD игры."))) {
+				session->ToggleHudMaster();
 			}
 			ImGui::SameLine();
-			bool prev = engine->IsPreviewMode();
-			if (prev) Theme::PushActiveButtonStyle();
-			if (ImGui::SmallButton(Tr("Preview", "Предпросмотр"))) {
+			const bool prev = engine->IsPreviewMode();
+			if (Toggle(Tr("Preview", "Предпросмотр"), prev, Tr("Made-up health, a target, a shout... so that every widget has something to show.", "Условные здоровье, цель, крик..., чтобы каждому виджету было что показать."))) {
 				engine->SetPreviewMode(!prev);
 			}
-			if (prev) Theme::PopActiveButtonStyle();
-			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Undo", "Отмена")) && engine->CanUndo()) engine->Undo();
-			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Redo", "Повтор")) && engine->CanRedo()) engine->Redo();
-			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Save", "Сохранить"))) {
-				std::string msg;
-				engine->SavePreset(engine->GetPresetCopy().name, msg);
-				Core::SessionManager::GetSingleton()->SetStatusToast(msg);
+			if (prev) {
+				ImGui::SameLine(0.0f, 2.0f);
+				if (ImGui::ArrowButton("##prvals", ImGuiDir_Down)) ImGui::OpenPopup("##prvalues");
+				if (ImGui::BeginPopup("##prvalues")) {
+					auto ps = engine->GetPreviewState();
+					bool changed = false;
+					ImGui::PushItemWidth(Px(180.0f));
+					changed |= ImGui::SliderFloat(Tr("Health %##prv", "Здоровье %##prv"), &ps.hpPct, 0.0f, 1.0f, "%.2f");
+					changed |= ImGui::SliderFloat(Tr("Magicka %##prv", "Магия %##prv"), &ps.mpPct, 0.0f, 1.0f, "%.2f");
+					changed |= ImGui::SliderFloat(Tr("Stamina %##prv", "Запас сил %##prv"), &ps.spPct, 0.0f, 1.0f, "%.2f");
+					changed |= ImGui::SliderFloat(Tr("Target %##prv", "Цель %##prv"), &ps.targetPct, 0.0f, 1.0f, "%.2f");
+					changed |= ImGui::SliderFloat(Tr("Shout, s##prv", "Крик, с##prv"), &ps.shoutSec, 0.0f, 30.0f, "%.1fs");
+					changed |= ImGui::SliderFloat(Tr("Sneak %##prv", "Скрытность %##prv"), &ps.sneakLevel, 0.0f, 100.0f, "%.0f%%");
+					ImGui::PopItemWidth();
+					changed |= ImGui::Checkbox(Tr("Boss target##prv", "Цель - босс##prv"), &ps.targetBoss);
+					ImGui::SameLine();
+					changed |= ImGui::Checkbox(Tr("Hostile##prv", "Враждебная##prv"), &ps.targetHostile);
+					if (changed) engine->SetPreviewState(ps);
+					ImGui::EndPopup();
+				}
 			}
 			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Close", "Закрыть"))) {
-				Core::SessionManager::GetSingleton()->CloseEditor();
+			ImGui::BeginDisabled(!engine->CanUndo());
+			if (ImGui::Button(Tr("Undo", "Отмена"))) engine->Undo();
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(!engine->CanRedo());
+			if (ImGui::Button(Tr("Redo", "Повтор"))) engine->Redo();
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("+ Widget", "+ Виджет"))) ImGui::OpenPopup("##addwidget");
+			if (ImGui::BeginPopup("##addwidget")) {
+				for (const auto kind : kKinds) {
+					if (ImGui::MenuItem(HUD::WidgetKindTitle(kind))) {
+						engine->AddWidget(kind);
+						view_ = View::Widget;
+						listFollow_ = true;
+					}
+				}
+				ImGui::EndPopup();
+			}
+			ImGui::SameLine();
+			{
+				// the preset in use, and another one in a click
+				const auto pub = engine->GetPublished();
+				const std::string name = pub ? pub->preset.name : std::string();
+				ImGui::SetNextItemWidth(Px(210.0f));
+				if (ImGui::BeginCombo("##barpreset", name.c_str(), ImGuiComboFlags_HeightLarge)) {
+					for (const auto& n : engine->ListPresets()) {
+						if (ImGui::Selectable(n.c_str(), FormUtils::IEquals(n, name)) && !FormUtils::IEquals(n, name)) engine->LoadPreset(n, presetFeedback_);
+					}
+					ImGui::EndCombo();
+				}
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", Tr("The HUD preset", "Пресет HUD"));
+			}
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("Canvas", "Холст"))) ImGui::OpenPopup("##canvasopts");
+			if (ImGui::BeginPopup("##canvasopts")) {
+				bool snap = cfg.snapToGrid, guides = cfg.showGuides, other = cfg.studioOtherHuds, paused = session->IsGamePaused();
+				if (ImGui::Checkbox(Tr("Snap to the grid", "Привязка к сетке"), &snap)) cm->Update([snap](Core::PluginConfig& c) { c.snapToGrid = snap; });
+				if (ImGui::Checkbox(Tr("Alignment guides", "Линии выравнивания"), &guides)) cm->Update([guides](Core::PluginConfig& c) { c.showGuides = guides; });
+				if (ImGui::Checkbox(Tr("Other mods' HUDs on the canvas", "HUD других модов на холсте"), &other)) cm->Update([other](Core::PluginConfig& c) { c.studioOtherHuds = other; });
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Show other mods' HUD elements (SkyUI widgets, HUD menus) on the canvas to move and scale them.",
+					"Показать на холсте элементы HUD других модов (виджеты SkyUI, HUD-меню), чтобы двигать и масштабировать их."));
+				if (ImGui::Checkbox(Tr("The game is paused", "Игра на паузе"), &paused)) session->SetGamePaused(paused);
+				ImGui::EndPopup();
+			}
+			ImGui::SameLine();
+			if (Toggle(Tr("Settings", "Настройки"), settingsOpen_, Tr("Everything besides the HUD: language, inventory, menus, keys...", "Всё, кроме HUD: язык, инвентарь, меню, клавиши..."))) settingsOpen_ = !settingsOpen_;
+			ImGui::SameLine();
+			if (Toggle(Tr("Panels", "Панели"), !cfg.compactBar, Tr("Hide or show the panels on the left and right.", "Спрятать или показать панели слева и справа."))) {
+				cm->Update([on = !cfg.compactBar](Core::PluginConfig& c) { c.compactBar = on; });
+			}
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("Close", "Закрыть"))) session->CloseEditor();
+
+			if (const auto toast = session->GetStatusToast(); !toast.empty()) ImGui::TextColored(Theme::kGood, "%s", toast.c_str());
+
+			// a right click on a widget of the canvas: its menu
+			const bool overWindow = ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow);
+			if (!overWindow && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+				if (const auto id = HUD::HudCanvasRenderer::GetSingleton()->WidgetAt(ImGui::GetIO().MousePos); !id.empty()) {
+					engine->SetSelectedWidgetId(id);
+					view_ = View::Widget;
+					listFollow_ = true;
+					ImGui::OpenPopup("##canvasmenu");
+				}
+			}
+			if (ImGui::BeginPopup("##canvasmenu")) {
+				const auto p = engine->GetPresetCopy();
+				const auto it = std::ranges::find(p.widgets, engine->GetSelectedWidgetId(), &HUD::HudWidgetConfig::id);
+				if (it != p.widgets.end()) RenderWidgetMenu(*it);
+				else ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
 			}
 		}
 		ImGui::End();
 	}
 
-	void EditorWindow::RenderToolbar()
+	// ------------------------------------------------------------------ the list on the left
+	void EditorWindow::RenderList()
 	{
-		auto* session = Core::SessionManager::GetSingleton();
-		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
-
-		bool hudOn = cfg.hudEnabled;
-		if (hudOn) Theme::PushActiveButtonStyle();
-		if (ImGui::SmallButton(hudOn ? Tr("HUD: ON", "HUD: ВКЛ") : Tr("HUD: OFF", "HUD: ВЫКЛ"))) {
-			session->ToggleHudMaster();
-		}
-		if (hudOn) Theme::PopActiveButtonStyle();
-
-		ImGui::SameLine();
-		bool prev = engine->IsPreviewMode();
-		if (prev) Theme::PushActiveButtonStyle();
-		if (ImGui::SmallButton(Tr("Preview", "Предпросмотр"))) {
-			engine->SetPreviewMode(!prev);
-		}
-		if (prev) Theme::PopActiveButtonStyle();
-
-		ImGui::SameLine();
-		bool paused = session->IsGamePaused();
-		if (paused) Theme::PushActiveButtonStyle();
-		if (ImGui::SmallButton(paused ? Tr("Paused", "Пауза") : Tr("Live World", "Живой мир"))) {
-			session->SetGamePaused(!paused);
-		}
-		if (paused) Theme::PopActiveButtonStyle();
-
-		ImGui::SameLine();
-		bool snap = cfg.snapToGrid;
-		if (snap) Theme::PushActiveButtonStyle();
-		if (ImGui::SmallButton(Tr("Grid", "Сетка"))) {
-			Core::ConfigManager::GetSingleton()->Update([snap](Core::PluginConfig& c) { c.snapToGrid = !snap; });
-		}
-		if (snap) Theme::PopActiveButtonStyle();
-
-		ImGui::SameLine();
-		if (ImGui::SmallButton(Tr("Compact", "Компакт"))) {
-			Core::ConfigManager::GetSingleton()->Update([](Core::PluginConfig& c) { c.compactBar = true; });
-		}
-
-		ImGui::BeginDisabled(!engine->CanUndo());
-		if (ImGui::SmallButton(Tr("Undo", "Отмена"))) engine->Undo();
-		ImGui::EndDisabled();
-		ImGui::SameLine();
-		ImGui::BeginDisabled(!engine->CanRedo());
-		if (ImGui::SmallButton(Tr("Redo", "Повтор"))) engine->Redo();
-		ImGui::EndDisabled();
-		ImGui::SameLine();
-		if (ImGui::SmallButton(Tr("Save Preset", "Сохранить пресет"))) {
-			std::string msg;
-			engine->SavePreset(engine->GetPresetCopy().name, msg);
-			session->SetStatusToast(msg);
-		}
-
-		const auto toast = session->GetStatusToast();
-		if (!toast.empty()) {
-			ImGui::SameLine();
-			ImGui::TextColored(Theme::kGood, "%s", toast.c_str());
-		}
-
-		if (engine->IsPreviewMode()) {
-			auto ps = engine->GetPreviewState();
-			bool changed = false;
-			if (ImGui::CollapsingHeader(Tr("Preview Simulation Values", "Тестовые значения предпросмотра"))) {
-				changed |= ImGui::SliderFloat("HP %##prv", &ps.hpPct, 0.0f, 1.0f, "%.2f");
-				changed |= ImGui::SliderFloat("MP %##prv", &ps.mpPct, 0.0f, 1.0f, "%.2f");
-				changed |= ImGui::SliderFloat("SP %##prv", &ps.spPct, 0.0f, 1.0f, "%.2f");
-				changed |= ImGui::SliderFloat("Target %##prv", &ps.targetPct, 0.0f, 1.0f, "%.2f");
-				changed |= ImGui::SliderFloat("Shout s##prv", &ps.shoutSec, 0.0f, 30.0f, "%.1fs");
-				changed |= ImGui::SliderFloat("Sneak %##prv", &ps.sneakLevel, 0.0f, 100.0f, "%.0f%%");
-				changed |= ImGui::Checkbox("Boss Target##prv", &ps.targetBoss);
-				ImGui::SameLine();
-				changed |= ImGui::Checkbox("Hostile##prv", &ps.targetHostile);
-				if (changed) engine->SetPreviewState(ps);
-			}
-		}
-	}
-
-	void EditorWindow::RenderWidgetsTab()
-	{
-		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		auto* session = Core::SessionManager::GetSingleton();
-		const auto preset = engine->GetPresetCopy();
-		std::string selId = engine->GetSelectedWidgetId();
-		if (selId.empty() && !preset.widgets.empty()) {
-			selId = preset.widgets.front().id;
-			engine->SetSelectedWidgetId(selId);
-		}
-
-		static constexpr HUD::WidgetKind kKinds[] = {
-			HUD::WidgetKind::HealthBar, HUD::WidgetKind::MagickaBar, HUD::WidgetKind::StaminaBar,
-			HUD::WidgetKind::ShoutCooldown, HUD::WidgetKind::OxygenBar, HUD::WidgetKind::XpProgressBar,
-			HUD::WidgetKind::TargetBar, HUD::WidgetKind::BossBar, HUD::WidgetKind::CompanionBars,
-			HUD::WidgetKind::CompassStrip, HUD::WidgetKind::StealthIndicator,
-			HUD::WidgetKind::EquipmentSummary, HUD::WidgetKind::EquipSlotWidget,
-			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed,
-			HUD::WidgetKind::ActorValueBar, HUD::WidgetKind::SurvivalBar, HUD::WidgetKind::WeaponChargeBar,
-			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats, HUD::WidgetKind::ExternalPluginWidget
-		};
-
-		ImGui::SetNextItemWidth(175.0f);
-		if (ImGui::BeginCombo("##addKind", HUD::WidgetKindName(kKinds[addWidgetKindIdx_]))) {
-			for (int i = 0; i < static_cast<int>(std::size(kKinds)); ++i) {
-				if (ImGui::Selectable(HUD::WidgetKindName(kKinds[i]), i == addWidgetKindIdx_)) {
-					addWidgetKindIdx_ = i;
-				}
-			}
-			ImGui::EndCombo();
-		}
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("+ Add", "+ Доб."))) {
-			engine->AddWidget(kKinds[addWidgetKindIdx_]);
-		}
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("Dup", "Дубл."))) {
-			engine->DuplicateSelectedWidget();
-		}
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("Del", "Удал."))) {
-			engine->DeleteSelectedWidget();
-		}
-		ImGui::SameLine();
-		if (ImGui::SmallButton(Tr("Copy JSON", "Коп. JSON"))) {
-			const std::string j = engine->ExportSelectedWidgetJson();
-			if (!j.empty()) {
-				ImGui::SetClipboardText(j.c_str());
-				session->SetStatusToast(Tr("Widget JSON copied", "JSON виджета скопирован"));
-			}
-		}
-		ImGui::SameLine();
-		if (ImGui::SmallButton(Tr("Paste JSON", "Вст. JSON"))) {
-			if (const char* clip = ImGui::GetClipboardText(); clip) {
-				std::string msg;
-				engine->ImportWidgetFromJson(clip, msg);
-				session->SetStatusToast(msg);
-			}
-		}
-
-		ImGui::Separator();
-
-		if (ImGui::BeginChild("WidgetListBox", ImVec2(0.0f, 130.0f), true)) {
+		auto*        engine = HUD::HudLayoutEngine::GetSingleton();
+		const ImVec2 disp = ImGui::GetIO().DisplaySize;
+		const float  top = Px(64.0f);
+		ImGui::SetNextWindowPos(ImVec2(10.0f, top), g_place);
+		ImGui::SetNextWindowSize(ImVec2(Px(250.0f), std::min(Px(640.0f), disp.y - top - Px(40.0f))), g_place);
+		ImGui::SetNextWindowSizeConstraints(ImVec2(Px(190.0f), Px(240.0f)), ImVec2(disp.x * 0.5f, disp.y));
+		if (ImGui::Begin(Tr("On the screen###EleriumStudioList", "На экране###EleriumStudioList"), nullptr, ImGuiWindowFlags_NoCollapse)) {
+			auto section = [&](View a_v, const char* a_label) {
+				if (ImGui::Selectable(a_label, view_ == a_v, 0, ImVec2(0.0f, Px(24.0f)))) view_ = a_v;
+			};
+			section(View::Presets, Tr("Presets and looks", "Пресеты и вид"));
+			section(View::Elements, Tr("Who draws what", "Кто что рисует"));
+			section(View::World, Tr("Bars over heads, damage", "Шкалы над головами, урон"));
+			ImGui::SeparatorText(Tr("Widgets", "Виджеты"));
+			const auto  preset = engine->GetPresetCopy();
+			const auto  sel = engine->GetSelectedWidgetId();
+			ImGui::BeginChild("##widgets", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None);
 			for (const auto& w : preset.widgets) {
 				ImGui::PushID(w.id.c_str());
 				bool en = w.enabled;
 				if (ImGui::Checkbox("##en", &en)) {
 					engine->WithPresetWrite([id = w.id, en](HUD::HudPreset& p) {
-						for (auto& item : p.widgets) {
-							if (item.id == id) { item.enabled = en; break; }
+						for (auto& i : p.widgets) {
+							if (i.id == id) i.enabled = en;
 						}
 					});
 				}
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", Tr("Shown / hidden", "Показан / скрыт"));
 				ImGui::SameLine();
-				const std::string lbl = std::format("{} [z={}{}]###sel",
-					w.label, w.zOrder, w.locked ? ", Lock" : "");
-				if (ImGui::Selectable(lbl.c_str(), w.id == selId)) {
+				const bool on = view_ == View::Widget && w.id == sel;
+				if (!w.enabled) ImGui::PushStyleColor(ImGuiCol_Text, Theme::kMuted);
+				if (ImGui::Selectable(std::format("{}{}###sel", HUD::WidgetLabel(w.label), w.locked ? Tr("  (locked)", "  (закреплён)") : "").c_str(), on)) {
 					engine->SetSelectedWidgetId(w.id);
+					view_ = View::Widget;
+				}
+				if (!w.enabled) ImGui::PopStyleColor();
+				if (on && listFollow_) {
+					listFollow_ = false;
+					if (!ImGui::IsItemVisible()) ImGui::SetScrollHereY(0.5f);
+				}
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+					engine->SetSelectedWidgetId(w.id);
+					view_ = View::Widget;
+					ImGui::OpenPopup("##listmenu");
+				}
+				if (ImGui::BeginPopup("##listmenu")) {
+					RenderWidgetMenu(w);
+					ImGui::EndPopup();
 				}
 				ImGui::PopID();
 			}
+			if (preset.widgets.empty()) Wrapped(Theme::kMuted, Tr("No widgets: add one with \"+ Widget\" on the bar.", "Виджетов нет: добавьте кнопкой «+ Виджет» на панели сверху."));
+			ImGui::EndChild();
 		}
-		ImGui::EndChild();
-
-		auto curPreset = engine->GetPresetCopy();
-		HUD::HudWidgetConfig* selPtr = nullptr;
-		for (auto& w : curPreset.widgets) {
-			if (w.id == engine->GetSelectedWidgetId()) {
-				selPtr = &w;
-				break;
-			}
-		}
-		if (!selPtr) return;
-
-		HUD::HudWidgetConfig edited = *selPtr;
-		bool dirtyEdit = false;
-		bool pushUndo = true;
-
-		if (ImGui::BeginChild("WidgetInspector", ImVec2(0.0f, 0.0f), true)) {
-			ImGui::TextColored(Theme::kAccent, "%s (%s)", edited.label.c_str(), HUD::WidgetKindName(edited.kind));
-			dirtyEdit |= ImGui::InputText(Tr("Label", "Название"), &edited.label);
-			dirtyEdit |= ImGui::Checkbox(Tr("Enabled", "Включён"), &edited.enabled);
-			ImGui::SameLine();
-			dirtyEdit |= ImGui::Checkbox(Tr("Lock Position", "Зафиксировать"), &edited.locked);
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Z-")) engine->MoveSelectedZOrder(-1);
-			ImGui::SameLine();
-			if (ImGui::SmallButton("Z+")) engine->MoveSelectedZOrder(1);
-			ImGui::SameLine();
-			if (ImGui::SmallButton(Tr("Flip H/V", "Гориз.<->Верт."))) {
-				engine->FlipSelectedOrientation();
-				ImGui::EndChild();
-				return;
-			}
-
-			if (ImGui::CollapsingHeader(Tr("Layout & 9-Point Anchor", "Позиция и Якорь"), ImGuiTreeNodeFlags_DefaultOpen)) {
-				int curAnc = static_cast<int>(edited.anchor);
-				if (ImGui::BeginCombo(Tr("Anchor Point", "Точка привязки"), HUD::AnchorPointName(edited.anchor))) {
-					for (int i = 0; i <= static_cast<int>(HUD::AnchorPoint::BottomRight); ++i) {
-						const auto ap = static_cast<HUD::AnchorPoint>(i);
-						if (ImGui::Selectable(HUD::AnchorPointName(ap), i == curAnc)) {
-							engine->ReparentWidgetAnchor(edited.id, ap, ImGui::GetIO().DisplaySize);
-							ImGui::EndCombo();
-							ImGui::EndChild();
-							return;
-						}
-					}
-					ImGui::EndCombo();
-				}
-				if (ImGui::DragFloat(Tr("Offset X", "Смещение X"), &edited.offsetX, 1.0f, -2000.0f, 2000.0f, "%.1f")) { dirtyEdit = true; pushUndo = false; }
-				if (ImGui::DragFloat(Tr("Offset Y", "Смещение Y"), &edited.offsetY, 1.0f, -2000.0f, 2000.0f, "%.1f")) { dirtyEdit = true; pushUndo = false; }
-				if (ImGui::DragFloat(Tr("Width", "Ширина"), &edited.width, 1.0f, 6.0f, 2400.0f, "%.0f")) { dirtyEdit = true; pushUndo = false; }
-				if (ImGui::DragFloat(Tr("Height", "Высота"), &edited.height, 0.5f, 6.0f, 900.0f, "%.0f")) { dirtyEdit = true; pushUndo = false; }
-				if (ImGui::SliderFloat(Tr("Scale", "Масштаб"), &edited.scale, 0.4f, 3.0f, "%.2fx")) { dirtyEdit = true; pushUndo = false; }
-			}
-
-			if (ImGui::CollapsingHeader(Tr("Appearance & Style", "Внешний вид и Скин"), ImGuiTreeNodeFlags_DefaultOpen)) {
-				int shapeIdx = static_cast<int>(edited.barShape);
-				if (ImGui::BeginCombo(Tr("Shape", "Форма"), HUD::BarShapeName(edited.barShape))) {
-					for (int i = 0; i <= static_cast<int>(HUD::BarShape::RadialArc); ++i) {
-						const auto sh = static_cast<HUD::BarShape>(i);
-						if (ImGui::Selectable(HUD::BarShapeName(sh), i == shapeIdx)) {
-							edited.barShape = sh;
-							dirtyEdit = true;
-						}
-					}
-					ImGui::EndCombo();
-				}
-				int dirIdx = static_cast<int>(edited.fillDir);
-				if (ImGui::BeginCombo(Tr("Fill Direction", "Направление"), HUD::FillDirectionName(edited.fillDir))) {
-					for (int i = 0; i <= static_cast<int>(HUD::FillDirection::VerticalCenterOut); ++i) {
-						const auto fd = static_cast<HUD::FillDirection>(i);
-						if (ImGui::Selectable(HUD::FillDirectionName(fd), i == dirIdx)) {
-							edited.fillDir = fd;
-							dirtyEdit = true;
-						}
-					}
-					ImGui::EndCombo();
-				}
-				if (edited.barShape == HUD::BarShape::Skewed) {
-					dirtyEdit |= ImGui::SliderFloat(Tr("Skew Angle", "Скос (град.)"), &edited.style.skewDeg, -25.0f, 25.0f, "%.1f");
-				} else if (edited.barShape == HUD::BarShape::Rounded) {
-					dirtyEdit |= ImGui::SliderFloat(Tr("Rounding", "Скругление"), &edited.style.rounding, 0.0f, 24.0f, "%.1f");
-				} else if (edited.barShape == HUD::BarShape::Segmented) {
-					dirtyEdit |= ImGui::SliderInt(Tr("Segments", "Деления"), &edited.style.segments, 2, 32);
-				} else if (HUD::IsRadialShape(edited.barShape)) {
-					dirtyEdit |= ImGui::SliderFloat(Tr("Ring Thickness", "Толщина кольца"), &edited.style.radialThickness, 2.0f, 36.0f, "%.1f");
-					if (edited.barShape == HUD::BarShape::RadialRing) {
-						dirtyEdit |= ImGui::SliderFloat(Tr("Start Angle", "Начальный угол"), &edited.style.radialStartAngleDeg, -180.0f, 180.0f, "%.0f deg");
-					}
-				}
-				dirtyEdit |= ImGui::SliderFloat(Tr("Border Size", "Толщина рамки"), &edited.style.borderThickness, 0.0f, 6.0f, "%.1f");
-
-				dirtyEdit |= ColorEditRow(Tr("Fill Start", "Цвет заливки 1"), edited.style.fillColorStart);
-				dirtyEdit |= ColorEditRow(Tr("Fill End", "Цвет заливки 2"), edited.style.fillColorEnd);
-				dirtyEdit |= ColorEditRow(Tr("Phantom Color", "Фантомная полоса"), edited.style.phantomColor);
-				dirtyEdit |= ColorEditRow(Tr("Background", "Фон"), edited.style.bgColor);
-				dirtyEdit |= ColorEditRow(Tr("Border Color", "Рамка"), edited.style.borderColor);
-				dirtyEdit |= ColorEditRow(Tr("Text Color", "Текст"), edited.style.textColor);
-
-				dirtyEdit |= ImGui::Checkbox(Tr("Phantom Trail", "Фантом урона"), &edited.style.enablePhantom);
-				ImGui::SameLine();
-				dirtyEdit |= ImGui::Checkbox(Tr("Pulse Low", "Пульсация малого запаса"), &edited.style.pulseWhenLow);
-
-				int tlIdx = static_cast<int>(edited.textLayout);
-				if (ImGui::BeginCombo(Tr("Text Layout", "Размещение текста"), HUD::TextLayoutName(edited.textLayout))) {
-					for (int i = 0; i <= static_cast<int>(HUD::TextLayout::Right); ++i) {
-						const auto tl = static_cast<HUD::TextLayout>(i);
-						if (ImGui::Selectable(HUD::TextLayoutName(tl), i == tlIdx)) {
-							edited.textLayout = tl;
-							dirtyEdit = true;
-						}
-					}
-					ImGui::EndCombo();
-				}
-				dirtyEdit |= ImGui::SliderFloat(Tr("Font Scale", "Размер шрифта"), &edited.style.fontScale, 0.5f, 2.5f, "%.2fx");
-				dirtyEdit |= ImGui::Checkbox(Tr("Show Numbers", "Числа"), &edited.style.showValueNumbers);
-				ImGui::SameLine();
-				dirtyEdit |= ImGui::Checkbox(Tr("Show %", "Проценты"), &edited.style.showPercent);
-				ImGui::SameLine();
-				dirtyEdit |= ImGui::Checkbox(Tr("Shadow", "Тень текста"), &edited.style.showTextShadow);
-
-				dirtyEdit |= ImGui::InputTextWithHint(Tr("BG Texture (.png/.dds)", "Текстура фона"), "bar_bg.png", &edited.style.bgTexturePath);
-				dirtyEdit |= ImGui::InputTextWithHint(Tr("Frame Texture (.png/.dds)", "Текстура рамки"), "bar_frame.png", &edited.style.frameTexturePath);
-				dirtyEdit |= ImGui::SliderFloat(Tr("9-Slice Margin (px)", "Отступ 9-Slice (px)"), &edited.style.sliceMargin, 0.0f, 32.0f, "%.0f px");
-			}
-
-			if (edited.kind == HUD::WidgetKind::EquipmentSummary ||
-			    edited.kind == HUD::WidgetKind::EquipSlotWidget ||
-			    edited.kind == HUD::WidgetKind::ActiveEffectsList) {
-				if (ImGui::CollapsingHeader(Tr("Item / Icon Options", "Миниатюры и детали экипировки"), ImGuiTreeNodeFlags_DefaultOpen)) {
-					EditorPanels::RenderItemWidgetInspector(edited, dirtyEdit);
-				}
-			}
-
-			if (edited.kind == HUD::WidgetKind::CompassStrip) {
-				if (ImGui::CollapsingHeader(Tr("Extended Compass & Markers", "Расширенный компас и метки"), ImGuiTreeNodeFlags_DefaultOpen)) {
-					EditorPanels::RenderCompassOptionsInspector(edited, dirtyEdit);
-				}
-			}
-
-			if (edited.kind == HUD::WidgetKind::ExternalPluginWidget) {
-				if (ImGui::CollapsingHeader(Tr("External Plugin Binding", "Внешний плагин (SDK)"), ImGuiTreeNodeFlags_DefaultOpen)) {
-					EditorPanels::RenderExternalWidgetInspector(edited, dirtyEdit);
-				}
-			}
-
-			if (ImGui::CollapsingHeader(Tr("Dynamic Visibility & Data", "Видимость и Данные"), ImGuiTreeNodeFlags_DefaultOpen)) {
-				int vIdx = static_cast<int>(edited.visibility.mode);
-				if (ImGui::BeginCombo(Tr("Show Condition", "Условие показа"), HUD::VisibilityModeName(edited.visibility.mode))) {
-					for (int i = 0; i <= static_cast<int>(HUD::VisibilityMode::HasCompanions); ++i) {
-						const auto vm = static_cast<HUD::VisibilityMode>(i);
-						if (ImGui::Selectable(HUD::VisibilityModeName(vm), i == vIdx)) {
-							edited.visibility.mode = vm;
-							dirtyEdit = true;
-						}
-					}
-					ImGui::EndCombo();
-				}
-				if (edited.visibility.mode == HUD::VisibilityMode::BelowThreshold ||
-				    edited.visibility.mode == HUD::VisibilityMode::AboveThreshold) {
-					dirtyEdit |= ImGui::SliderFloat(Tr("Threshold %", "Порог %"), &edited.visibility.thresholdPct, 0.05f, 0.99f, "%.2f");
-				}
-				dirtyEdit |= ImGui::Checkbox(Tr("Hide in Menus", "Скрывать в меню"), &edited.visibility.hideInMenus);
-				ImGui::SameLine();
-				dirtyEdit |= ImGui::Checkbox(Tr("Hide in Dialogue", "Скрывать в диалоге"), &edited.visibility.hideInDialogue);
-				dirtyEdit |= ImGui::SliderFloat(Tr("Min Opacity", "Мин. прозрачность"), &edited.visibility.minOpacity, 0.0f, 1.0f, "%.2f");
-				dirtyEdit |= ImGui::SliderFloat(Tr("Max Opacity", "Макс. прозрачность"), &edited.visibility.maxOpacity, 0.0f, 1.0f, "%.2f");
-				dirtyEdit |= ImGui::SliderFloat(Tr("Fade In Speed", "Скорость появления"), &edited.visibility.fadeInSpeed, 1.0f, 20.0f, "%.1f");
-				dirtyEdit |= ImGui::SliderFloat(Tr("Fade Out Speed", "Скорость затухания"), &edited.visibility.fadeOutSpeed, 0.5f, 15.0f, "%.1f");
-
-				if (edited.kind == HUD::WidgetKind::CustomGlobalBar ||
-				    edited.kind == HUD::WidgetKind::ActorValueBar ||
-				    edited.kind == HUD::WidgetKind::SurvivalBar ||
-				    edited.kind == HUD::WidgetKind::WeaponChargeBar) {
-					EditorPanels::RenderDataBindingInspector(edited, dirtyEdit);
-				}
-				EditorPanels::RenderConditionBuilderInspector(edited, dirtyEdit);
-			}
-		}
-		ImGui::EndChild();
-
-		if (dirtyEdit) {
-			engine->WithPresetWrite([edited](HUD::HudPreset& p) {
-				for (auto& w : p.widgets) {
-					if (w.id == edited.id) {
-						w = edited;
-						break;
-					}
-				}
-			}, pushUndo);
-		}
+		ImGui::End();
 	}
 
-	void EditorWindow::RenderVanillaHudTab()
+	// ------------------------------------------------------------------ the panel on the right
+	void EditorWindow::RenderPanel()
+	{
+		const ImVec2 disp = ImGui::GetIO().DisplaySize;
+		const float  top = Px(64.0f);
+		const float  w = Px(400.0f);
+		ImGui::SetNextWindowPos(ImVec2(disp.x - w - 10.0f, top), g_place);
+		ImGui::SetNextWindowSize(ImVec2(w, std::min(Px(760.0f), disp.y - top - Px(40.0f))), g_place);
+		ImGui::SetNextWindowSizeConstraints(ImVec2(Px(330.0f), Px(260.0f)), ImVec2(disp.x * 0.7f, disp.y));
+		const char* title = view_ == View::Widget ? Tr("Widget###EleriumStudioPanel", "Виджет###EleriumStudioPanel")
+		                    : view_ == View::Elements ? Tr("Who draws what###EleriumStudioPanel", "Кто что рисует###EleriumStudioPanel")
+		                    : view_ == View::World ? Tr("Bars over heads, damage###EleriumStudioPanel", "Шкалы над головами, урон###EleriumStudioPanel")
+		                                           : Tr("Presets and looks###EleriumStudioPanel", "Пресеты и вид###EleriumStudioPanel");
+		if (ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoCollapse)) {
+			ImGui::PushID(static_cast<int>(view_));
+			switch (view_) {
+			case View::Widget: RenderInspector(); break;
+			case View::Elements: RenderElements(); break;
+			case View::World:
+				ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.42f);  // the names beside the sliders are long
+				EditorPanels::RenderWorldHudTab();
+				ImGui::PopItemWidth();
+				break;
+			default: EditorPanels::RenderSkinsAndPresetsTab(newPresetName_, newSkinName_, presetFeedback_); break;
+			}
+			ImGui::PopID();
+		}
+		ImGui::End();
+	}
+
+	// ------------------------------------------------------------------ who draws what
+	void EditorWindow::RenderElements()
 	{
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
-		auto  flags = engine->GetVanillaFlags();
-		bool  changed = false;
-
-		ImGui::TextWrapped("%s", Tr(
-			"Non-destructive runtime Scaleform visibility control (never overwrites .swf files). Hide vanilla elements you replaced with Elerium widgets.",
-			"Безопасное скрытие элементов HUDMenu в памяти (без перезаписи .swf). Скройте стандартные бары, которые вы заменили в Elerium UI."));
-		ImGui::Spacing();
-
-		if (ImGui::Button(Tr("Hide Replaced Combat Bars", "Скрыть бары + компас + скрытность + врагов"))) {
-			flags.hideHealth = true;
-			flags.hideMagicka = true;
-			flags.hideStamina = true;
-			flags.hideCompass = true;
-			flags.hideStealth = true;
-			flags.hideEnemyHealth = true;
-			changed = true;
+		if (!Core::ConfigManager::GetSingleton()->Get().hudEnabled) {
+			Wrapped(Theme::kAmber, Tr("Elerium's HUD is off: the game draws everything itself, whatever is chosen here.", "HUD Elerium выключен: игра рисует всё сама, что бы здесь ни было выбрано."));
+			if (ImGui::Button(Tr("Turn Elerium's HUD on", "Включить HUD Elerium"))) Core::SessionManager::GetSingleton()->ToggleHudMaster();
+			ImGui::Spacing();
 		}
+		Wrapped(Theme::kMuted, Tr("Each thing on the screen is drawn by Elerium, by the game, or not at all. No file of the game is changed; the choice is kept in the HUD preset.",
+			"Каждую вещь на экране рисует Elerium, игра или никто. Файлы игры не меняются; выбор хранится в пресете HUD."));
+		if (ImGui::Button(Tr("All from Elerium", "Всё от Elerium"))) SetAllScreenStates(ScreenState::Elerium);
 		ImGui::SameLine();
-		if (ImGui::Button(Tr("Show All Vanilla", "Показать весь ванильный HUD"))) {
-			flags = HUD::VanillaHudFlags{};
-			changed = true;
-		}
-		ImGui::Separator();
+		if (ImGui::Button(Tr("All from the game", "Всё от игры"))) SetAllScreenStates(ScreenState::Game);
 
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Health Bar", "Скрыть ванильное Здоровье"), &flags.hideHealth);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Magicka Bar", "Скрыть ванильную Магию"), &flags.hideMagicka);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Stamina Bar", "Скрыть ванильную Выносливость"), &flags.hideStamina);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Compass", "Скрыть ванильный Компас"), &flags.hideCompass);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Shout Meter", "Скрыть индикатор Крика"), &flags.hideShout);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Stealth Eye", "Скрыть глаз Скрытности"), &flags.hideStealth);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Crosshair", "Скрыть прицел"), &flags.hideCrosshair);
-		changed |= ImGui::Checkbox(Tr("Hide Vanilla Enemy Health", "Скрыть полосу врага"), &flags.hideEnemyHealth);
-		changed |= ImGui::Checkbox(Tr("Hide Enchantment Charge Meters", "Скрыть индикаторы заряда оружия"), &flags.hideChargeMeters);
-
-		if (changed) {
-			engine->WithPresetWrite([flags](HUD::HudPreset& p) {
-				p.vanillaHud = flags;
-			});
+		const auto preset = engine->GetPresetCopy();
+		bool       both = false;
+		if (ImGui::BeginTable("##elements", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+			ImGui::TableSetupColumn("##name", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed);
+			int row = 0;
+			for (const auto& e : ScreenElements()) {
+				ImGui::PushID(row++);
+				const auto s = GetScreenState(preset, e);
+				both |= s == ScreenState::Both;
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				ImGui::AlignTextToFramePadding();
+				ImGui::PushTextWrapPos(0.0f);
+				ImGui::TextColored(s == ScreenState::Both ? Theme::kAmber : Theme::kText, "%s", e.name());
+				ImGui::PopTextWrapPos();
+				ImGui::TableSetColumnIndex(1);
+				if (e.kind) {
+					if (Toggle(Tr("Elerium##s", "Elerium##s"), s == ScreenState::Elerium || s == ScreenState::Both)) SetScreenState(e, ScreenState::Elerium);
+					ImGui::SameLine(0.0f, 2.0f);
+					if (Toggle(Tr("Game##s", "Игра##s"), s == ScreenState::Game || s == ScreenState::Both)) SetScreenState(e, ScreenState::Game);
+				} else if (Toggle(Tr("Shown##s", "Виден##s"), s == ScreenState::Game)) {
+					SetScreenState(e, ScreenState::Game);
+				}
+				ImGui::SameLine(0.0f, 2.0f);
+				if (Toggle(Tr("Hidden##s", "Скрыт##s"), s == ScreenState::Hidden)) SetScreenState(e, ScreenState::Hidden);
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
 		}
+		if (both) Wrapped(Theme::kAmber, Tr("Orange: drawn twice, by Elerium and by the game. Choose one of them.", "Оранжевые рисуются дважды: и Elerium, и игрой. Выберите что-то одно."));
+
+		ImGui::Spacing();
+		ImGui::SeparatorText(Tr("Other mods' HUD elements", "Элементы HUD других модов"));
+		RenderOtherHuds();
 	}
 
-	void EditorWindow::RenderSettingsTab()
+	void EditorWindow::RenderOtherHuds()
 	{
+		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
 		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
-		const auto ps = Core::PerfMonitor::GetSingleton()->GetSnapshot();
-
-		ImGui::TextColored(Theme::kAccent, "Elerium UI Studio v%s", ELERIUM_VERSION_STRING);
-
-		if (ImGui::CollapsingHeader(Tr("Real-Time Performance & Bottleneck Profiler", "Профайлер производительности по фазам"), ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::TextColored(Theme::kGood, "FPS: %.1f (%.2f ms) | Active 3D Bars: %d | Damage Popups: %d",
-				ps.fps, ps.frameTimeMs, ps.activeWorldBars, ps.activeDamagePopups);
-			if (ImGui::BeginTable("PerfBreakdownTbl", 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg)) {
-				auto row = [](const char* name, std::uint64_t us, std::uint64_t warnUs) {
-					ImGui::TableNextRow();
-					ImGui::TableSetColumnIndex(0);
-					ImGui::TextUnformatted(name);
-					ImGui::TableSetColumnIndex(1);
-					const ImVec4 c = (us >= warnUs) ? Theme::kWarn : Theme::kGood;
-					ImGui::TextColored(c, "%llu us (%.3f ms)", us, static_cast<double>(us) / 1000.0);
-				};
-				row(Tr("Total EndFrame Overhead", "Общее время EndFrame"), ps.endFrameUs, 1500);
-				row(Tr("Telemetry + CombatTracker (Game Thread)", "Телеметрия и CombatTracker"), ps.telemetryUs, 600);
-				row(Tr("3D World HUD (Bars + Damage + HitMarker)", "3D-мир (Шкалы врагов + Урон)"), ps.worldHudUs, 400);
-				row(Tr("2D Modular Canvas HUD", "2D Виджеты HUD"), ps.canvasHudUs, 500);
-				row(Tr("Studio Editor Window (only when open)", "Окно редактора (только открыто)"), ps.editorUs, 600);
-				row(Tr("DX11 Ring Submit", "DX11 Отрисовка"), ps.dx11DrawUs, 400);
-				row(Tr("MainTask Budget / sec", "Задачи MainTask / сек"), ps.mainTaskUsPerSec, 1500);
-				ImGui::EndTable();
-			}
-			ImGui::TextColored(Theme::kMuted, "ImGui Geometry: %d vertices, %d draw commands",
-				ps.lastVtxCount, ps.lastDrawCmdCount);
-		}
-		ImGui::Separator();
-
-		ImGui::AlignTextToFramePadding();
-		ImGui::Text("%s:", Tr("Editor Hotkey", "Клавиша редактора"));
+		auto       flags = engine->GetVanillaFlags();
+		bool       changed = false;
+		ImGui::TextWrapped("%s", Tr("SkyUI widgets (iEquip, Frostfall, A Matter of Time...) and HUD menus of other mods (TrueHUD, detection meters...). Load a game, then Find.",
+			"Виджеты SkyUI (iEquip, Frostfall, A Matter of Time...) и HUD-меню других модов (TrueHUD, индикаторы обнаружения...). Загрузите игру и нажмите «Найти»."));
+		auto* sup = Game::VanillaHudSuppressor::GetSingleton();
+		if (ImGui::Button(Tr("Find", "Найти"))) sup->RequestScan();
 		ImGui::SameLine();
-		if (capturingEditorKey_) Theme::PushActiveButtonStyle();
-		const std::string edLbl = capturingEditorKey_
-		                              ? Tr("Press key...", "Нажмите клавишу...")
-		                              : Utils::KeyCodes::FormatKeyBadge(static_cast<int>(cfg.toggleEditorKey));
-		if (ImGui::Button((edLbl + "##edHk").c_str(), ImVec2(170.0f, 0.0f))) {
-			capturingEditorKey_ = !capturingEditorKey_;
-			capturingHudKey_ = false;
-			if (capturingEditorKey_) {
-				HotkeyManager::GetSingleton()->SetCaptureCallback([this](int dx) {
-					HotkeyManager::GetSingleton()->ClearCaptureCallback();
-					capturingEditorKey_ = false;
-					if (dx <= 1 || dx > 255) return;
-					Core::ConfigManager::GetSingleton()->Update([dx](Core::PluginConfig& c) {
-						c.toggleEditorKey = static_cast<std::uint32_t>(dx);
-					});
-					HotkeyManager::GetSingleton()->ReloadKeysFromConfig();
-				});
+		{
+			bool other = cfg.studioOtherHuds;
+			if (ImGui::Checkbox(Tr("Show them on the canvas to move / scale", "Показывать их на холсте для сдвига / масштаба"), &other)) {
+				Core::ConfigManager::GetSingleton()->Update([other](Core::PluginConfig& c) { c.studioOtherHuds = other; });
+			}
+		}
+		const auto found = sup->ListExternal(flags);
+		if (found.empty()) ImGui::TextDisabled("%s", Tr("(nothing found yet)", "(пока ничего не найдено)"));
+		if (!found.empty()) {
+			// one box for all of them: ticked - all hidden, a dash - some are
+			const auto hiddenN = static_cast<std::size_t>(std::ranges::count_if(found, [&](const auto& e) { return std::ranges::find(flags.hiddenExternal, e.key) != flags.hiddenExternal.end(); }));
+			bool       all = hiddenN == found.size();
+			ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, hiddenN > 0 && !all);
+			const bool toggled = ImGui::Checkbox(Tr("Hide all of them##extall", "Скрыть все сразу##extall"), &all);
+			ImGui::PopItemFlag();
+			if (toggled) {
+				sup->HideAllExternal(flags, all);
+				changed = true;
+			}
+			ImGui::SameLine();
+			ImGui::TextDisabled("%zu / %zu", hiddenN, found.size());
+			ImGui::Separator();
+		}
+		// rows whose X / Y are unfolded; frames: what Studio has a frame for on the canvas now
+		static std::unordered_set<std::string> s_extExact;
+		const bool showFrames = cfg.studioOtherHuds;
+		const auto frames = sup->ExternalBounds();
+		for (std::size_t row = 0; row < found.size(); ++row) {
+			const auto& k = found[row].key;
+			ImGui::PushID(static_cast<int>(row));  // one id per row, whatever the keys look like
+			bool hide = std::ranges::find(flags.hiddenExternal, k) != flags.hiddenExternal.end();
+			const std::string& label = found[row].label;
+			if (ImGui::Checkbox((std::string(Tr("Hide ", "Скрыть ")) + label + "##ext" + k).c_str(), &hide)) {
+				if (hide) flags.hiddenExternal.push_back(k);
+				else std::erase(flags.hiddenExternal, k);
+				changed = true;
+			}
+			// where it is: moved / scaled over the mod's own place. Moving is done on the canvas (drag its
+			// frame); here only the scale, a reset, and X / Y for what has no frame there to drag
+			auto it = std::ranges::find(flags.movedExternal, k, &HUD::ExternalTransform::key);
+			HUD::ExternalTransform t = it != flags.movedExternal.end() ? *it : HUD::ExternalTransform{ k, 0.0f, 0.0f, 1.0f };
+			const bool moved = it != flags.movedExternal.end();
+			const bool hasFrame = showFrames && frames.contains(k);
+			ImGui::PushID(k.c_str());
+			bool tc = false;
+			ImGui::SameLine();
+			ImGui::SetNextItemWidth(Px(80));
+			tc |= ImGui::SliderFloat("##es", &t.scale, 0.3f, 2.5f, "x%.2f");
+			if (moved) {
+				ImGui::SameLine();
+				if (ImGui::SmallButton(Tr("Reset##er", "Сброс##er"))) {
+					std::erase_if(flags.movedExternal, [&](const HUD::ExternalTransform& e) { return e.key == k; });
+					changed = true;
+					tc = false;
+				}
+			}
+			const bool offset = moved && (t.x != 0.0f || t.y != 0.0f);
+			bool       open = s_extExact.contains(k);
+			if (!hasFrame || offset) {
+				ImGui::SameLine();
+				if (ImGui::ArrowButton("##ep", open ? ImGuiDir_Down : ImGuiDir_Right)) {
+					open = !open;
+					if (open) s_extExact.insert(k);
+					else s_extExact.erase(k);
+				}
+				if (ImGui::IsItemHovered()) {
+					ImGui::SetTooltip("%s", Tr("Exact position (for what has no frame on the canvas now)", "Точная позиция (для того, у чего сейчас нет рамки на холсте)"));
+				}
 			} else {
-				HotkeyManager::GetSingleton()->ClearCaptureCallback();
+				open = false;
 			}
+			if (open) {
+				ImGui::Indent(24.0f);
+				ImGui::SetNextItemWidth(Px(100));
+				tc |= ImGui::SliderFloat("X##ex", &t.x, -0.5f, 0.5f, "%.3f");
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(Px(100));
+				tc |= ImGui::SliderFloat("Y##ey", &t.y, -0.5f, 0.5f, "%.3f");
+				ImGui::Unindent(24.0f);
+			}
+			if (tc && std::ranges::find(flags.movedExternal, k, &HUD::ExternalTransform::key) == flags.movedExternal.end()) {
+				flags.movedExternal.push_back(t);
+				changed = true;
+			} else if (tc) {
+				*std::ranges::find(flags.movedExternal, k, &HUD::ExternalTransform::key) = t;
+				changed = true;
+			}
+			ImGui::PopID();
+			ImGui::PopID();
 		}
-		if (capturingEditorKey_) Theme::PopActiveButtonStyle();
-
-		ImGui::AlignTextToFramePadding();
-		ImGui::Text("%s:", Tr("UI Language", "Язык интерфейса"));
-		ImGui::SameLine();
-		const bool isEn = (cfg.language != "ru");
-		if (isEn) Theme::PushActiveButtonStyle();
-		if (ImGui::Button("English##langEn", ImVec2(95.0f, 0.0f))) {
-			SetUiLanguage(UiLang::English);
-			Core::ConfigManager::GetSingleton()->FlushIfDirty();
+		ImGui::TextDisabled("%s", Tr("Their frames show on the canvas (orange, dashed): drag to move, wheel to scale. Mods that draw with ImGui / Direct3D themselves (Wheeler...) can't be hidden or moved from here.",
+			"Их рамки видны на холсте (оранжевые, пунктир): тащите — сдвиг, колесо — масштаб. Моды, которые рисуют сами через ImGui / Direct3D (Wheeler...), отсюда не скрыть и не сдвинуть."));
+		if (changed) {
+			engine->WithPresetWrite([&flags](HUD::HudPreset& p) {
+				p.vanillaHud.hiddenExternal = flags.hiddenExternal;
+				p.vanillaHud.movedExternal = flags.movedExternal;
+			}, undoArmed_);
+			undoArmed_ = false;
 		}
-		if (isEn) Theme::PopActiveButtonStyle();
-		ImGui::SameLine();
-		if (!isEn) Theme::PushActiveButtonStyle();
-		if (ImGui::Button("Русский##langRu", ImVec2(95.0f, 0.0f))) {
-			SetUiLanguage(UiLang::Russian);
-			Core::ConfigManager::GetSingleton()->FlushIfDirty();
-		}
-		if (!isEn) Theme::PopActiveButtonStyle();
-
-		bool pauseEdit = cfg.pauseInEditor;
-		if (ImGui::Checkbox(Tr("Pause game while editor is open", "Пауза мира при открытом редакторе"), &pauseEdit)) {
-			Core::ConfigManager::GetSingleton()->Update([pauseEdit](Core::PluginConfig& c) { c.pauseInEditor = pauseEdit; });
-			Core::SessionManager::GetSingleton()->SetGamePaused(pauseEdit);
-		}
-
-		bool guides = cfg.showGuides;
-		if (ImGui::Checkbox(Tr("Show magnetic alignment guides", "Показывать линии выравнивания"), &guides)) {
-			Core::ConfigManager::GetSingleton()->Update([guides](Core::PluginConfig& c) { c.showGuides = guides; });
-		}
-
-		float gridSz = cfg.gridSize;
-		ImGui::SetNextItemWidth(180.0f);
-		if (ImGui::SliderFloat(Tr("Snap Grid Step (px)", "Шаг сетки (px)"), &gridSz, 2.0f, 32.0f, "%.0f px")) {
-			Core::ConfigManager::GetSingleton()->Update([gridSz](Core::PluginConfig& c) { c.gridSize = gridSz; });
-		}
-
-		if (ImGui::Button(Tr("Reload Custom Textures", "Перезагрузить текстуры (.png/.dds)"))) {
-			HUD::TextureManager::GetSingleton()->ClearCache();
-			Core::SessionManager::GetSingleton()->SetStatusToast(Tr("Texture cache cleared", "Кэш текстур очищен"));
-		}
-		ImGui::SameLine();
-		if (ImGui::Button(Tr("Save EleriumUI.ini", "Сохранить EleriumUI.ini"))) {
-			Core::ConfigManager::GetSingleton()->Save();
-			Core::SessionManager::GetSingleton()->SetStatusToast(Tr("Saved EleriumUI.ini", "EleriumUI.ini сохранён"));
-		}
-
-		ImGui::Separator();
-		EditorPanels::RenderExternalApiPanel();
+		if (!ImGui::IsAnyItemActive()) undoArmed_ = true;
 	}
 }

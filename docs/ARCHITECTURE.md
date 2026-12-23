@@ -50,7 +50,7 @@
 | `HUD/HudCanvasRenderer.*` | 2D modular widget canvas, SDK widget rendering, animations/phantoms, Diamond Cross & icon views, WYSIWYG drag/8-handle resize |
 | `UI/FastImGuiDX11.*`, `OverlayRenderer.*` | Ring-buffered DX11 ImGui renderer, isolated ImGui context, merged `seguisym.ttf`, render-thread INI save |
 | `UI/HotkeyManager.*`, `Theme.h`, `Localization.*` | Input hook/suppression, EN-default + lock-free RU localization, Elerium Studio dark theme |
-| `UI/EditorWindow.*`, `UI/EditorPanels.*` | Studio UI (5 tabs), compass/condition/auto-profile/SDK panels, searchable `TESGlobal` picker, performance profiler |
+| `UI/EditorWindow.*`, `UI/EditorInspector.cpp`, `UI/EditorPanels.*`, `UI/ScreenElements.*` | Studio UI (bar, widget list, inspector, who-draws-what table), compass/condition/auto-profile/SDK panels, searchable `TESGlobal` picker, performance profiler |
 
 ## 4. User Data Files (`Data\SKSE\Plugins\`)
 - `EleriumUI.ini` — hotkeys (`F8` editor), language (`en` default), active preset, grid/guides, `[Window]` geometry.

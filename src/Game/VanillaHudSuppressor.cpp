@@ -30,12 +30,177 @@ namespace Elerium::Game
 			a_out = cur;
 			return true;
 		}
+
+		// Instance names as hudmenu.swf (Skyrim - Interface.bsa, SE) places them under HUDMovieBaseInstance,
+		// read from the file itself. The older guesses stay as fallbacks for edited HUD movies.
+		struct ClipSet
+		{
+			bool HUD::VanillaHudFlags::*flag;
+			std::array<const char*, 4>    paths;
+		};
+		constexpr ClipSet kClips[] = {
+			{ &HUD::VanillaHudFlags::hideHealth, { "Health" } },
+			{ &HUD::VanillaHudFlags::hideMagicka, { "Magica", "Magicka" } },  // "Magica": the movie's own spelling
+			{ &HUD::VanillaHudFlags::hideStamina, { "Stamina" } },
+			{ &HUD::VanillaHudFlags::hideCompass, { "CompassShoutMeterHolder.Compass" } },
+			{ &HUD::VanillaHudFlags::hideShout, { "CompassShoutMeterHolder.ShoutMeterInstance", "CompassShoutMeterHolder.ShoutWarningInstance", "ShoutMeterInstance" } },
+			{ &HUD::VanillaHudFlags::hideStealth, { "StealthMeterInstance" } },
+			{ &HUD::VanillaHudFlags::hideCrosshair, { "Crosshair", "CrosshairInstance", "CrosshairAlert" } },
+			{ &HUD::VanillaHudFlags::hideEnemyHealth, { "EnemyHealth_mc", "EnemyHealth" } },
+			{ &HUD::VanillaHudFlags::hideChargeMeters, { "BottomLeftLockInstance.LeftHandChargeMeterInstance", "BottomRightLockInstance.RightHandChargeMeterInstance", "LeftChargeMeter", "RightChargeMeter" } },
+			{ &HUD::VanillaHudFlags::hideActivatePrompt, { "ActivateButton_tf", "RolloverNameInstance", "RolloverInfoInstance" } },
+			{ &HUD::VanillaHudFlags::hideSubtitles, { "SubtitleTextHolder" } },
+			{ &HUD::VanillaHudFlags::hideNotifications, { "MessagesBlock" } },
+			{ &HUD::VanillaHudFlags::hideQuestUpdates, { "QuestUpdateBaseInstance.ObjectiveLineInstance", "QuestUpdateBaseInstance.AnimatedLetter_mc", "QuestUpdateBaseInstance.LevelUpTextInstance", "QuestUpdateBaseInstance.ShoutAnimatedLetter" } },
+			{ &HUD::VanillaHudFlags::hideLevelMeter, { "QuestUpdateBaseInstance.LevelMeterBaseInstance" } },
+			{ &HUD::VanillaHudFlags::hideLocationName, { "LocationLockBase" } },
+			{ &HUD::VanillaHudFlags::hideArrowCount, { "ArrowInfoInstance" } },
+			{ &HUD::VanillaHudFlags::hideQuestMarker, { "FloatingQuestMarkerInstance" } },
+			{ &HUD::VanillaHudFlags::hideTutorials, { "TutorialLockInstance" } },
+		};
+		static_assert(std::size(kClips) <= 18);
+
+		// menus that are the game's own (or ours) and never offered as "another mod's HUD"
+		bool IsKnownMenu(std::string_view a_name)
+		{
+			static const std::unordered_set<std::string_view> kKnown = {
+				"HUD Menu", "Cursor Menu", "Fader Menu", "Loading Menu", "Main Menu", "Console", "Console Native UI Menu",
+				"Dialogue Menu", "InventoryMenu", "ContainerMenu", "BarterMenu", "MagicMenu", "MapMenu", "Journal Menu",
+				"TweenMenu", "StatsMenu", "FavoritesMenu", "Crafting Menu", "Lockpicking Menu", "Sleep/Wait Menu",
+				"MessageBoxMenu", "Book Menu", "GiftMenu", "Training Menu", "LevelUp Menu", "RaceSex Menu", "Tutorial Menu",
+				"Kinect Menu", "Mist Menu", "Credits Menu", "Creation Club Menu", "Mod Manager Menu",
+				"StreamingInstallMenu", "SafeZoneMenu", "TitleSequence Menu", "Top Menu", "Overlay Menu", "Overlay Interaction Menu",
+				"CustomMenu", "EleriumInventoryMenu" };
+			return kKnown.contains(a_name);
+		}
+
+		// a menu's root clip is not hidden (by us, see ApplyExternal)
+		bool RootShown(RE::GFxMovieView* a_movie)
+		{
+			RE::GFxValue root, v;
+			if (!a_movie || !a_movie->GetVariable(&root, "_root") || !root.IsDisplayObject()) return true;
+			if (root.GetMember("_visible", &v) && v.IsBool() && !v.GetBool()) return false;
+			return !(root.GetMember("_alpha", &v) && v.IsNumber()) || v.GetNumber() > 1.0;
+		}
+
+		std::string BaseName(std::string_view a_url)
+		{
+			const auto p = a_url.find_last_of("/\\");
+			return std::string(p == std::string_view::npos ? a_url : a_url.substr(p + 1));
+		}
+
+		std::string LowerCopy(std::string_view a_s)
+		{
+			std::string r(a_s);
+			for (auto& c : r) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			return r;
+		}
+
+		std::string UrlDecode(std::string_view a_s)
+		{
+			std::string r;
+			r.reserve(a_s.size());
+			for (std::size_t i = 0; i < a_s.size(); ++i) {
+				if (a_s[i] == '%' && i + 2 < a_s.size() && std::isxdigit(static_cast<unsigned char>(a_s[i + 1])) && std::isxdigit(static_cast<unsigned char>(a_s[i + 2]))) {
+					r.push_back(static_cast<char>(std::stoi(std::string(a_s.substr(i + 1, 2)), nullptr, 16)));
+					i += 2;
+				} else {
+					r.push_back(a_s[i]);
+				}
+			}
+			return r;
+		}
+
+		// the .swf a clip was loaded from, if it is not the HUD movie itself: the clip, its "widget"
+		// child (SkyUI's holder), or one level of its display children
+		std::string OwnSwf(RE::GFxValue& a_clip, const std::string& a_hostLower)
+		{
+			auto urlOf = [&](RE::GFxValue& a_o) -> std::string {
+				RE::GFxValue url;
+				if (!a_o.GetMember("_url", &url) || !url.IsString() || !url.GetString()) return {};
+				const std::string base = BaseName(UrlDecode(url.GetString()));
+				const std::string low = LowerCopy(base);
+				if (base.empty() || low == "hudmenu.swf" || low == a_hostLower) return {};
+				return base;
+			};
+			RE::GFxValue inner;
+			if (a_clip.GetMember("widget", &inner) && inner.IsDisplayObject()) {
+				if (auto u = urlOf(inner); !u.empty()) return u;
+			}
+			if (auto u = urlOf(a_clip); !u.empty()) return u;
+			std::string found;
+			a_clip.VisitMembers([&](const char*, const RE::GFxValue& a_v) {
+				if (!found.empty() || !a_v.IsDisplayObject()) return;
+				RE::GFxValue v = a_v;
+				found = urlOf(v);
+			});
+			return found;
+		}
+
+		// SkyUI widgets: _root.WidgetContainer.<n> in the HUD movie. Each gets a key of its own:
+		// "skyui:<swf>" when its .swf is known and only one widget has it, "skyui:<swf>#<n>" for one of
+		// several of the same .swf, "skyui:#<n>" when the movie does not tell its .swf (an edited HUD
+		// may report its own url for every child) - one key for several clips moved them all to one place.
+		template <class F>
+		void ForEachSkyUIWidget(RE::GFxMovieView* a_hud, F&& a_fn)
+		{
+			if (!a_hud) return;
+			RE::GFxValue container;
+			if (!a_hud->GetVariable(&container, "_root.WidgetContainer") || !container.IsDisplayObject()) return;
+			std::string  hostLower;
+			RE::GFxValue hostUrl;
+			if (a_hud->GetVariable(&hostUrl, "_root._url") && hostUrl.IsString() && hostUrl.GetString()) hostLower = LowerCopy(BaseName(UrlDecode(hostUrl.GetString())));
+			struct Kid
+			{
+				std::string  name, swf;
+				RE::GFxValue clip;
+			};
+			std::vector<Kid> kids;
+			container.VisitMembers([&](const char* a_name, const RE::GFxValue& a_v) {
+				if (a_v.IsDisplayObject()) kids.push_back({ a_name ? a_name : "", {}, a_v });
+			});
+			std::unordered_map<std::string, int> count;
+			for (auto& k : kids) {
+				k.swf = OwnSwf(k.clip, hostLower);
+				if (!k.swf.empty()) ++count[LowerCopy(k.swf)];
+			}
+			std::ranges::sort(kids, [](const Kid& a, const Kid& b) {
+				return a.name.size() != b.name.size() ? a.name.size() < b.name.size() : a.name < b.name;
+			});
+			for (auto& k : kids) {
+				std::string id;
+				if (k.swf.empty()) id = "#" + k.name;
+				else if (count[LowerCopy(k.swf)] > 1) id = k.swf + "#" + k.name;
+				else id = k.swf;
+				a_fn(id, k.clip);
+			}
+		}
 	}
 
 	VanillaHudSuppressor* VanillaHudSuppressor::GetSingleton()
 	{
-		static VanillaHudSuppressor instance;
-		return &instance;
+		// never destroyed: the GFxValues it holds point into the HUD movie, which Scaleform has already
+		// freed when the plugin's statics go at exit (releasing them then crashed on quitting)
+		static auto* instance = new VanillaHudSuppressor();
+		return instance;
+	}
+
+	void VanillaHudSuppressor::InstallMenuSink()
+	{
+		class Sink final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_e, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+			{
+				if (a_e && !a_e->opening && a_e->menuName == RE::HUDMenu::MENU_NAME) {
+					// the movie is still alive here: let go of its clips now, not after it is gone
+					VanillaHudSuppressor::GetSingleton()->ResetCache();
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+		static Sink s_sink;
+		if (auto* ui = RE::UI::GetSingleton()) ui->AddEventSink<RE::MenuOpenCloseEvent>(&s_sink);
 	}
 
 	void VanillaHudSuppressor::ResetCache()
@@ -44,12 +209,271 @@ namespace Elerium::Game
 		lastApplied_ = {};
 		hasApplied_ = false;
 		reassertTick_ = 0;
+		slotHidden_ = {};
+		// SkyUI widgets go with the HUD movie; other mods' menus live on with their roots still hidden, so
+		// they stay on the list - else one no longer wanted hidden after this would never be shown again
+		std::erase_if(externalHidden_, [](const std::string& a_k) { return !a_k.starts_with("menu:"); });
+		hiddenMovies_.clear();
+		bases_.clear();  // other mods' widgets are made anew with the HUD: their places are read again
+		{
+			std::scoped_lock lk(scanLock_);
+			bounds_.clear();
+		}
 		for (auto& slot : cachedSlots_) {
-			slot.clips[0].SetUndefined();
-			slot.clips[1].SetUndefined();
+			for (auto& c : slot.clips) c.SetUndefined();
 			slot.count = 0;
 			slot.resolved = false;
+			slot.haveOrig = {};
 		}
+	}
+
+	std::vector<VanillaHudSuppressor::ExternalElement> VanillaHudSuppressor::LastScan() const
+	{
+		std::scoped_lock lk(scanLock_);
+		return scan_;
+	}
+
+	std::vector<VanillaHudSuppressor::ExternalElement> VanillaHudSuppressor::ListExternal(const HUD::VanillaHudFlags& a_flags) const
+	{
+		auto out = LastScan();
+		auto add = [&](const std::string& a_key) {
+			if (std::ranges::find(out, a_key, &ExternalElement::key) == out.end()) out.push_back({ a_key, a_key, false });
+		};
+		for (const auto& k : a_flags.hiddenExternal) add(k);
+		for (const auto& t : a_flags.movedExternal) add(t.key);
+		return out;
+	}
+
+	void VanillaHudSuppressor::HideAllExternal(HUD::VanillaHudFlags& a_flags, bool a_hide) const
+	{
+		std::vector<std::string> keys;
+		if (a_hide) {
+			for (const auto& e : ListExternal(a_flags)) keys.push_back(e.key);
+		}
+		a_flags.hiddenExternal = std::move(keys);
+	}
+
+	void VanillaHudSuppressor::Scan(RE::GFxMovieView* a_hud)
+	{
+		std::vector<ExternalElement> out;
+		ForEachSkyUIWidget(a_hud, [&](const std::string& a_swf, RE::GFxValue& a_clip) {
+			RE::GFxValue vis;
+			const bool   v = !a_clip.GetMember("_visible", &vis) || !vis.IsBool() || vis.GetBool();
+			out.push_back({ "skyui:" + a_swf, a_swf.starts_with('#') ? "SkyUI widget " + a_swf : "SkyUI widget: " + a_swf, v });
+		});
+		if (auto* ui = RE::UI::GetSingleton()) {
+			for (auto& [name, entry] : ui->menuMap) {
+				const std::string_view n = name.c_str() ? std::string_view(name.c_str()) : std::string_view{};
+				if (n.empty() || IsKnownMenu(n) || !entry.menu || !entry.menu->uiMovie) continue;
+				out.push_back({ "menu:" + std::string(n), "Menu: " + std::string(n), entry.menu->uiMovie->GetVisible() && RootShown(entry.menu->uiMovie.get()) });
+			}
+		}
+		std::ranges::sort(out, {}, &ExternalElement::key);
+		logger::info("[VanillaHud] scan: {} element(s) of other mods on the HUD.", out.size());
+		std::scoped_lock lk(scanLock_);
+		scan_ = std::move(out);
+	}
+
+	void VanillaHudSuppressor::ApplyExternal(RE::GFxMovieView* a_hud, const std::vector<std::string>& a_hidden, bool a_force)
+	{
+		auto wants = [&](const std::string& a_key) { return std::ranges::find(a_hidden, a_key) != a_hidden.end(); };
+		// show again what is no longer on the list
+		std::vector<std::string> release;
+		for (const auto& k : externalHidden_) {
+			if (!wants(k)) release.push_back(k);
+		}
+		if (!a_force && release.empty() && a_hidden == externalHidden_) return;
+
+		// what an element looked like before it was first hidden here: a widget that had hidden itself
+		// stays hidden when it is let go, instead of being forced on
+		auto remember = [&](const std::string& a_key, bool a_visible) {
+			if (std::ranges::find(externalHidden_, a_key) == externalHidden_.end()) externalWasVisible_.try_emplace(a_key, a_visible);
+		};
+		auto restoreTo = [&](const std::string& a_key) {
+			const auto it = externalWasVisible_.find(a_key);
+			return it == externalWasVisible_.end() || it->second;
+		};
+		auto setMenu = [&](std::string_view a_name, bool a_hide, const std::string& a_key) {
+			auto* ui = RE::UI::GetSingleton();
+			if (!ui) return;
+			for (auto& [name, entry] : ui->menuMap) {
+				if (!name.c_str() || a_name != name.c_str() || !entry.menu || !entry.menu->uiMovie) continue;
+				// The movie's root is hidden, not the movie: a mod may show its movie again on every frame
+				// (STB Widgets, STB Active Effects do, from the player's update), which undid it before
+				// the next frame was drawn. The root is nobody else's, so it stays as we set it.
+				auto* movie = entry.menu->uiMovie.get();
+				if (a_hide) hiddenMovies_[a_key] = movie;
+				RE::GFxValue root;
+				if (!movie->GetVariable(&root, "_root") || !root.IsDisplayObject()) continue;
+				if (a_hide) {
+					RE::GFxValue vis, alpha;
+					remember(a_key, !root.GetMember("_visible", &vis) || !vis.IsBool() || vis.GetBool());
+					externalWasAlpha_.try_emplace(a_key, root.GetMember("_alpha", &alpha) && alpha.IsNumber() ? alpha.GetNumber() : 100.0);
+					root.SetMember("_visible", RE::GFxValue(false));
+					root.SetMember("_alpha", RE::GFxValue(0.0));
+				} else {
+					const auto it = externalWasAlpha_.find(a_key);
+					root.SetMember("_visible", RE::GFxValue(restoreTo(a_key)));
+					root.SetMember("_alpha", RE::GFxValue(it != externalWasAlpha_.end() ? it->second : 100.0));
+				}
+			}
+		};
+		for (const auto& k : release) {
+			if (k.starts_with("menu:")) setMenu(std::string_view(k).substr(5), false, k);
+		}
+		ForEachSkyUIWidget(a_hud, [&](const std::string& a_swf, RE::GFxValue& a_clip) {
+			const std::string key = "skyui:" + a_swf;
+			if (wants(key)) {
+				RE::GFxValue vis;
+				if (std::ranges::find(externalHidden_, key) == externalHidden_.end() && !externalWasAlpha_.contains(key)) {
+					RE::GFxValue a;
+					externalWasAlpha_[key] = a_clip.GetMember("_alpha", &a) && a.IsNumber() ? a.GetNumber() : 100.0;
+				}
+				remember(key, !a_clip.GetMember("_visible", &vis) || !vis.IsBool() || vis.GetBool());
+				// SkyUI widgets sit in the HUD's own element list: a change of HUD mode (weapon drawn,
+				// sneaking) sets _visible again, so the alpha keeps them out of sight in between
+				a_clip.SetMember("_visible", RE::GFxValue(false));
+				a_clip.SetMember("_alpha", RE::GFxValue(0.0));
+			} else if (std::ranges::find(release, key) != release.end()) {
+				a_clip.SetMember("_visible", RE::GFxValue(restoreTo(key)));
+				const auto it = externalWasAlpha_.find(key);
+				a_clip.SetMember("_alpha", RE::GFxValue(it != externalWasAlpha_.end() ? it->second : 100.0));
+			}
+		});
+		for (const auto& k : a_hidden) {
+			if (k.starts_with("menu:")) setMenu(std::string_view(k).substr(5), true, k);
+		}
+		for (const auto& k : release) {
+			externalWasVisible_.erase(k);
+			externalWasAlpha_.erase(k);
+			hiddenMovies_.erase(k);
+		}
+		externalHidden_ = a_hidden;
+	}
+
+	// a hidden menu that was closed and opened again has a new movie, shown: it is hidden at once
+	bool VanillaHudSuppressor::HiddenMovieReplaced() const
+	{
+		if (hiddenMovies_.empty()) return false;
+		auto* ui = RE::UI::GetSingleton();
+		if (!ui) return false;
+		for (const auto& k : externalHidden_) {
+			if (!k.starts_with("menu:")) continue;
+			const auto menu = ui->GetMenu(std::string_view(k).substr(5));
+			if (!menu || !menu->uiMovie) continue;
+			const auto it = hiddenMovies_.find(k);
+			if (it == hiddenMovies_.end() || it->second != menu->uiMovie.get()) return true;
+		}
+		return false;
+	}
+
+	std::unordered_map<std::string, ImVec4> VanillaHudSuppressor::ExternalBounds() const
+	{
+		std::scoped_lock lk(scanLock_);
+		return bounds_;
+	}
+
+	// Other mods' elements, moved and scaled from Studio: the clip of a SkyUI widget, or the root of a
+	// mod's own HUD menu, gets its position and scale set over the mod's own (kept, to put it back).
+	// Re-set every call: a mod may place its widget again (on a load, from its MCM).
+	void VanillaHudSuppressor::ApplyTransforms(RE::GFxMovieView* a_hud, const std::vector<HUD::ExternalTransform>& a_moved)
+	{
+		auto find = [&](const std::string& a_key) -> const HUD::ExternalTransform* {
+			for (const auto& t : a_moved) {
+				if (t.key == a_key) return &t;
+			}
+			return nullptr;
+		};
+		auto num = [](RE::GFxValue& a_o, const char* a_m, double a_def) {
+			RE::GFxValue v;
+			return a_o.GetMember(a_m, &v) && v.IsNumber() ? v.GetNumber() : a_def;
+		};
+		std::unordered_map<std::string, ImVec4> bounds;
+		// one display object: base kept, transform set, its bounds on the screen measured
+		auto handle = [&](const std::string& a_key, RE::GFxValue& a_obj, RE::GFxValue* a_boundsSpace, const RE::GRectF& a_frame, double a_parentSx, double a_parentSy,
+		                  bool a_shown) {
+			const float fw = std::max(1.0f, a_frame.right - a_frame.left), fh = std::max(1.0f, a_frame.bottom - a_frame.top);
+			const double psx = a_parentSx > 0.001 ? a_parentSx : 1.0, psy = a_parentSy > 0.001 ? a_parentSy : 1.0;
+			const auto* t = find(a_key);
+			auto        b = bases_.find(a_key);
+			if (t) {
+				if (b == bases_.end()) b = bases_.emplace(a_key, Base{ num(a_obj, "_x", 0), num(a_obj, "_y", 0), num(a_obj, "_xscale", 100), num(a_obj, "_yscale", 100) }).first;
+				// the offset is a share of the screen; the clip's _x / _y are in its parent's space
+				a_obj.SetMember("_x", RE::GFxValue(b->second.x + t->x * fw / psx));
+				a_obj.SetMember("_y", RE::GFxValue(b->second.y + t->y * fh / psy));
+				a_obj.SetMember("_xscale", RE::GFxValue(b->second.xs * t->scale));
+				a_obj.SetMember("_yscale", RE::GFxValue(b->second.ys * t->scale));
+			} else if (b != bases_.end()) {
+				// no longer moved: back where the mod had it
+				a_obj.SetMember("_x", RE::GFxValue(b->second.x));
+				a_obj.SetMember("_y", RE::GFxValue(b->second.y));
+				a_obj.SetMember("_xscale", RE::GFxValue(b->second.xs));
+				a_obj.SetMember("_yscale", RE::GFxValue(b->second.ys));
+				bases_.erase(b);
+			}
+			// where it is now, for Studio's frame around it - only what is on the screen now
+			if (!a_shown || !measuring_.load(std::memory_order_acquire)) return;
+			RE::GFxValue r;
+			if (a_boundsSpace) {
+				RE::GFxValue arg = *a_boundsSpace;
+				if (a_obj.Invoke("getBounds", &r, &arg, 1) && r.IsObject()) {
+					const float x0 = static_cast<float>(num(r, "xMin", 0)), x1 = static_cast<float>(num(r, "xMax", 0));
+					const float y0 = static_cast<float>(num(r, "yMin", 0)), y1 = static_cast<float>(num(r, "yMax", 0));
+					if (x1 > x0 && y1 > y0 && x1 - x0 < 1e6f) {
+						bounds[a_key] = ImVec4((x0 - a_frame.left) / fw, (y0 - a_frame.top) / fh, (x1 - a_frame.left) / fw, (y1 - a_frame.top) / fh);
+					}
+				}
+			} else {
+				// a menu's root: its content's own bounds, carried by the root's transform
+				if (a_obj.Invoke("getBounds", &r, &a_obj, 1) && r.IsObject()) {
+					const double sx = num(a_obj, "_xscale", 100) / 100.0, sy = num(a_obj, "_yscale", 100) / 100.0;
+					const double ox = num(a_obj, "_x", 0), oy = num(a_obj, "_y", 0);
+					const double x0 = ox + num(r, "xMin", 0) * sx, x1 = ox + num(r, "xMax", 0) * sx;
+					const double y0 = oy + num(r, "yMin", 0) * sy, y1 = oy + num(r, "yMax", 0) * sy;
+					if (x1 > x0 && y1 > y0 && x1 - x0 < 1e6) {
+						bounds[a_key] = ImVec4(static_cast<float>((x0 - a_frame.left) / fw), static_cast<float>((y0 - a_frame.top) / fh),
+							static_cast<float>((x1 - a_frame.left) / fw), static_cast<float>((y1 - a_frame.top) / fh));
+					}
+				}
+			}
+		};
+		if (a_hud) {
+			RE::GFxValue root;
+			a_hud->GetVariable(&root, "_root");
+			const auto frame = a_hud->GetVisibleFrameRect();
+			RE::GFxValue container;
+			double       csx = 1.0, csy = 1.0;
+			bool         containerShown = true;
+			if (a_hud->GetVariable(&container, "_root.WidgetContainer") && container.IsDisplayObject()) {
+				csx = num(container, "_xscale", 100) / 100.0;
+				csy = num(container, "_yscale", 100) / 100.0;
+				RE::GFxValue v;
+				containerShown = !(container.GetMember("_visible", &v) && v.IsBool() && !v.GetBool()) && num(container, "_alpha", 100) > 1.0;
+			}
+			ForEachSkyUIWidget(a_hud, [&](const std::string& a_swf, RE::GFxValue& a_clip) {
+				RE::GFxValue v;
+				const bool   shown = containerShown && !(a_clip.GetMember("_visible", &v) && v.IsBool() && !v.GetBool()) && num(a_clip, "_alpha", 100) > 1.0;
+				handle("skyui:" + a_swf, a_clip, &root, frame, csx, csy, shown);
+			});
+		}
+		if (auto* ui = RE::UI::GetSingleton()) {
+			for (auto& [name, entry] : ui->menuMap) {
+				const std::string_view n = name.c_str() ? std::string_view(name.c_str()) : std::string_view{};
+				if (n.empty() || IsKnownMenu(n) || !entry.menu || !entry.menu->uiMovie) continue;
+				const std::string key = "menu:" + std::string(n);
+				if (!find(key) && !bases_.contains(key)) {
+					// not moved: only measured, for Studio (cheap enough: a few menus)
+				}
+				RE::GFxValue root;
+				if (!entry.menu->uiMovie->GetVariable(&root, "_root") || !root.IsDisplayObject()) continue;
+				// a menu counts as on the screen only while it is open and its movie is shown
+				const bool shown = ui->IsMenuOpen(n) && entry.menu->uiMovie->GetVisible() && RootShown(entry.menu->uiMovie.get());
+				if (!shown && !find(key) && !bases_.contains(key)) continue;  // nothing to set, nothing to measure
+				handle(key, root, nullptr, entry.menu->uiMovie->GetVisibleFrameRect(), 1.0, 1.0, shown);
+			}
+		}
+		std::scoped_lock lk(scanLock_);
+		bounds_ = std::move(bounds);
 	}
 
 	void VanillaHudSuppressor::ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled)
@@ -69,23 +493,35 @@ namespace Elerium::Game
 
 		if (movieChanged) {
 			for (auto& slot : cachedSlots_) {
-				slot.clips[0].SetUndefined();
-				slot.clips[1].SetUndefined();
+				for (auto& c : slot.clips) c.SetUndefined();
 				slot.count = 0;
 				slot.resolved = false;
+				slot.haveOrig = {};
 			}
+			slotHidden_ = {};
 			reassertTick_ = 0;
+		}
+
+		if (scanRequested_.exchange(false, std::memory_order_acq_rel)) {
+			Utils::SafeStage("VanillaHud.Scan", 0, [&]() { Scan(movie); });
+		}
+		// other mods' elements moved in Studio: set often enough to follow a drag, rarely otherwise
+		{
+			const bool measuring = measuring_.load(std::memory_order_acquire);  // Studio shows the frames of other mods' elements
+			const bool moved = !eff.movedExternal.empty() || !bases_.empty();
+			if ((measuring || moved) && (++transformTick_ % (measuring ? 2u : 15u)) == 0) {
+				Utils::SafeStage("VanillaHud.Transforms", 0, [&]() { ApplyTransforms(movie, eff.movedExternal); });
+			}
 		}
 
 		const bool flagsChanged = (eff != lastApplied_);
 		const bool periodicReassert = ((++reassertTick_ % 10) == 0);
+		bool       anyHidden = !eff.hiddenExternal.empty();
+		for (const auto& c : kClips) anyHidden |= eff.*(c.flag);
 
-		const bool anyHidden =
-			eff.hideHealth || eff.hideMagicka || eff.hideStamina ||
-			eff.hideCompass || eff.hideShout || eff.hideStealth ||
-			eff.hideCrosshair || eff.hideEnemyHealth || eff.hideChargeMeters;
+		const bool menuReplaced = !eff.hiddenExternal.empty() && HiddenMovieReplaced();
 
-		if (!movieChanged && !flagsChanged && (!periodicReassert || !anyHidden)) {
+		if (!movieChanged && !flagsChanged && !menuReplaced && (!periodicReassert || !anyHidden)) {
 			return;
 		}
 
@@ -94,43 +530,45 @@ namespace Elerium::Game
 			if (!rt.root.IsDisplayObject()) return;
 			RE::GFxValue root = rt.root;
 
-			auto syncSlot = [&](std::size_t a_slotIdx, bool a_newHide, bool a_prevHide,
-								const char* a_p0, const char* a_p1 = nullptr) {
-				const bool needApply = movieChanged ? a_newHide
-				                                    : ((a_newHide != a_prevHide) || (periodicReassert && a_newHide));
-				if (!needApply) return;
-
-				auto& slot = cachedSlots_[a_slotIdx];
-				if (!slot.resolved) {
+			for (std::size_t i = 0; i < std::size(kClips); ++i) {
+				const bool hide = eff.*(kClips[i].flag);
+				const bool was = slotHidden_[i];
+				// a clip is only ever touched once it was hidden: what we never hid stays the movie's own
+				const bool needApply = hide ? (movieChanged || !was || periodicReassert) : was;
+				if (!needApply) continue;
+				auto& slot = cachedSlots_[i];
+				// found again now and then while hidden: a mod (Infinity UI, Compass Navigation Overhaul) may
+				// put its own clip in the place after we first looked, and the old one is gone
+				if (!slot.resolved || (hide && periodicReassert)) {
 					slot.count = 0;
-					if (a_p0 && ResolveClipPath(root, a_p0, slot.clips[slot.count]) && slot.clips[slot.count].IsDisplayObject()) {
-						++slot.count;
-					}
-					if (a_p1 && ResolveClipPath(root, a_p1, slot.clips[slot.count]) && slot.clips[slot.count].IsDisplayObject()) {
-						++slot.count;
+					for (const char* p : kClips[i].paths) {
+						if (!p || slot.count >= slot.clips.size()) continue;
+						if (ResolveClipPath(root, p, slot.clips[slot.count]) && slot.clips[slot.count].IsDisplayObject()) ++slot.count;
 					}
 					slot.resolved = true;
 				}
-
-				const bool  vis = !a_newHide;
-				const float alpha = a_newHide ? 0.0f : 100.0f;
-				for (std::uint8_t i = 0; i < slot.count; ++i) {
-					if (slot.clips[i].IsDisplayObject()) {
-						slot.clips[i].SetMember("_visible", RE::GFxValue(vis));
-						slot.clips[i].SetMember("_alpha", RE::GFxValue(alpha));
+				for (std::uint8_t k = 0; k < slot.count; ++k) {
+					auto& clip = slot.clips[k];
+					if (!clip.IsDisplayObject()) continue;
+					if (hide) {
+						if (!was && !slot.haveOrig[k]) {
+							RE::GFxValue v, a;
+							slot.origVisible[k] = !clip.GetMember("_visible", &v) || !v.IsBool() || v.GetBool();
+							slot.origAlpha[k] = clip.GetMember("_alpha", &a) && a.IsNumber() ? a.GetNumber() : 100.0;
+							slot.haveOrig[k] = true;
+						}
+						clip.SetMember("_visible", RE::GFxValue(false));
+						clip.SetMember("_alpha", RE::GFxValue(0.0));
+					} else {
+						// as it was (another mod may keep it hidden: Better Third Person Selection's prompt)
+						clip.SetMember("_visible", RE::GFxValue(slot.haveOrig[k] ? slot.origVisible[k] : true));
+						clip.SetMember("_alpha", RE::GFxValue(slot.haveOrig[k] ? slot.origAlpha[k] : 100.0));
+						slot.haveOrig[k] = false;
 					}
 				}
-			};
-
-			syncSlot(0, eff.hideHealth, lastApplied_.hideHealth, "Health");
-			syncSlot(1, eff.hideMagicka, lastApplied_.hideMagicka, "Magicka");
-			syncSlot(2, eff.hideStamina, lastApplied_.hideStamina, "Stamina");
-			syncSlot(3, eff.hideCompass, lastApplied_.hideCompass, "CompassShoutMeterHolder.Compass");
-			syncSlot(4, eff.hideShout, lastApplied_.hideShout, "CompassShoutMeterHolder.ShoutMeterInstance", "ShoutMeterInstance");
-			syncSlot(5, eff.hideStealth, lastApplied_.hideStealth, "StealthMeterInstance");
-			syncSlot(6, eff.hideCrosshair, lastApplied_.hideCrosshair, "CrosshairInstance", "CrosshairAlert");
-			syncSlot(7, eff.hideEnemyHealth, lastApplied_.hideEnemyHealth, "EnemyHealth");
-			syncSlot(8, eff.hideChargeMeters, lastApplied_.hideChargeMeters, "LeftChargeMeter", "RightChargeMeter");
+				slotHidden_[i] = hide;
+			}
+			ApplyExternal(movie, eff.hiddenExternal, movieChanged || periodicReassert || menuReplaced);
 		});
 
 		lastMovie_ = movie;
