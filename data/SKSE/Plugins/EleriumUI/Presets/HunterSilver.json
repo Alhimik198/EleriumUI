@@ -1,7 +1,7 @@
 {
   "stock": true,
   "activeSkin": "AssassinsCreed_Animus",
-  "author": "Elerium UI (presets 3)",
+  "author": "Elerium UI (presets 4)",
   "format": "EleriumUI-Preset",
   "name": "HunterSilver",
   "safeZoneMarginX": 0.0,
@@ -43,7 +43,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 0,
@@ -1538,7 +1549,7 @@
       "label": "Target",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": 82.0,
+      "offsetY": 88.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0B0E14D8",
@@ -2643,7 +2654,7 @@
       "label": "Character Info",
       "locked": false,
       "offsetX": 1416.0,
-      "offsetY": 1096.0,
+      "offsetY": 1008.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0B0E14D8",
@@ -3811,7 +3822,7 @@
       "zOrder": 62,
       "anchor": 0,
       "offsetX": 26.0,
-      "offsetY": 102.0,
+      "offsetY": 122.0,
       "width": 220.0,
       "height": 12.0,
       "scale": 1.0,

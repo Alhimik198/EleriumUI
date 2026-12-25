@@ -1,7 +1,7 @@
 {
   "stock": true,
   "activeSkin": "InfernalGold",
-  "author": "Elerium UI (presets 3)",
+  "author": "Elerium UI (presets 4)",
   "format": "EleriumUI-Preset",
   "name": "DiabloOrbs",
   "safeZoneMarginX": 0.0,
@@ -43,7 +43,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 7,
@@ -1538,7 +1549,7 @@
       "label": "Target",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": 82.0,
+      "offsetY": 90.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0E0806E0",
@@ -1759,7 +1770,7 @@
       "label": "Boss",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": -115.0,
+      "offsetY": -225.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0E0806E0",
@@ -3811,7 +3822,7 @@
       "zOrder": 62,
       "anchor": 0,
       "offsetX": 26.0,
-      "offsetY": 102.0,
+      "offsetY": 114.0,
       "width": 220.0,
       "height": 12.0,
       "scale": 1.0,

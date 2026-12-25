@@ -91,7 +91,7 @@ namespace Elerium::Game
 
 		// queued to the game thread; a_hand: 0 left, 1 right, 2 both (two-handed spells use both anyway)
 		void RequestEquip(RE::FormID a_id, int a_hand);
-		void RequestUnequip(RE::FormID a_id);
+		void RequestUnequip(RE::FormID a_id, int a_hand = -1);  // -1: from wherever it is; 0 / 1: only the left / right hand
 		void RequestToggleFavorite(RE::FormID a_id);
 
 		static const char* CategoryName(MagicCat a_cat);
@@ -102,7 +102,7 @@ namespace Elerium::Game
 	private:
 		MagicModel() = default;
 		void DoEquip(RE::FormID a_id, int a_hand);
-		void DoUnequip(RE::FormID a_id);
+		void DoUnequip(RE::FormID a_id, int a_hand);
 
 		Utils::Published<MagicSnapshot> snapPub_;  // never changed in place: see Utils/Published.h
 		float         timer_{ 0.0f };

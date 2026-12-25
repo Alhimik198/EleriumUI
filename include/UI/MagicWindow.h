@@ -25,7 +25,7 @@ namespace Elerium::UI
 
 		// shared with the doll's hand slots and the quick slots
 		static void                    DrawEntryIcon(ImDrawList* a_dl, const Game::MagicEntry& a_e, ImVec2 a_min, ImVec2 a_max, float a_alpha);
-		static void                    EntryTooltip(const Game::MagicEntry& a_e);
+		static void                    EntryTooltip(const Game::MagicEntry& a_e, bool a_inHand = false);
 		static const Game::MagicEntry* FindEntry(RE::FormID a_id);
 		static const Game::MagicEntry* EquippedIn(int a_where);  // 0 left hand, 1 right hand, 2 voice
 		static bool                    IsHandSpell(const Game::MagicEntry& a_e);

@@ -82,10 +82,23 @@ namespace Elerium::UI
 		} else if (spell) {
 			const float pad = std::min(a_size.x, a_size.y) * 0.1f;
 			MagicWindow::DrawEntryIcon(dl, *spell, ImVec2(p0.x + pad, p0.y + pad), ImVec2(p1.x - pad, p1.y - pad), 1.0f);
-			if (hovered && !drag && !magicDragged) MagicWindow::EntryTooltip(*spell);
+			const int inHand = a_slot == EquipSlotKind::RightHand ? 1 : 0;
+			if (hovered && !drag && !magicDragged) MagicWindow::EntryTooltip(*spell, true);
 			if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-				Game::MagicModel::GetSingleton()->RequestUnequip(spell->formId);
+				Game::MagicModel::GetSingleton()->RequestUnequip(spell->formId, inHand);
 				RE::PlaySound("UIMenuFocus");
+			}
+			if (ImGui::BeginDragDropSource()) {
+				const RE::FormID id = spell->formId;
+				ImGui::SetDragDropPayload(kMagicPayload, &id, sizeof(id));
+				if (const auto* mp = ImGui::GetDragDropPayload()) spellDragSrc_ = mp->SourceId;
+				spellDragHand_ = inHand;
+				const ImVec2 p = ImGui::GetCursorScreenPos();
+				ImGui::Dummy(ImVec2(48, 48));
+				MagicWindow::DrawEntryIcon(ImGui::GetWindowDrawList(), *spell, p, ImVec2(p.x + 48, p.y + 48), 1.0f);
+				ImGui::SameLine();
+				ImGui::TextUnformatted(spell->name.c_str());
+				ImGui::EndDragDropSource();
 			}
 		} else {
 			const ImVec2 ts = ImGui::CalcTextSize(a_label);
@@ -110,7 +123,13 @@ namespace Elerium::UI
 			if (const auto* mp = ImGui::AcceptDragDropPayload(kMagicPayload, ImGuiDragDropFlags_AcceptNoDrawDefaultRect); mp && mp->DataSize == sizeof(RE::FormID)) {
 				const RE::FormID id = *static_cast<const RE::FormID*>(mp->Data);
 				if (const auto* e = MagicWindow::FindEntry(id)) {
-					Game::MagicModel::GetSingleton()->RequestEquip(id, e->twoHanded ? 2 : (a_slot == EquipSlotKind::RightHand ? 1 : 0));
+					const int to = a_slot == EquipSlotKind::RightHand ? 1 : 0;
+					const int from = SpellDragHand(*mp);
+					if (from != to) {
+						// out of the other hand: it moves, it does not double
+						if (from >= 0 && !e->twoHanded) Game::MagicModel::GetSingleton()->RequestUnequip(id, from);
+						Game::MagicModel::GetSingleton()->RequestEquip(id, e->twoHanded ? 2 : to);
+					}
 				}
 			}
 			ImGui::EndDragDropTarget();

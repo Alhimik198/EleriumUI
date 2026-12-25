@@ -1032,6 +1032,7 @@ namespace Elerium::HUD
 				mp->offsetY = 30.0f + r.hpH + 8.0f;
 				sp->offsetX = r.otherW * 0.5f + 6.0f;
 				sp->offsetY = mp->offsetY;
+				if (r.text == TextLayout::Left) sp->textLayout = TextLayout::Right;  // on the left is the magicka bar
 				break;
 			case Layout::UnitFrame:
 				{
@@ -1061,7 +1062,7 @@ namespace Elerium::HUD
 
 	namespace
 	{
-		constexpr const char* kPresetsRev = "presets 3";  // in the author line of built-in presets written by this build
+		constexpr const char* kPresetsRev = "presets 4";  // in the author line of built-in presets written by this build
 
 		// Every built-in preset gets the whole HUD: compass, target / boss, stealth, effects, the hands as
 		// slot squares, the quick slot bar, info, companions and the feed - on, placed clear of the bars and
@@ -1126,13 +1127,23 @@ namespace Elerium::HUD
 		void PlaceFree(HudPreset& a_p, HudWidgetConfig& a_w)
 		{
 			static constexpr ImVec2 kScreens[] = { { 1920.0f, 1080.0f }, { 3440.0f, 1440.0f } };
+			auto drawn = [&](const HudWidgetConfig& a_o, ImVec2 a_disp) {
+				auto r = ComputeWidgetRect(a_o, a_disp, a_p.safeZoneMarginX, a_p.safeZoneMarginY);
+				if (!IsBarKind(a_o.kind)) return r;
+				const float fs = 17.5f * std::clamp(a_o.style.fontScale * a_o.scale, 0.55f, 2.5f) + 5.0f;
+				if (a_o.textLayout == TextLayout::Above) r.min.y -= fs;
+				else if (a_o.textLayout == TextLayout::Below) r.max.y += fs;
+				else if (a_o.textLayout == TextLayout::Left) r.min.x -= fs * 5.0f;
+				else if (a_o.textLayout == TextLayout::Right) r.max.x += fs * 5.0f;
+				return r;
+			};
 			auto overlaps = [&]() {
 				for (const auto disp : kScreens) {
-					const auto r = ComputeWidgetRect(a_w, disp, a_p.safeZoneMarginX, a_p.safeZoneMarginY);
+					const auto r = drawn(a_w, disp);
 					if (r.min.x < 0 || r.min.y < 0 || r.max.x > disp.x || r.max.y > disp.y) return true;
 					for (const auto& o : a_p.widgets) {
 						if (&o == &a_w || !o.enabled || o.kind == WidgetKind::PerfStats) continue;
-						const auto q = ComputeWidgetRect(o, disp, a_p.safeZoneMarginX, a_p.safeZoneMarginY);
+						const auto q = drawn(o, disp);
 						if (r.min.x < q.max.x + 4 && r.max.x + 4 > q.min.x && r.min.y < q.max.y + 4 && r.max.y + 4 > q.min.y) return true;
 					}
 				}
@@ -1143,6 +1154,37 @@ namespace Elerium::HUD
 			const float y0 = a_w.offsetY;
 			for (int i = 0; i < 90 && overlaps(); ++i) a_w.offsetY = y0 + step * static_cast<float>(i + 1);
 			if (overlaps()) a_w.offsetY = y0;  // no room found: its default place (Studio can move it)
+		}
+
+		// Where the widgets of the built-in presets lie clear of each other with all their text: worked out
+		// by tools/arrange_presets.py from what each of them really draws.
+		void PlaceBuiltIn(HudPreset& a_p)
+		{
+			struct Place
+			{
+				std::string_view preset;
+				int              kind, anchor;
+				float            x, y;
+				float            width, height;  // 0: as they are
+				int              text;
+			};
+			static constexpr Place kPlaces[] = {
+#include "BuiltInPlacement.inc"
+			};
+			for (const auto& pl : kPlaces) {
+				if (pl.preset != a_p.name) continue;
+				for (auto& w : a_p.widgets) {
+					if (static_cast<int>(w.kind) != pl.kind) continue;
+					w.anchor = static_cast<AnchorPoint>(pl.anchor);
+					w.offsetX = pl.x;
+					w.offsetY = pl.y;
+					if (pl.width > 0.0f) {
+						w.width = pl.width;
+						w.height = pl.height;
+						w.textLayout = static_cast<TextLayout>(pl.text);
+					}
+				}
+			}
 		}
 
 		void CompletePreset(HudPreset& a_p)
@@ -1240,6 +1282,7 @@ namespace Elerium::HUD
 				}
 			}
 			HarmonizeStyle(a_p);
+			PlaceBuiltIn(a_p);
 			a_p.author = std::string("Elerium UI (") + kPresetsRev + ")";
 		}
 	}
@@ -2021,7 +2064,13 @@ namespace Elerium::HUD
 		loaded.name = clean;  // a file copied by hand carries the other one's name: saving would go there
 		{
 			std::unique_lock lk(mutex_);
-			PushUndoLocked();
+			if (FormUtils::IEquals(loaded.name, preset_.name)) {
+				PushUndoLocked();  // read again from its file: a step back returns the changes
+			} else {
+				// another preset: "Undo" is for changes, it does not lead back into the one that was left
+				undoStack_.clear();
+				redoStack_.clear();
+			}
 			preset_ = std::move(loaded);
 			selectedId_.clear();
 			copyBase_.clear();

@@ -32,6 +32,15 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **A guard is no boss.** The boss bar went to anyone 8 levels above the player, essential or unique. Now: dragons, the actor a dungeon marks as its boss, and named enemies that belong to no hold's law. The target the boss bar shows has no second bar (target bar, over the head), and the bar fades out with its name instead of "Boss 0/100".
+- **Numbers in descriptions**: the game writes them as `<25>%`; they were dropped with the markup.
+- **The weight** in the inventory, the HUD and the Tab menu is counted from what is carried: the game's own value stands still while it is paused.
+- **A spell can be put away from a hand**: drag it onto the bag, or double click (only that hand now). It can be dragged into the other hand or onto a quick slot too.
+- **Bag tabs count what they show**; what is worn or held by a set is told apart in the tooltip.
+- **Items as a list**: a long name is cut with dots and its count and marks always stay; the name gets more of the row.
+- **Studio's bar** goes to a second row when it does not fit (interface scale 1.5 - 2), and stays on the screen.
+- **"Undo" no longer leads back into another preset** after switching.
+- **Ready-made presets: nothing lies on anything else** or hangs over the screen's edge, on 16:9 and 21:9 (`tools/arrange_presets.py`, by what every widget really draws). Your own presets and copies are not touched.
 - **Tempered or enchanted copies of one item had one price, damage and armour**, those the game gives for all of them together. Each copy now has its own, in the bag, in trade and as stolen goods.
 - **Several special copies sold, stored, given, planted or dropped at once**: the count was asked of one copy's list. They are now moved copy by copy: loose ones first, favourites and worn ones last. A stolen stack counts in full for the alarm.
 - **A vanilla element hidden before a load might not come back** when shown again later (its hidden state was taken for its own); a moved element of another mod could move twice as far. All is put back before it is forgotten.

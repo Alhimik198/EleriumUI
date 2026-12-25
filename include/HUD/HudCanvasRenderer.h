@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/CombatTracker.h"
 #include "HUD/HudTypes.h"
 
 namespace Elerium::Game
@@ -77,6 +78,7 @@ namespace Elerium::HUD
 		ImVec2      dragStartMin_{};
 		ImVec2      dragStartMax_{};
 		bool        undoPushedForDrag_{ false };
+		std::optional<Game::WorldActorInfo> lastBoss_;  // what the boss bar showed last (render thread)
 		std::optional<std::string> clicked_;
 	};
 }

@@ -1,7 +1,7 @@
 {
   "stock": true,
   "activeSkin": "EleriumObsidian",
-  "author": "Elerium UI (presets 3)",
+  "author": "Elerium UI (presets 4)",
   "format": "EleriumUI-Preset",
   "name": "VerticalSidebars",
   "safeZoneMarginX": 0.0,
@@ -43,7 +43,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 3,
@@ -2864,7 +2875,7 @@
       "label": "Companions",
       "locked": false,
       "offsetX": 28.0,
-      "offsetY": -80.0,
+      "offsetY": -194.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#100F0EDB",
@@ -3527,7 +3538,7 @@
       "label": "Quick Slots",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": -151.0,
+      "offsetY": -161.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#100F0EDB",
@@ -3590,7 +3601,7 @@
       "zOrder": 61,
       "anchor": 0,
       "offsetX": 26.0,
-      "offsetY": 102.0,
+      "offsetY": 114.0,
       "width": 220.0,
       "height": 12.0,
       "scale": 1.0,

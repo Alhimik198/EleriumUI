@@ -291,6 +291,25 @@ namespace Elerium::FormUtils
 		}
 		return std::format("0x{:08X}", a_form->GetFormID());
 	}
+	namespace
+	{
+		// Markup is dropped; anything else between < and > is text the game shows (it paints it, as in
+		// "weaker by <25>%"): most descriptions keep their fixed numbers this way.
+		bool IsMarkupTag(std::string_view a_tag)
+		{
+			if (a_tag.empty() || a_tag.contains('=')) return true;  // <Alias=...>, <font color='...'>
+			if (a_tag.front() == '/') return true;
+			std::string name;
+			for (const char c : a_tag) {
+				if (!std::isalpha(static_cast<unsigned char>(c))) break;
+				name.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+			}
+			static constexpr std::string_view kTags[] = { "mag", "dur", "area", "font", "b", "i", "u", "p", "br", "img", "a", "li", "ul", "span", "div", "textformat" };
+			return !name.empty() && std::ranges::find(kTags, name) != std::end(kTags) &&
+			       (name.size() == a_tag.size() || !std::isalnum(static_cast<unsigned char>(a_tag[name.size()])));
+		}
+	}
+
 	std::string ExpandTextMarkup(std::string_view a_text)
 	{
 		std::string out;
@@ -315,8 +334,10 @@ namespace Elerium::FormUtils
 					const float v = g->value;
 					out += std::abs(v - std::round(v)) < 0.01f ? std::to_string(static_cast<long long>(std::round(v))) : std::format("{:.1f}", v);
 				}
+			} else if (!IsMarkupTag(tag)) {
+				out.append(tag);
 			}
-			i = close + 1;  // any other tag: dropped
+			i = close + 1;
 		}
 		return out;
 	}

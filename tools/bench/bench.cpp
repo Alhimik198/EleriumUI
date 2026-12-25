@@ -109,6 +109,39 @@ int main(int argc, char** argv)
 		else if (op == "loot") { std::string t; std::getline(ss >> std::ws, t); Game::CombatTracker::GetSingleton()->PushExternalNotification(t, 2, HUD::IconId::LootBag, 6.0f); feed(); }
 		else if (op == "preload") { UI::BundleManager::GetSingleton()->Preload(); Sleep(1500); }
 		else if (op == "times") { std::cout << "TIMES"; for (int i = 0; i < 6; ++i) { const auto a = std::chrono::steady_clock::now(); frame(); std::cout << " " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); } std::cout << " ms\n"; }
+		else if (op == "expand") { std::string t; std::getline(ss >> std::ws, t); std::cout << "EXPAND " << FormUtils::ExpandTextMarkup(t) << std::endl; }
+		else if (op == "boxes") {
+			// where each widget of the preset really draws (its text and plates too), alone on the screen
+			const auto full = eng->GetPresetCopy();
+			for (const auto& w : full.widgets) {
+				if (!w.enabled) continue;
+				eng->WithPresetWrite([&](HUD::HudPreset& p) { p = full; p.name = "Bench"; p.stock = false; std::erase_if(p.widgets, [&](const HUD::HudWidgetConfig& o) { return o.id != w.id; }); }, false);
+				ImVec2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f);
+				for (int f = 0; f < 3; ++f) {
+					UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
+					HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1.0f, true, false);
+					auto* dl = ImGui::GetBackgroundDrawList();
+					if (f == 2) for (const auto& c : dl->CmdBuffer) for (unsigned i = 0; i + 2 < c.ElemCount; i += 3) {
+						// a triangle as far as its clip rectangle lets it be seen
+						ImVec2 a(1e9f, 1e9f), z(-1e9f, -1e9f);
+						bool   seen = false;
+						for (unsigned k = 0; k < 3; ++k) {
+							const auto& v = dl->VtxBuffer[c.VtxOffset + dl->IdxBuffer[c.IdxOffset + i + k]];
+							seen |= (v.col >> 24) >= 40 && v.col != IM_COL32(60, 205, 245, 70);  // not the soft end of a glow, nor the safe zone's frame
+							a.x = std::min(a.x, v.pos.x); a.y = std::min(a.y, v.pos.y); z.x = std::max(z.x, v.pos.x); z.y = std::max(z.y, v.pos.y);
+						}
+						const bool all = c.ClipRect.x <= 0 && c.ClipRect.y <= 0 && c.ClipRect.z >= W && c.ClipRect.w >= H;  // past the screen's edge: told
+						if (!all) { a.x = std::max(a.x, c.ClipRect.x); a.y = std::max(a.y, c.ClipRect.y); z.x = std::min(z.x, c.ClipRect.z); z.y = std::min(z.y, c.ClipRect.w); }
+						if (!seen || a.x >= z.x || a.y >= z.y) continue;
+						lo.x = std::min(lo.x, a.x); lo.y = std::min(lo.y, a.y); hi.x = std::max(hi.x, z.x); hi.y = std::max(hi.y, z.y);
+					}
+					ImGui::Render();
+				}
+				const auto r = HUD::ComputeWidgetRect(w, io.DisplaySize, full.safeZoneMarginX, full.safeZoneMarginY);
+				std::cout << "BOX|" << full.name << "|" << w.id << "|" << (int)w.kind << "|" << r.min.x << "|" << r.min.y << "|" << r.max.x << "|" << r.max.y
+				          << "|" << lo.x << "|" << lo.y << "|" << hi.x << "|" << hi.y << std::endl;
+			}
+		}
 		else if (op == "undo") { eng->Undo(); frame(); }
 		else if (op == "flush") { eng->FlushPresetIfDirty(); }
 		else if (op == "info") {

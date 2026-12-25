@@ -903,7 +903,9 @@ namespace Elerium::HUD::BarPrimitives
 			if (vertical || shape == BarShape::Orb) {
 				const char*  txt = buildCombined();
 				const ImVec2 sz = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, txt);
-				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + (w - sz.x) * 0.5f, a_min.y + yOff),
+				// wider than an upright bar: kept on the screen when the bar stands at its edge
+				const float right = ImGui::GetIO().DisplaySize.x - sz.x - 4.0f;
+				DrawShadowText(a_dl, font, fontSize, ImVec2(std::max(4.0f, std::min(a_min.x + (w - sz.x) * 0.5f, right)), a_min.y + yOff),
 					txtCol, a_w.style.showTextShadow, txt);
 			} else {
 				if (hasL) {

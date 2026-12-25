@@ -2,7 +2,9 @@
 #include "Game/CombatTracker.h"
 #include "Game/GameTelemetry.h"
 #include "HUD/BarPrimitives.h"
+#include "HUD/HudLayoutEngine.h"
 #include "HUD/IconRenderer.h"
+#include "UI/Localization.h"
 
 namespace Elerium::HUD
 {
@@ -130,6 +132,7 @@ namespace Elerium::HUD
 			ImFont*     font = ImGui::GetFont();
 			const float baseFont = ImGui::GetFontSize();
 
+			const std::string bossTag = std::format("[{}] ", UI::Tr("Boss", "Босс"));
 			auto drawOneActorBar = [&](const Game::WorldActorInfo& a_act, ImVec2 a_headPx, float a_distScale) {
 				const float bw = eb.barWidth * a_distScale;
 				const float bh = eb.barHeight * a_distScale;
@@ -201,10 +204,10 @@ namespace Elerium::HUD
 				if (eb.showName || eb.showLevel) {
 					char lblBuf[160];
 					if (eb.showName && eb.showLevel) {
-						std::snprintf(lblBuf, sizeof(lblBuf), "%sLv.%u %s",
-							a_act.isBoss ? "[Boss] " : "", a_act.level, a_act.name.c_str());
+						std::snprintf(lblBuf, sizeof(lblBuf), "%s%s%u %s",
+							a_act.isBoss ? bossTag.c_str() : "", UI::Tr("Lv.", "Ур."), a_act.level, a_act.name.c_str());
 					} else if (eb.showLevel) {
-						std::snprintf(lblBuf, sizeof(lblBuf), "Lv.%u", a_act.level);
+						std::snprintf(lblBuf, sizeof(lblBuf), "%s%u", UI::Tr("Lv.", "Ур."), a_act.level);
 					} else {
 						std::snprintf(lblBuf, sizeof(lblBuf), "%s", a_act.name.c_str());
 					}
@@ -237,7 +240,11 @@ namespace Elerium::HUD
 			};
 
 			if (proj.valid) {
+				// the one the boss bar shows has no second bar over the head
+				const auto pub = HudLayoutEngine::GetSingleton()->GetPublished();
+				const auto boss = pub && pub->needsBoss ? tracker->GetActiveBossCopy() : std::nullopt;
 				for (const auto& act : actors) {
+					if (boss && boss->formId == act.formId) continue;
 					ImVec2 px{};
 					if (!ProjectPoint(proj, act.headWorldPos, px)) continue;
 					const float dScale = eb.scaleWithDistance

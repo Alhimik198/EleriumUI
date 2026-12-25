@@ -1,7 +1,7 @@
 {
   "stock": true,
   "activeSkin": "GothicHunt",
-  "author": "Elerium UI (presets 3)",
+  "author": "Elerium UI (presets 4)",
   "format": "EleriumUI-Preset",
   "name": "GothicHunt",
   "safeZoneMarginX": 0.0,
@@ -43,7 +43,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 0,
@@ -3748,7 +3759,7 @@
       "label": "Quick Slots",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": -151.0,
+      "offsetY": -161.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#060404CC",
@@ -3811,7 +3822,7 @@
       "zOrder": 62,
       "anchor": 0,
       "offsetX": 26.0,
-      "offsetY": 166.0,
+      "offsetY": 184.0,
       "width": 220.0,
       "height": 12.0,
       "scale": 1.0,

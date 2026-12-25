@@ -43,7 +43,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 0,
@@ -1317,7 +1328,7 @@
       "label": "Sharpness",
       "locked": false,
       "offsetX": -32.0,
-      "offsetY": -118.0,
+      "offsetY": -184.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0A0908CC",
@@ -1980,7 +1991,7 @@
       "label": "Target",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": 76.0,
+      "offsetY": 96.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0A0908CC",
@@ -3085,7 +3096,7 @@
       "label": "Quick Slot Bar",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": 437.5,
+      "offsetY": 423.5,
       "scale": 1.0,
       "style": {
         "bgColor": "#0A0908CC",
@@ -3148,7 +3159,7 @@
       "zOrder": 47,
       "anchor": 0,
       "offsetX": 26.0,
-      "offsetY": 102.0,
+      "offsetY": 122.0,
       "width": 220.0,
       "height": 12.0,
       "scale": 1.0,

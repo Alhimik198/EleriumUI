@@ -13,6 +13,7 @@
 #include "UI/Theme.h"
 #include "UI/WheelCombo.h"
 #include "Utils/FormUtils.h"
+#include <imgui_internal.h>
 
 namespace Elerium::UI
 {
@@ -24,6 +25,8 @@ namespace Elerium::UI
 		// Studio's windows keep the place the player gave them until the interface scale or the screen's
 		// size changes: then they are laid out anew (a wider panel would hang over the screen's edge)
 		ImGuiCond g_place = ImGuiCond_FirstUseEver;
+		int       g_barRows = 1;  // the bar on top wraps when the screen is too narrow for it: the panels start lower
+		float     PanelsTop() { return Px(64.0f) + static_cast<float>(g_barRows - 1) * ImGui::GetFrameHeightWithSpacing(); }
 		void UpdatePlacement()
 		{
 			static float  s_font = 0.0f;
@@ -31,7 +34,10 @@ namespace Elerium::UI
 			const float   font = ImGui::GetFontSize();
 			const ImVec2  disp = ImGui::GetIO().DisplaySize;
 			const bool    changed = s_font > 0.0f && (std::abs(s_font - font) > 0.1f || s_disp.x != disp.x || s_disp.y != disp.y);
-			g_place = changed ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
+			static int    s_settle = 0;  // the bar needs a frame or two to know its new width
+			if (changed) s_settle = 3;
+			g_place = s_settle > 0 ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
+			s_settle = std::max(0, s_settle - 1);
 			s_font = font;
 			s_disp = disp;
 		}
@@ -214,16 +220,27 @@ namespace Elerium::UI
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
 		ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, 8.0f), g_place, ImVec2(0.5f, 0.0f));
 		if (ImGui::Begin("###EleriumStudioBar", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar)) {
+			// what does not fit in the screen's width goes to the next row (a large interface scale)
+			const auto&  st = ImGui::GetStyle();
+			const float  rowEnd = ImGui::GetCursorScreenPos().x + disp.x - 16.0f - st.WindowPadding.x * 2.0f;
+			int          rows = 1;
+			auto next = [&](float a_w) {
+				if (ImGui::GetCurrentWindow()->DC.CursorPosPrevLine.x + st.ItemSpacing.x + a_w <= rowEnd) ImGui::SameLine();
+				else ++rows;
+			};
+			auto nextButton = [&](const char* a_label, float a_more = 0.0f) {
+				next(ImGui::CalcTextSize(a_label, nullptr, true).x + st.FramePadding.x * 2.0f + a_more);
+			};
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextColored(Theme::kAccent, "Elerium UI");
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Elerium UI Studio v%s", ELERIUM_VERSION_STRING);
-			ImGui::SameLine();
+			nextButton(cfg.hudEnabled ? Tr("HUD: on", "HUD: вкл") : Tr("HUD: off", "HUD: выкл"));
 			if (Toggle(cfg.hudEnabled ? Tr("HUD: on###hud", "HUD: вкл###hud") : Tr("HUD: off###hud", "HUD: выкл###hud"), cfg.hudEnabled,
 					Tr("Elerium's HUD in the game. Off: the game's own HUD.", "HUD Elerium в игре. Выкл: родной HUD игры."))) {
 				session->ToggleHudMaster();
 			}
-			ImGui::SameLine();
 			const bool prev = engine->IsPreviewMode();
+			nextButton(Tr("Preview", "Предпросмотр"), prev ? ImGui::GetFrameHeight() + 2.0f : 0.0f);
 			if (Toggle(Tr("Preview", "Предпросмотр"), prev, Tr("Made-up health, a target, a shout... so that every widget has something to show.", "Условные здоровье, цель, крик..., чтобы каждому виджету было что показать."))) {
 				engine->SetPreviewMode(!prev);
 			}
@@ -248,16 +265,16 @@ namespace Elerium::UI
 					ImGui::EndPopup();
 				}
 			}
-			ImGui::SameLine();
+			nextButton(Tr("Undo", "Отмена"));
 			ImGui::BeginDisabled(!engine->CanUndo());
 			if (ImGui::Button(Tr("Undo", "Отмена"))) engine->Undo();
 			ImGui::EndDisabled();
-			ImGui::SameLine();
+			nextButton(Tr("Redo", "Повтор"));
 			ImGui::BeginDisabled(!engine->CanRedo());
 			if (ImGui::Button(Tr("Redo", "Повтор"))) engine->Redo();
 			ImGui::EndDisabled();
 			if (!cfg.simpleMode) {
-				ImGui::SameLine();
+				nextButton(Tr("+ Widget", "+ Виджет"));
 				if (ImGui::Button(Tr("+ Widget", "+ Виджет"))) ImGui::OpenPopup("##addwidget");
 				if (ImGui::BeginPopup("##addwidget")) {
 					for (const auto kind : kKinds) {
@@ -270,7 +287,7 @@ namespace Elerium::UI
 					ImGui::EndPopup();
 				}
 			}
-			ImGui::SameLine();
+			next(Px(210.0f));
 			{
 				// the preset in use, and another one in a click
 				const auto pub = engine->GetPublished();
@@ -285,7 +302,7 @@ namespace Elerium::UI
 				if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", Tr("The HUD preset", "Пресет HUD"));
 			}
 			if (!cfg.simpleMode) {
-				ImGui::SameLine();
+				nextButton(Tr("Canvas", "Холст"));
 				if (ImGui::Button(Tr("Canvas", "Холст"))) ImGui::OpenPopup("##canvasopts");
 				if (ImGui::BeginPopup("##canvasopts")) {
 					bool snap = cfg.snapToGrid, guides = cfg.showGuides, other = cfg.studioOtherHuds, paused = session->IsGamePaused();
@@ -298,21 +315,27 @@ namespace Elerium::UI
 					ImGui::EndPopup();
 				}
 			}
-			ImGui::SameLine();
+			nextButton(Tr("Settings", "Настройки"));
 			if (Toggle(Tr("Settings", "Настройки"), settingsOpen_, Tr("Everything besides the HUD: language, inventory, menus, keys...", "Всё, кроме HUD: язык, инвентарь, меню, клавиши..."))) {
 				settingsOpen_ = !settingsOpen_;
 				if (settingsOpen_ && cfg.simpleMode) SettingsCenter::GetSingleton()->OpenFirstPage();
 			}
-			ImGui::SameLine();
+			nextButton(Tr("Simple mode", "Простой режим"));
 			if (Toggle(Tr("Simple mode", "Простой режим"), cfg.simpleMode, Tr("Only the main choices, here and in the settings. Nothing you have set is lost.", "Только главное, здесь и в настройках. Ваши настройки не теряются."))) {
 				SettingsCenter::GetSingleton()->SetSimple(!cfg.simpleMode);
 			}
-			ImGui::SameLine();
+			nextButton(Tr("Panels", "Панели"));
 			if (Toggle(Tr("Panels", "Панели"), !cfg.compactBar, Tr("Hide or show the panels on the left and right.", "Спрятать или показать панели слева и справа."))) {
 				cm->Update([on = !cfg.compactBar](Core::PluginConfig& c) { c.compactBar = on; });
 			}
-			ImGui::SameLine();
+			nextButton(Tr("Close", "Закрыть"));
 			if (ImGui::Button(Tr("Close", "Закрыть"))) session->CloseEditor();
+
+			g_barRows = rows;
+			// never over the screen's edge (it grows and shrinks with its text)
+			const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+			const ImVec2 in(std::clamp(wp.x, 0.0f, std::max(0.0f, disp.x - ws.x)), std::clamp(wp.y, 0.0f, std::max(0.0f, disp.y - ws.y)));
+			if ((in.x != wp.x || in.y != wp.y) && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) ImGui::SetWindowPos(in);
 
 			if (const auto toast = session->GetStatusToast(); !toast.empty()) ImGui::TextColored(Theme::kGood, "%s", toast.c_str());
 
@@ -342,7 +365,7 @@ namespace Elerium::UI
 	{
 		auto*        engine = HUD::HudLayoutEngine::GetSingleton();
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
-		const float  top = Px(64.0f);
+		const float  top = PanelsTop();
 		ImGui::SetNextWindowPos(ImVec2(10.0f, top), g_place);
 		ImGui::SetNextWindowSize(ImVec2(Px(250.0f), std::min(Px(640.0f), disp.y - top - Px(40.0f))), g_place);
 		ImGui::SetNextWindowSizeConstraints(ImVec2(Px(190.0f), Px(240.0f)), ImVec2(disp.x * 0.5f, disp.y));
@@ -401,7 +424,7 @@ namespace Elerium::UI
 	void EditorWindow::RenderPanel()
 	{
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
-		const float  top = Px(64.0f);
+		const float  top = PanelsTop();
 		const float  w = Px(400.0f);
 		ImGui::SetNextWindowPos(ImVec2(disp.x - w - 10.0f, top), g_place);
 		ImGui::SetNextWindowSize(ImVec2(w, std::min(Px(760.0f), disp.y - top - Px(40.0f))), g_place);

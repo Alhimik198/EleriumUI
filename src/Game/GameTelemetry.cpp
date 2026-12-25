@@ -375,11 +375,7 @@ namespace Elerium::Game
 				}
 				snap.targetHpMax = std::max(1.0f, targetActor->GetActorValueMax(RE::ActorValue::kHealth));
 				snap.targetHostile = targetActor->IsHostileToActor(player);
-				const auto* npc = targetActor->GetActorBase();
-				snap.targetIsBoss = targetActor->IsDragon() ||
-				                     targetActor->IsEssential() ||
-				                     (npc && npc->IsUnique()) ||
-				                     (snap.targetLevel >= snap.playerLevel + 8);
+				snap.targetIsBoss = snap.targetHostile && CombatTracker::IsBoss(targetActor);
 			}
 
 			// The periodic parts take turns: each on frames of its own, not all on the same one. The first time

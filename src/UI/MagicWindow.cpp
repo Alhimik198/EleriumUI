@@ -151,7 +151,7 @@ namespace Elerium::UI
 			{}, file ? a_e.form->GetLocalFormID() : 0, file ? std::string_view(file->GetFilename()) : std::string_view{});
 	}
 
-	void MagicWindow::EntryTooltip(const MagicEntry& a_e)
+	void MagicWindow::EntryTooltip(const MagicEntry& a_e, bool a_inHand)
 	{
 		if (InventoryWindow::GetSingleton()->CellBadgeShown()) return;  // Ctrl + the wheel: the cells' badge is there
 		const auto& s = MagicModel::GetSingleton()->Get();
@@ -190,7 +190,9 @@ namespace Elerium::UI
 		}
 		if (a_e.cat != MagicCat::Abilities) {
 			ImGui::Separator();
-			ImGui::TextDisabled("%s", IsHandSpell(a_e) ? Tr("2xLMB: right hand (Alt: left).  Drag: into a hand or a quick slot.  RMB: menu.  F: favorite",
+			ImGui::TextDisabled("%s", a_inHand ? Tr("2xLMB: put away.  Drag: onto the bag to put away, into the other hand or a quick slot",
+			                                        "2×ЛКМ: убрать из руки.  Тащите: в сумку - убрать, в другую руку или на быстрый слот")
+			                          : IsHandSpell(a_e) ? Tr("2xLMB: right hand (Alt: left).  Drag: into a hand or a quick slot.  RMB: menu.  F: favorite",
 			                                                "2×ЛКМ: в правую руку (Alt: в левую).  Перетащите в руку или на быстрый слот.  ПКМ: меню.  F: избранное")
 			                                             : Tr("2xLMB: equip.  Drag: onto a quick slot.  RMB: menu.  F: favorite",
 			                                                "2×ЛКМ: назначить.  Перетащите на быстрый слот.  ПКМ: меню.  F: избранное"));

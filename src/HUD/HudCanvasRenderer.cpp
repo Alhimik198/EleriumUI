@@ -962,6 +962,7 @@ namespace Elerium::HUD
 		auto*       tracker = Game::CombatTracker::GetSingleton();
 
 		const auto activeBoss = pub->needsBoss ? tracker->GetActiveBossCopy() : std::nullopt;
+		if (activeBoss) lastBoss_ = activeBoss;  // the bar fades out with the name it had, not as "Boss 0/100"
 		const auto companions = pub->needsCompanions ? tracker->GetCompanionsCopy() : std::vector<Game::CompanionInfo>{};
 
 		// Editor grid + ultrawide safe-zone rectangle + center crosshairs
@@ -1066,14 +1067,14 @@ namespace Elerium::HUD
 				}
 				formatStandardNums();
 			} else if (w.kind == WidgetKind::BossBar) {
-				if (activeBoss) {
-					maxV = activeBoss->hpMax;
-					curV = activeBoss->hpCur;
+				if (const auto& shown = activeBoss || a_editorOpen || preview ? activeBoss : lastBoss_; shown) {
+					maxV = shown->hpMax;
+					curV = shown->hpCur;
 					pct = std::clamp(curV / std::max(1.0f, maxV), 0.0f, 1.0f);
 					const auto& ko = w.kindOpts;
-					if (ko.showName && ko.showLevel) std::snprintf(lBuf, sizeof(lBuf), "%s (%s%u)", activeBoss->name.c_str(), UI::Tr("Lv.", "Ур."), activeBoss->level);
-					else if (ko.showName) std::snprintf(lBuf, sizeof(lBuf), "%s", activeBoss->name.c_str());
-					else if (ko.showLevel) std::snprintf(lBuf, sizeof(lBuf), "%s%u", UI::Tr("Lv.", "Ур."), activeBoss->level);
+					if (ko.showName && ko.showLevel) std::snprintf(lBuf, sizeof(lBuf), "%s (%s%u)", shown->name.c_str(), UI::Tr("Lv.", "Ур."), shown->level);
+					else if (ko.showName) std::snprintf(lBuf, sizeof(lBuf), "%s", shown->name.c_str());
+					else if (ko.showLevel) std::snprintf(lBuf, sizeof(lBuf), "%s%u", UI::Tr("Lv.", "Ур."), shown->level);
 					else lBuf[0] = '\0';
 				} else if (preview || a_editorOpen) {
 					// in Studio with no boss: the sample, not "Boss 0/100"
@@ -1163,6 +1164,8 @@ namespace Elerium::HUD
 			auto& anim = animStates_[w.id];
 			bool  wantShow = preview || (!extHiddenByApi && !API::EleriumApiServer::GetSingleton()->IsWidgetHiddenByApi(w.id) &&
                                        EvaluateVisibilityCondition(w, a_snap, pct, activeBoss.has_value(), !companions.empty()));
+			// the target the boss bar already shows: one bar, not two
+			if (w.kind == WidgetKind::TargetBar && !a_editorOpen && !preview && activeBoss && activeBoss->formId == a_snap.targetFormId) wantShow = false;
 			if (!preview && a_editorOpen && w.id == selectedId) {
 				wantShow = true;
 			}

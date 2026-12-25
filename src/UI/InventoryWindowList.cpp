@@ -66,6 +66,25 @@ namespace Elerium::UI
 		}
 	}
 
+	namespace
+	{
+		// a text cut to a width, with dots at the cut (whole UTF-8 characters)
+		std::string FitText(const std::string& a_s, float a_w)
+		{
+			if (ImGui::CalcTextSize(a_s.c_str()).x <= a_w) return a_s;
+			const float dots = ImGui::CalcTextSize("…").x;
+			std::size_t lo = 0, hi = a_s.size();
+			while (lo < hi) {
+				const std::size_t mid = (lo + hi + 1) / 2;
+				if (ImGui::CalcTextSize(a_s.c_str(), a_s.c_str() + mid).x + dots <= a_w) lo = mid;
+				else hi = mid - 1;
+			}
+			while (lo > 0 && (static_cast<unsigned char>(a_s[lo]) & 0xC0) == 0x80) --lo;
+			while (lo > 0 && a_s[lo - 1] == ' ') --lo;
+			return a_s.substr(0, lo) + "…";
+		}
+	}
+
 	bool InventoryWindow::ListToggle(const char* a_id, bool a_list)
 	{
 		const float  h = ImGui::GetFrameHeight();
@@ -132,9 +151,11 @@ namespace Elerium::UI
 		// the name wants its longest (with a count and marks), within reason; the columns give way to it
 		float nameWant = 0.0f;
 		for (const auto* it : a_items) {
-			if (it) nameWant = std::max(nameWant, ImGui::CalcTextSize(it->name.c_str()).x);
+			if (!it) continue;
+			const auto n = a_count(*it);
+			nameWant = std::max(nameWant, ImGui::CalcTextSize(it->name.c_str()).x + (n > 1 ? ImGui::CalcTextSize(std::format("×{}", n).c_str()).x + 6.0f : 0.0f));
 		}
-		const float minName = std::clamp(nameWant + fs * 3.0f, fs * 10.0f, fs * 22.0f);
+		const float minName = std::clamp(nameWant + fs * 2.5f, fs * 10.0f, fs * 26.0f);
 		auto        rest = [&]() {
             float r = W - 4.0f - (rowH + 6.0f);
             for (int c = kType; c < kCols; ++c) r -= on[c] ? colW[c] : 0.0f;
@@ -146,7 +167,7 @@ namespace Elerium::UI
 			const float typeMin = ImGui::CalcTextSize(names[kType]).x + sortMark + 12.0f;
 			colW[kType] = std::max(typeMin, colW[kType] - (minName - rest()));
 		}
-		if (rest() < minName * 0.8f) on[kType] = false;
+		if (rest() < minName * 0.95f) on[kType] = false;  // its icon tells it, and the tooltip
 		if (rest() < minName * 0.7f) on[kRating] = false;
 		float colX[kCols + 1]{};
 		float x = W - 4.0f;
@@ -287,7 +308,23 @@ namespace Elerium::UI
 		}
 
 		// the name: the worn mark, the name, the count, the small marks
-		const float nameEnd = ColEnd(a_colX, a_colOn, kName);
+		// The numbers of the columns, right-aligned: the name may run into the empty part of the cells next to it.
+		const bool  barter = InventoryModel::GetSingleton()->IsBarter() && (a_src == Src::Container || a_src == Src::Bag);
+		const bool  untradable = barter && a_src == Src::Bag && !a_item.tradable;
+		std::string cell[kCols];
+		if (a_item.rating > 0.0f) cell[kRating] = Short(a_item.rating, 0);
+		cell[kWeight] = Short(a_item.weight, 1);
+		cell[kValue] = untradable ? std::string("-") : Short(ShownValue(a_item), 0);
+		cell[kRatio] = Short(Ratio(a_item), 1);
+		float nameEnd = ColEnd(a_colX, a_colOn, kName);
+		for (int c = kType; c < kCols; ++c) {
+			if (!a_colOn[c]) continue;
+			if (c == kType) break;  // text from its left edge
+			nameEnd = ColEnd(a_colX, a_colOn, c) - 6.0f;
+			if (cell[c].empty()) continue;
+			nameEnd -= ImGui::CalcTextSize(cell[c].c_str()).x + 8.0f;
+			break;
+		}
 		{
 			float x = p0.x + a_colX[kName];
 			dl->PushClipRect(ImVec2(x, p0.y), ImVec2(p0.x + nameEnd - 6.0f, p1.y), true);
@@ -299,10 +336,19 @@ namespace Elerium::UI
 				x += ts.x + 10.0f;
 			}
 			const ImVec4 nc = a_item.quest ? kQuest : a_item.enchanted ? kEnchanted : sk.title;
-			dl->AddText(ImVec2(x, ty), Col(nc), a_item.name.c_str());
-			x += ImGui::CalcTextSize(a_item.name.c_str()).x + 6.0f;
-			if (a_count > 1) {
-				const std::string cnt = std::format("×{}", a_count);
+			// too long: the name is cut with dots, the count and the marks after it always stay
+			const std::string cnt = a_count > 1 ? std::format("×{}", a_count) : std::string();
+			float             tail = 0.0f;
+			if (!cnt.empty()) tail += ImGui::CalcTextSize(cnt.c_str()).x + 6.0f;
+			if (a_item.favorite) tail += ImGui::CalcTextSize("★").x + 4.0f;
+			if (a_item.poisoned) tail += 11.0f;
+			if (a_item.stolen) tail += 11.0f;
+			if (a_src != Src::Slot && IsJunk(a_item)) tail += fs;
+			if (a_src == Src::Container && a_item.pickChance >= 0) tail += fs * 3.0f;
+			const std::string name = FitText(a_item.name, p0.x + nameEnd - 6.0f - x - (tail > 0.0f ? tail + 6.0f : 0.0f));
+			dl->AddText(ImVec2(x, ty), Col(nc), name.c_str());
+			x += ImGui::CalcTextSize(name.c_str()).x + 6.0f;
+			if (!cnt.empty()) {
 				dl->AddText(ImVec2(x, ty), Col(Theme::kMuted), cnt.c_str());
 				x += ImGui::CalcTextSize(cnt.c_str()).x + 6.0f;
 			}
@@ -333,18 +379,17 @@ namespace Elerium::UI
 		};
 		if (a_item.rating > 0.0f) {
 			const float d = CompareDelta(a_item);
-			num(kRating, Short(a_item.rating, 0), Col(d > 0.5f ? Theme::kGood : d < -0.5f ? Theme::kBad : Theme::kText));
+			num(kRating, cell[kRating], Col(d > 0.5f ? Theme::kGood : d < -0.5f ? Theme::kBad : Theme::kText));
 		}
-		num(kWeight, Short(a_item.weight, 1), Col(Theme::kText));
+		num(kWeight, cell[kWeight], Col(Theme::kText));
 		// the value: in a trade the price (what this merchant asks / pays), struck out when they don't buy it
-		const bool barter = InventoryModel::GetSingleton()->IsBarter() && (a_src == Src::Container || a_src == Src::Bag);
-		if (barter && a_src == Src::Bag && !a_item.tradable) {
-			num(kValue, "-", Col(Theme::kMuted));
+		if (untradable) {
+			num(kValue, cell[kValue], Col(Theme::kMuted));
 		} else {
 			const bool blocked = barter && InventoryModel::GetSingleton()->BarterBlock(a_item, 1, a_src == Src::Container) != nullptr;
-			num(kValue, Short(ShownValue(a_item), 0), Col(blocked ? kStolen : kGoldText));
+			num(kValue, cell[kValue], Col(blocked ? kStolen : kGoldText));
 		}
-		num(kRatio, Short(Ratio(a_item), 1), Col(Theme::kMuted));
+		num(kRatio, cell[kRatio], Col(Theme::kMuted));
 		if (a_src == Src::Container && a_item.pickChance >= 0) {
 			// pickpocketing: the chance where the type would be, else after the name
 			const std::string pc = std::format("{}%", a_item.pickChance);

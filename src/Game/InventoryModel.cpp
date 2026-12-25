@@ -814,7 +814,7 @@ namespace Elerium::Game
 		}
 
 		if (const auto* av = player->AsActorValueOwner(); av) {
-			next.carry = av->GetActorValue(RE::ActorValue::kInventoryWeight);
+			next.carry = player->GetWeightInContainer();  // counted now: the actor value stands still while the game is paused
 			next.health = av->GetActorValue(RE::ActorValue::kHealth);
 			next.magicka = av->GetActorValue(RE::ActorValue::kMagicka);
 			next.stamina = av->GetActorValue(RE::ActorValue::kStamina);

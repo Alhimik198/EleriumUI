@@ -277,9 +277,9 @@ namespace Elerium::Game
 		Core::QueueMainTask([a_id, a_hand]() { MagicModel::GetSingleton()->DoEquip(a_id, a_hand); });
 	}
 
-	void MagicModel::RequestUnequip(RE::FormID a_id)
+	void MagicModel::RequestUnequip(RE::FormID a_id, int a_hand)
 	{
-		Core::QueueMainTask([a_id]() { MagicModel::GetSingleton()->DoUnequip(a_id); });
+		Core::QueueMainTask([a_id, a_hand]() { MagicModel::GetSingleton()->DoUnequip(a_id, a_hand); });
 	}
 
 	void MagicModel::RequestToggleFavorite(RE::FormID a_id)
@@ -324,7 +324,7 @@ namespace Elerium::Game
 		Refresh(true);
 	}
 
-	void MagicModel::DoUnequip(RE::FormID a_id)
+	void MagicModel::DoUnequip(RE::FormID a_id, int a_hand)
 	{
 		auto* p = RE::PlayerCharacter::GetSingleton();
 		auto* f = RE::TESForm::LookupByID(a_id);
@@ -333,9 +333,9 @@ namespace Elerium::Game
 		if (auto* shout = f->As<RE::TESShout>()) {
 			UnEquipShout(p, shout);
 		} else if (auto* sp = f->As<RE::SpellItem>()) {
-			if (rt.selectedSpells[RE::Actor::SlotTypes::kLeftHand] == sp) UnEquipSpell(p, sp, 0);
-			if (rt.selectedSpells[RE::Actor::SlotTypes::kRightHand] == sp) UnEquipSpell(p, sp, 1);
-			if (rt.selectedPower == sp) UnEquipSpell(p, sp, 2);
+			if (a_hand != 1 && rt.selectedSpells[RE::Actor::SlotTypes::kLeftHand] == sp) UnEquipSpell(p, sp, 0);
+			if (a_hand != 0 && rt.selectedSpells[RE::Actor::SlotTypes::kRightHand] == sp) UnEquipSpell(p, sp, 1);
+			if (a_hand < 0 && rt.selectedPower == sp) UnEquipSpell(p, sp, 2);
 		}
 		Refresh(true);
 	}

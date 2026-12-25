@@ -113,7 +113,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "id": "player_hp",
@@ -2360,7 +2371,7 @@
       "zOrder": 25,
       "anchor": 1,
       "offsetX": 0.0,
-      "offsetY": 74.0,
+      "offsetY": 152.0,
       "width": 340.0,
       "height": 13.0,
       "scale": 1.0,

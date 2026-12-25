@@ -346,7 +346,7 @@ namespace Elerium::UI
 		h.date = buf;
 		h.gold = p->GetGoldAmount();
 		if (auto* av = p->AsActorValueOwner()) {
-			h.weight = av->GetActorValue(RE::ActorValue::kInventoryWeight);
+			h.weight = p->GetWeightInContainer();  // the actor value stands still while the game is paused
 			h.weightMax = av->GetActorValue(RE::ActorValue::kCarryWeight);
 		}
 		h.valid = true;

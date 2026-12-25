@@ -122,6 +122,7 @@ namespace Elerium::Game
 		// out: the feed has that line already (a_added: the game's word for it, sAddItemtoInventory)
 		void PushGameMessage(std::string_view a_text, std::string_view a_added);
 		void SpawnExternalDamage(RE::NiPoint3 a_worldPos, float a_amount, DamageKind a_kind, bool a_isCrit, RE::FormID a_targetId);
+		static bool IsBoss(RE::Actor* a_actor);  // game thread
 		void SetPinnedBossActor(RE::FormID a_formId, std::string a_labelOverride);
 		void ClearPinnedBossActor();
 

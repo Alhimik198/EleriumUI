@@ -33,7 +33,18 @@
     },
     "entries": []
   },
-  "sleepWait": { "style": "band", "scale": 1.0, "offsetX": 0.0, "offsetY": 0.0, "showDate": true, "showQuick": true, "showEnd": true, "dayNight": true, "allNumbers": false, "timeFormat": "auto" },
+  "sleepWait": {
+    "style": "band",
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "showDate": true,
+    "showQuick": true,
+    "showEnd": true,
+    "dayNight": true,
+    "allNumbers": false,
+    "timeFormat": "auto"
+  },
   "widgets": [
     {
       "anchor": 6,
@@ -1749,7 +1760,7 @@
       "label": "Target",
       "locked": false,
       "offsetX": 0.0,
-      "offsetY": 76.0,
+      "offsetY": 154.0,
       "scale": 1.0,
       "style": {
         "bgColor": "#0A0D16DE",

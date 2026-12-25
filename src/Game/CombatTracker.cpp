@@ -35,15 +35,19 @@ namespace Elerium::Game
 			return RE::NiPoint3(p.x, p.y, p.z + h * 0.68f);
 		}
 
-		bool EvaluateIsBoss(RE::Actor* a_actor, RE::PlayerCharacter* a_player)
-		{
-			if (!a_actor) return false;
-			if (a_actor->IsDragon()) return true;
-			const auto* npc = a_actor->GetActorBase();
-			if (a_actor->IsEssential() || (npc && npc->IsUnique())) return true;
-			if (a_player && a_actor->GetLevel() >= a_player->GetLevel() + 8) return true;
-			return false;
-		}
+	}
+
+	// Who gets the boss bar: a dragon, the actor a dungeon marks as its boss, a named enemy of its own.
+	// Not by level (a guard is far above a new character) and not a townsperson: whoever a hold's
+	// crimes are reported to is no boss, however unique or essential.
+	bool CombatTracker::IsBoss(RE::Actor* a_actor)
+	{
+		if (!a_actor) return false;
+		if (a_actor->IsDragon()) return true;
+		constexpr RE::FormID kBossRefType = 0x000130F7;  // Skyrim.esm: LocationRefType "Boss"
+		if (const auto* x = a_actor->extraList.GetByType<RE::ExtraLocationRefType>(); x && x->locRefType && x->locRefType->GetFormID() == kBossRefType) return true;
+		const auto* npc = a_actor->GetActorBase();
+		return npc && npc->IsUnique() && !a_actor->GetCrimeFaction() && !a_actor->IsPlayerTeammate();
 	}
 
 	CombatTracker* CombatTracker::GetSingleton()
@@ -400,7 +404,7 @@ namespace Elerium::Game
 					const bool isSummon = actor->IsSummonedByPlayer();
 					const bool isHostile = actor->IsHostileToActor(player);
 					const bool isInCombat = actor->IsInCombat();
-					const bool isBoss = EvaluateIsBoss(actor, player);
+					const bool isBoss = isHostile && IsBoss(actor);
 					const RE::FormID formId = actor->GetFormID();
 					const bool isCrosshair = (formId == a_crosshairTargetId);
 

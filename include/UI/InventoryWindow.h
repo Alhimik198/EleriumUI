@@ -263,6 +263,10 @@ namespace Elerium::UI
 		bool              stageHole_{ false };
 		float             stageReveal_{ 0.0f };
 		bool              viewShowWorn_{ false };
+		// a spell dragged out of a hand: which hand, and the drag's source (the magic pane's drags have another)
+		int               spellDragHand_{ -1 };
+		ImGuiID           spellDragSrc_{ 0 };
+		int               SpellDragHand(const ImGuiPayload& a_p) const { return spellDragSrc_ != 0 && a_p.SourceId == spellDragSrc_ ? spellDragHand_ : -1; }
 		float             contCell_{ 58.0f };
 		bool              openCtx_{ false };
 		bool              openDrop_{ false };

@@ -1027,6 +1027,14 @@ namespace Elerium::UI
 			controls();
 			ImGui::Dummy(ImVec2(0, 2));
 		}
+		// a tab counts what it shows; what is worn (or held by a set) is told apart in its tooltip
+		std::array<int, static_cast<std::size_t>(InvCategory::COUNT)> shown{};
+		const bool showWorn = Core::ConfigManager::GetSingleton()->Get().inventoryShowWornInBag;
+		for (const auto& it : a_snap.items) {
+			if (InventoryModel::BagCount(it, showWorn) <= 0) continue;
+			++shown[0];
+			if (it.category != InvCategory::All) ++shown[static_cast<std::size_t>(it.category)];
+		}
 		int         nTabs = 0;
 		for (int i = 0; i < static_cast<int>(InvCategory::COUNT); ++i) {
 			if (a_snap.categoryCounts[i] > 0 || i == 0) ++nTabs;
@@ -1056,7 +1064,11 @@ namespace Elerium::UI
 			const ImVec2 ic((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
 			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, CategoryIcon(cat), ImVec2(ic.x - is * 0.5f, ic.y - is * 0.5f), ImVec2(ic.x + is * 0.5f, ic.y + is * 0.5f),
 				Col(active ? MS().tabText : (hov ? MS().title : MS().tabIdleText)));
-			if (hov) ImGui::SetTooltip("%s  (%d)", InventoryModel::CategoryName(cat), cnt);
+			if (hov) {
+				const int n = shown[static_cast<std::size_t>(i)];
+				if (cnt > n) ImGui::SetTooltip("%s  (%d)\n%s: %d", InventoryModel::CategoryName(cat), n, Tr("Worn or in a set", "Надето или в комплекте"), cnt - n);
+				else ImGui::SetTooltip("%s  (%d)", InventoryModel::CategoryName(cat), n);
+			}
 			ImGui::PopID();
 		}
 		if (!a_stacked) {
@@ -1147,6 +1159,18 @@ namespace Elerium::UI
 						} else if (const auto* ci = FindContainerItem(pl->id)) {
 							Take(*ci, ImGui::GetIO().KeyShift);
 						}
+					}
+					ImGui::EndDragDropTarget();
+				}
+			}
+			// a spell dragged out of a hand onto the bag: the hand lets go of it
+			if (const auto* mp = ImGui::GetDragDropPayload(); mp && mp->IsDataType(kMagicPayload) && SpellDragHand(*mp) >= 0) {
+				const bool over = ImGui::IsMouseHoveringRect(wp, ImVec2(wp.x + ws.x, wp.y + ws.y));
+				dl->AddRect(ImVec2(wp.x + 1, wp.y + 1), ImVec2(wp.x + ws.x - 1, wp.y + ws.y - 1), Col(kCanDrop, over ? 0.95f : 0.45f), 3.0f, 0, over ? 2.5f : 1.5f);
+				if (ImGui::BeginDragDropTargetCustom(ImRect(wp, ImVec2(wp.x + ws.x, wp.y + ws.y)), ImGui::GetID("##bagdropm"))) {
+					if (const auto* acc = ImGui::AcceptDragDropPayload(kMagicPayload, ImGuiDragDropFlags_AcceptNoDrawDefaultRect); acc && acc->DataSize == sizeof(RE::FormID)) {
+						Game::MagicModel::GetSingleton()->RequestUnequip(*static_cast<const RE::FormID*>(acc->Data), SpellDragHand(*acc));
+						RE::PlaySound("UIMenuFocus");
 					}
 					ImGui::EndDragDropTarget();
 				}
