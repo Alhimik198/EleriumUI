@@ -24,6 +24,8 @@ A script is one word a line:
 | `shot name` | the next frame as `name.png` |
 | `times` | how long each of the next six frames took |
 | `scale f` | the interface scale |
+| `boxes` | where each widget of the preset really draws, text included (`tools/arrange_presets.py` moves them apart by it; `--check` only tells) |
+| `expand text` | a game description with its markup expanded |
 | `load name`, `undo`, `flush`, `nudge`, `delete name` | the HUD preset |
 | `simple 0/1`, `page n` | the simple mode, a page of the settings |
 | `export name`, `import file` | a `.elerium` set |
