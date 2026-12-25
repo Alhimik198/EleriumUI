@@ -40,6 +40,7 @@ namespace Elerium::UI
 		// F11 (ini [Hotkeys] vanilla_menus): the vanilla menus open as they are, until pressed again (not saved).
 		// The way out for a mod that only works with the game's own inventory / magic menu.
 		static void ToggleVanillaMenus();
+		static void SetVanillaMenus(bool a_on);
 		static bool VanillaMenus() noexcept { return vanillaMenus_.load(std::memory_order_acquire); }
 		static bool GamepadInUse();  // the game's gamepad is on: the Tab / sleep panels stay vanilla
 		static void ResetSession();  // a save is loaded / a new game: nothing pending from the last one

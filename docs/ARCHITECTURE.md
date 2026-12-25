@@ -27,6 +27,8 @@
 | Module | Single Responsibility |
 |---|---|
 | `API/EleriumAPI.h`, `API/EleriumApiServer.*` | Dependency-free C++17+ public SDK v1, SKSE messaging listener, `Elerium_RequestPluginAPI` export, external widget store |
+| `API/SpfBridge.*`, `API/SpfPluginApi.h` | Commands for The Elder Python Scrolls (JSON): window state, item lists, use / take / store / buy / sell ([SPF_BRIDGE.md](SPF_BRIDGE.md)) |
+| `UI/TutorialHints.*` | Closes the game's first-time hint of a menu Elerium replaced (`TutorialMenu` vtable, `ProcessMessage`) |
 | `Core/PatchGuard.h` | `VirtualQuery`-backed 5-byte `CALL` site validation for SKSE trampolines |
 | `Core/Config.*` | Atomic `EleriumUI.ini` config manager + lock-free fast-path atomics + 400ms auto-save |
 | `Core/PerfMonitor.*`, `Core/MainTask.*` | Real FPS, per-stage microsecond breakdown (Telemetry/3D/2D/Editor/DX11), `MainTask` dispatch |
