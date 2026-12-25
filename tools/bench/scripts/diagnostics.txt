@@ -1,0 +1,10 @@
+frames 5
+click 1220 31
+notes
+page 6
+times
+sleep 4500
+times
+frames 10
+shot diagnostics
+report

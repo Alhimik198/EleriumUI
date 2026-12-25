@@ -1,0 +1,9 @@
+times
+frames 10
+shot studio
+click 1220 31
+times
+frames 4
+shot settings
+page 0
+frames 5

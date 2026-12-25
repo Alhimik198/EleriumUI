@@ -1,0 +1,10 @@
+frames 5
+loot Эбонитовый слиток
+message Эбонитовый слиток added
+message <font color='#ff0000'>Вы не можете нести больше.</font> Вы слишком нагружены, чтобы бежать или быстро перемещаться по карте.
+message Мир added в список изученных мест
+frames 3
+click 1420 31
+move 600 500
+frames 20
+shot feed

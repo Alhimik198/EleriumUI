@@ -1,0 +1,122 @@
+// Elerium UI without the game: Studio, the settings and the HUD (in preview) drawn into a picture, driven by a
+// script. It is linked from the .obj files of the last build, so it shows what the DLL would. What needs the
+// game itself (inventory, hiding, telemetry) is not reached. How to run: tools/bench/README.md
+#include <d3d11.h>
+#include "Core/Config.h"
+#include "Core/SessionManager.h"
+#include "HUD/HudLayoutEngine.h"
+#include "HUD/HudCanvasRenderer.h"
+#include "HUD/TextureManager.h"
+#include "Game/CombatTracker.h"
+#include "Game/GameTelemetry.h"
+#include "UI/Bundles.h"
+#include "UI/EditorWindow.h"
+#include "UI/SettingsCenter.h"
+#include "UI/ScreenElements.h"
+#include "UI/FastImGuiDX11.h"
+#include "UI/Localization.h"
+#include "UI/MenuSkin.h"
+#include "UI/Theme.h"
+#include "UI/ShareSet.h"
+#include "UI/Diagnostics.h"
+#include "Utils/FormUtils.h"
+#include "Utils/UserFiles.h"
+#include "UI/InventoryLayout.h"
+#include <fstream>
+#include <iostream>
+using namespace Elerium;
+static LONG WINAPI Crash(EXCEPTION_POINTERS* e)
+{
+	std::cerr << "CRASH " << std::hex << e->ExceptionRecord->ExceptionCode << " at +" << (reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr))) << std::endl;
+	TerminateProcess(GetCurrentProcess(), 3); return 0;
+}
+static std::atomic<int> g_step{ 0 };
+static void Watch()
+{
+	int last = -1;
+	for (;;) {
+		Sleep(6000);
+		if (g_step == last) {
+			std::cerr << "STUCK after step " << last << std::endl;
+			EnumWindows([](HWND h, LPARAM) -> BOOL { DWORD p; GetWindowThreadProcessId(h, &p); if (p == GetCurrentProcessId() && IsWindowVisible(h)) EnumChildWindows(h, [](HWND c, LPARAM) -> BOOL { char b[1500]{}; GetWindowTextA(c, b, 1500); std::cerr << "  [" << b << "]" << std::endl; return TRUE; }, 0); return TRUE; }, 0);
+			TerminateProcess(GetCurrentProcess(), 4);
+		}
+		last = g_step;
+	}
+}
+// bench.exe <script> [language] [preset]; the script's words are in the README
+int main(int argc, char** argv)
+{
+	SetUnhandledExceptionFilter(Crash);
+	(void)CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	std::thread(Watch).detach();
+	const UINT W = 1920, H = 1080;
+	ID3D11Device* dev{}; ID3D11DeviceContext* ctx{};
+	if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx))) return 1;
+	D3D11_TEXTURE2D_DESC td{ W, H, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0 };
+	ID3D11Texture2D *rt{}, *st{}; dev->CreateTexture2D(&td, nullptr, &rt);
+	ID3D11RenderTargetView* rtv{}; dev->CreateRenderTargetView(rt, nullptr, &rtv);
+	td.Usage = D3D11_USAGE_STAGING; td.BindFlags = 0; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ; dev->CreateTexture2D(&td, nullptr, &st);
+	UserFiles::SetRoot("User"); Core::ConfigManager::GetSingleton()->Load(); UserFiles::Adopt();
+	auto cfg = Core::ConfigManager::GetSingleton()->Get();
+	UI::SetUiLanguageCode(argc > 2 ? argv[2] : "ru");
+	ImGui::CreateContext(); auto& io = ImGui::GetIO(); io.IniFilename = nullptr;
+	float sc = 1.0f;
+	auto style = [&]() { ImGuiStyle f; f.FontSizeBase = ImGui::GetStyle().FontSizeBase; ImGui::GetStyle() = f; UI::Theme::SetPalette(UI::Theme::Palette::Hearth); UI::Theme::ApplyEleriumStyle(ImGui::GetStyle()); if (sc != 1.0f) ImGui::GetStyle().ScaleAllSizes(sc); ImGui::GetStyle().FontSizeBase = 17.5f * sc; };
+	io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/segoeui.ttf", 17.5f);
+	ImFontConfig mc; mc.MergeMode = true; io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/seguisym.ttf", 17.0f, &mc);
+	style();
+	if (!UI::FastImGuiDX11::Init(dev, ctx)) return 2;
+	HUD::TextureManager::GetSingleton()->Initialize(dev);
+	UI::MenuSkinManager::GetSingleton()->Init();
+	auto* eng = HUD::HudLayoutEngine::GetSingleton();
+	HUD::TextureManager::GetSingleton()->SetIconPack(cfg.iconPack); eng->EnsureBuiltInPresetsExist(); eng->LoadActivePresetFromConfig();
+	std::string m; eng->LoadPreset(argc > 3 ? argv[3] : "BrassAutomaton", m); std::cout << "preset: " << m << "\n";
+	eng->SetPreviewMode(true);
+	auto frame = [&]() {
+		D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp);
+		const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
+		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
+		UI::EditorWindow::GetSingleton()->Render();
+		const bool drag = !UI::EditorWindow::GetSingleton()->ShouldSuppressCanvasDrag();
+		HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1 / 60.f, true, drag);
+		ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
+	};
+	auto feed = [&]() { Game::CombatTracker::GetSingleton()->UpdateOnMainThread(0.0f, eng->GetPublished()->preset.worldHud, 0, true, false, false, false, false); };
+	std::ifstream in(argv[1]); std::string line;
+	while (std::getline(in, line)) {
+		++g_step; std::istringstream ss(line); std::string op; ss >> op; float x = 0, y = 0;
+		if (op == "frames") { int n; ss >> n; while (n--) frame(); }
+		else if (op == "click" || op == "rclick" || op == "move") { ss >> x >> y; io.AddMousePosEvent(x, y); frame(); frame(); if (op != "move") { int b = op == "rclick"; io.AddMouseButtonEvent(b, true); frame(); frame(); io.AddMouseButtonEvent(b, false); frame(); frame(); frame(); } }
+		else if (op == "down") { io.AddMouseButtonEvent(0, true); frame(); frame(); }
+		else if (op == "up") { io.AddMouseButtonEvent(0, false); frame(); frame(); }
+		else if (op == "wheel") { ss >> y; io.AddMouseWheelEvent(0, y); for (int i = 0; i < 12; ++i) frame(); }
+		else if (op == "text") { std::string t; std::getline(ss >> std::ws, t); io.AddInputCharactersUTF8(t.c_str()); for (int i = 0; i < 4; ++i) frame(); }
+		else if (op == "scale") { ss >> sc; style(); frame(); frame(); frame(); }
+		else if (op == "load") { std::string t; std::getline(ss >> std::ws, t); eng->LoadPreset(t, m); std::cout << m << "\n"; frame(); }
+		else if (op == "simple") { int n; ss >> n; UI::SettingsCenter::GetSingleton()->SetSimple(n != 0); frame(); }
+		else if (op == "export") { std::string t; std::getline(ss >> std::ws, t); bool k = UI::ShareSet::GetSingleton()->Export(t, m); std::cout << "EXPORT " << k << " " << m << "\n"; }
+		else if (op == "import") { std::string t; std::getline(ss >> std::ws, t); bool k = UI::ShareSet::GetSingleton()->Import(FormUtils::Utf8ToPath(t), m); std::cout << "IMPORT " << k << " " << m << "\n"; frame(); }
+		else if (op == "nudge") { for (auto& w : eng->GetPresetCopy().widgets) { eng->SetSelectedWidgetId(w.id); break; } eng->NudgeSelectedWidget(40, 0); frame(); eng->FlushPresetIfDirty(); Sleep(300); }
+		else if (op == "delete") { std::string t; std::getline(ss >> std::ws, t); std::cout << "DELETE " << eng->DeletePreset(t) << "\n"; }
+		else if (op == "cfg") { auto c = Core::ConfigManager::GetSingleton()->Get(); std::cout << "CFG preset=" << c.activePreset << " menuSkin=" << c.menuSkin << " tween=" << c.tweenSkin << " layout=" << c.inventoryLayout << " pack=" << c.iconPack << " theme=" << c.uiTheme << " scale=" << c.uiScale << " simple=" << c.simpleMode << "\n"; }
+		else if (op == "sleep") { int n; ss >> n; Sleep(n); }
+		else if (op == "stages") { frame(); auto& g = UI::FastImGuiDX11::LastStages(); std::cout << "STAGES tex " << g.texturesUs << " buf " << g.buffersUs << " save " << g.saveUs << " cmd " << g.commandsUs << " rest " << g.restoreUs << " made " << g.texturesMade << "\n"; }
+		else if (op == "page") { int n; ss >> n; UI::SettingsCenter::GetSingleton()->SetPage(static_cast<UI::SettingsPage>(n)); frame(); }
+		else if (op == "report") { UI::Diagnostics::GetSingleton()->SaveReport(); Sleep(1500); }
+		else if (op == "notes") { UI::Diagnostics::GetSingleton()->Note("MagicMenu", UI::Diagnostics::Menu::Ours); UI::Diagnostics::GetSingleton()->Note("Crafting Menu", UI::Diagnostics::Menu::Yielded, "Hearthcooking.dll"); }
+		else if (op == "message") { std::string t; std::getline(ss >> std::ws, t); Game::CombatTracker::GetSingleton()->PushGameMessage(t, "added"); feed(); }
+		else if (op == "loot") { std::string t; std::getline(ss >> std::ws, t); Game::CombatTracker::GetSingleton()->PushExternalNotification(t, 2, HUD::IconId::LootBag, 6.0f); feed(); }
+		else if (op == "preload") { UI::BundleManager::GetSingleton()->Preload(); Sleep(1500); }
+		else if (op == "times") { std::cout << "TIMES"; for (int i = 0; i < 6; ++i) { const auto a = std::chrono::steady_clock::now(); frame(); std::cout << " " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); } std::cout << " ms\n"; }
+		else if (op == "undo") { eng->Undo(); frame(); }
+		else if (op == "flush") { eng->FlushPresetIfDirty(); }
+		else if (op == "info") {
+			auto p = eng->GetPresetCopy(); std::cout << "INFO " << p.name << " stock=" << p.stock << " basedOn=" << p.basedOn << " sel=" << eng->GetSelectedWidgetId() << " |";
+			for (auto& e : UI::ScreenElements()) std::cout << (int)UI::GetScreenState(p, e); std::cout << "\n"; }
+		else if (op == "shot") {
+			std::string n; ss >> n; frame(); ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
+			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0); }
+	}
+	std::cout << "DONE" << std::endl; TerminateProcess(GetCurrentProcess(), 0);
+}
