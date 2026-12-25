@@ -1,4 +1,5 @@
 #include "API/EleriumApiServer.h"
+#include "API/SpfBridge.h"
 #include "Game/CombatTracker.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/HudTypes.h"
@@ -37,6 +38,8 @@ namespace Elerium::API
 	void EleriumApiServer::HandlePluginMessage(SKSE::MessagingInterface::Message* a_msg)
 	{
 		if (!a_msg) return;
+		// SPF's answer too: SKSE keeps one listener for a sender, so it cannot have one of its own
+		if (SpfBridge::OnMessage(*a_msg)) return;
 		if (a_msg->type != EleriumAPI::kMessageRequestAPI) return;
 		if (!a_msg->data || a_msg->dataLen < sizeof(EleriumAPI::ApiRequest)) return;
 

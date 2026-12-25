@@ -99,6 +99,7 @@ Source: https://github.com/ousnius/nifly, commit 108d7d6 (2026-12-06), vendored 
 - **CommonLibSSE-NG** (MIT)
 - **Dear ImGui** (MIT)
 - **QuickLoot API header** (MIT), and for QuickLoot IE 3.x its PluginRequests message protocol (MIT): the `XVER` / `XQRY` message layouts and the request numbers, written again in `src/UI/LootPanel.cpp`
+- **The Elder Python Scrolls API header** (`include/API/SpfPluginApi.h`): copied unchanged from The Elder Python Scrolls (same author), used only when it is installed
 - **Soul Collector API header** (`include/API/SoulCollectorAPI.h`): copied unchanged from Soul Collector (same author), header-only, used only when Soul Collector is installed
 - **SKSE Menu Framework header** (`extern/SKSEMenuFramework/SKSEMenuFramework.h`, by Thiago099): copied unchanged, the framework's own client header; used only when SKSE Menu Framework is installed
 - **nlohmann/json** (MIT)

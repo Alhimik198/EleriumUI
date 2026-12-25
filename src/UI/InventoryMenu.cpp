@@ -17,6 +17,7 @@
 #include "UI/InventoryWindow.h"
 #include "UI/OverlayRenderer.h"
 #include "UI/TweenWindow.h"
+#include "UI/TutorialHints.h"
 #include "UI/SleepWaitWindow.h"
 #include "UI/Diagnostics.h"
 #include "Core/MainTask.h"
@@ -61,6 +62,11 @@ namespace Elerium::UI
 			if (!a_event) return RE::BSEventNotifyControl::kContinue;
 			InventoryMenu::TrackOtherMenu(*a_event);
 			if (a_event->opening && a_event->menuName == MENU_NAME) Diagnostics::GetSingleton()->Opened();
+			// what is said below about this opening decides whose hint is ours to close
+			if (a_event->opening && !InventoryMenu::IsOpen() &&
+			    (a_event->menuName == RE::BarterMenu::MENU_NAME || a_event->menuName == RE::FavoritesMenu::MENU_NAME || a_event->menuName == RE::CraftingMenu::MENU_NAME)) {
+				TutorialHints::Replaced(TutorialHints::Menu::None);
+			}
 			if (InventoryMenu::VanillaMenus() && !InventoryMenu::IsOpen()) {
 				// F11: the vanilla menus stay as they are (closing ours still has to be noticed below - nothing pending then)
 				if (a_event->opening) {
@@ -135,12 +141,14 @@ namespace Elerium::UI
 							// the vanilla menu stays open underneath, unseen, and closes with ours: the player
 							// gets up from the bench the game's own way (closing it at once let animation mods
 							// sit the player down again and the bench open again - no way out with Esc)
+							TutorialHints::Replaced(TutorialHints::Menu::Crafting);
 							pendingBench_ = bench->GetFormID();
 							menu->uiMovie->SetVisible(false);
 							pendingCraftHidden_ = true;
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 						} else if (bench && cfg.replaceCraftingMenu && Game::CraftModel::Handles(bench)) {
+							TutorialHints::Replaced(TutorialHints::Menu::Crafting);
 							pendingBench_ = bench->GetFormID();
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							pendingCraftAfterVanilla_.store(true, std::memory_order_release);
@@ -149,6 +157,7 @@ namespace Elerium::UI
 						} else if (bench && cfg.replaceAlchemyMenu && menu && menu->uiMovie &&
 						           bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kAlchemy) {
 							// alchemy: as tempering, the vanilla menu mixes underneath, unseen
+							TutorialHints::Replaced(TutorialHints::Menu::Crafting);
 							menu->uiMovie->SetVisible(false);
 							pendingAlchemy_ = true;
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
@@ -158,6 +167,7 @@ namespace Elerium::UI
 						           (bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kSmithingWeapon ||
 						            bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kSmithingArmor)) {
 							// tempering: the vanilla menu stays open (it does the improving) but is not shown
+							TutorialHints::Replaced(TutorialHints::Menu::Crafting);
 							menu->uiMovie->SetVisible(false);
 							pendingTemper_ = true;
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
@@ -191,6 +201,7 @@ namespace Elerium::UI
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					if (cfg.inventoryEnabled && cfg.replaceFavoritesMenu && !InventoryMenu::IsOpen()) {
 						Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
+						TutorialHints::Replaced(TutorialHints::Menu::Favorites);
 						pendingFavoritesAfterVanilla_.store(true, std::memory_order_release);
 						QueueUiMessage(RE::FavoritesMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 						logger::info("[InventoryMenu] favourites menu -> Elerium favourites panel.");
@@ -266,6 +277,7 @@ namespace Elerium::UI
 						if (actor) {
 							pendingMerchant_ = actor->GetHandle();
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
+							TutorialHints::Replaced(TutorialHints::Menu::Barter);
 							pendingBarterAfterVanilla_.store(true, std::memory_order_release);
 							QueueUiMessage(RE::BarterMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kHide);
 							logger::info("[InventoryMenu] barter menu with {:08X} -> Elerium trade window.", actor->GetFormID());
@@ -310,6 +322,7 @@ namespace Elerium::UI
 		const auto it = std::find(others_.begin(), others_.end(), name);
 		if (a_event.opening) {
 			if (!IsOpen() || it != others_.end()) return;
+			if (name == RE::TutorialMenu::MENU_NAME && TutorialHints::Hiding()) return;  // gone before it is seen
 			auto* ui = RE::UI::GetSingleton();
 			const auto menu = ui ? ui->GetMenu(a_event.menuName) : nullptr;
 			if (!CountsAsOver(name, menu.get())) return;
@@ -334,10 +347,14 @@ namespace Elerium::UI
 
 	void InventoryMenu::ToggleVanillaMenus()
 	{
-		const bool on = !vanillaMenus_.load(std::memory_order_acquire);
-		vanillaMenus_.store(on, std::memory_order_release);
-		logger::info("[InventoryMenu] vanilla menus {}.", on ? "ON (Elerium leaves them alone)" : "off (Elerium replaces them again)");
-		RE::SendHUDMessage::ShowHUDMessage(on ? Tr("Elerium: the vanilla menus (the same key switches back)", "Elerium: ванильные меню (та же клавиша - вернуть)")
+		SetVanillaMenus(!VanillaMenus());
+	}
+
+	void InventoryMenu::SetVanillaMenus(bool a_on)
+	{
+		if (vanillaMenus_.exchange(a_on, std::memory_order_acq_rel) == a_on) return;
+		logger::info("[InventoryMenu] vanilla menus {}.", a_on ? "ON (Elerium leaves them alone)" : "off (Elerium replaces them again)");
+		RE::SendHUDMessage::ShowHUDMessage(a_on ? Tr("Elerium: the vanilla menus (the same key switches back)", "Elerium: ванильные меню (та же клавиша - вернуть)")
 		                         : Tr("Elerium: Elerium's menus again", "Elerium: снова меню Elerium"));
 	}
 
@@ -368,6 +385,7 @@ namespace Elerium::UI
 		pendingTemper_ = pendingAlchemy_ = pendingCraftHidden_ = false;
 		pendingGift_.reset();
 		pendingBench_ = 0;
+		TutorialHints::Replaced(TutorialHints::Menu::None);
 		if (!IsOpen()) {
 			others_.clear();
 			otherOnTop_.store(false, std::memory_order_release);
@@ -700,6 +718,7 @@ namespace Elerium::UI
 		if (!shown_) return;
 		shown_ = false;
 		open_.store(false, std::memory_order_release);
+		TutorialHints::Replaced(TutorialHints::Menu::None);
 		if (std::exchange(tween_, false)) {
 			tweenOpen_.store(false, std::memory_order_release);
 			InventoryWindow::GetSingleton()->SetPage(InventoryWindow::Page::Items);

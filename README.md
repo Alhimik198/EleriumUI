@@ -54,6 +54,7 @@ Default MO2 deploy target: `X:\LastriumApp\legacy-build-9\modpack\mods\Elerium U
 - [docs/research/04_HUD_REPOS_2026.md](docs/research/04_HUD_REPOS_2026.md) — Round 2: grid inventory, 3D item capture technique & crash rules, modern HUD feature survey
 - [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md) — Coordinate system, widget catalogue & preset schema
 - [docs/SDK_GUIDE.md](docs/SDK_GUIDE.md) — Public C++ SDK (`EleriumAPI.h`) integration guide
+- [docs/SPF_BRIDGE.md](docs/SPF_BRIDGE.md) — Commands for The Elder Python Scrolls
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Threading, DX11 backend, SEH safety & modules
 - [docs/ROADMAP.md](docs/ROADMAP.md) — Multi-phase roadmap (`v0.1.0` -> `v0.4.0`)
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — Version history

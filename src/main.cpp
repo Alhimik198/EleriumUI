@@ -3,6 +3,7 @@
 #include "Game/TrueHudBridge.h"
 
 #include "API/EleriumApiServer.h"
+#include "API/SpfBridge.h"
 #include "UI/LootPanel.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
@@ -25,6 +26,7 @@
 #include "UI/InventoryMenu.h"
 #include "UI/InventoryWindow.h"
 #include "UI/OverlayRenderer.h"
+#include "UI/TutorialHints.h"
 #include "Utils/FormUtils.h"
 #include "Utils/UserFiles.h"
 
@@ -124,6 +126,7 @@ namespace
 				Elerium::Game::PlayerPreview::InstallHooks();
 				Elerium::UI::OverlayRenderer::GetSingleton()->SetGameReady();  // the hook only passes frames on until now
 				Elerium::UI::InventoryMenu::Register();
+				Elerium::UI::TutorialHints::Install();
 				Elerium::Game::InventoryModel::GetSingleton()->Install();
 				Elerium::UI::LootPanel::GetSingleton()->Install();
 				Elerium::HUD::ItemCapture::Startup();  // the icon pack is read in the background from now on
@@ -137,6 +140,7 @@ namespace
 				}
 				Elerium::UI::HotkeyManager::GetSingleton()->InstallFallbackIfNeeded();
 				Elerium::UI::BundleManager::GetSingleton()->Preload();
+				Elerium::API::SpfBridge::Request();
 				if (Elerium::UI::Smf::Register()) logger::info("[SMF] SKSE Menu Framework found: the Elerium UI page is added.");
 				if (auto* console = RE::ConsoleLog::GetSingleton(); console) {
 					console->Print(std::format("[Elerium UI] v{} ready - Studio: {}",
