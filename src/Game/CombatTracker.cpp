@@ -693,6 +693,21 @@ namespace Elerium::Game
 		}
 	}
 
+	bool CombatTracker::PushMessage(std::string a_text, float a_durationSec, std::optional<ImVec4> a_color)
+	{
+		LootNotification ln;
+		ln.text = std::move(a_text);
+		ln.icon = HUD::IconId::None;
+		ln.durationSec = a_durationSec;
+		ln.message = ln.whole = true;
+		ln.color = a_color;
+
+		std::scoped_lock lk(pendingMutex_);
+		if (pendingLoots_.size() >= 24) return false;
+		pendingLoots_.push_back(std::move(ln));
+		return true;
+	}
+
 	void CombatTracker::PushGameMessage(std::string_view a_text, std::string_view a_added)
 	{
 		std::string text(a_text);

@@ -1,10 +1,14 @@
 #include "API/SpfBridge.h"
 
 #include "API/SpfPluginApi.h"
+#include "Core/Config.h"
 #include "Core/MainTask.h"
+#include "Game/CombatTracker.h"
 #include "Game/InventoryModel.h"
+#include "HUD/HudLayoutEngine.h"
 #include "UI/InventoryMenu.h"
 #include "UI/InventoryWindow.h"
+#include "Utils/FormUtils.h"
 #include "Utils/ThreadLog.h"
 
 #include <future>
@@ -576,6 +580,59 @@ namespace Elerium::API::SpfBridge
 			return out;
 		}
 
+		// "#RRGGBB"
+		std::optional<ImVec4> Color(const json& a_args, const char* a_name)
+		{
+			const auto it = a_args.find(a_name);
+			if (it == a_args.end() || it->is_null()) return std::nullopt;
+			const auto    text = it->is_string() ? it->get<std::string>() : std::string();
+			std::uint32_t rgb = 0;
+			const char*   end = text.data() + text.size();
+			if (text.size() != 7 || text[0] != '#' || std::from_chars(text.data() + 1, end, rgb, 16).ptr != end) Fail("bad_args", std::format("'{}' must be \"#RRGGBB\"", a_name));
+			return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f);
+		}
+
+		// Words for the notification feed. Not through the main thread: the feed's queue has a lock of its
+		// own, and a script that only talks need not wait for a slow frame.
+		json Notify(const json& a_args, std::size_t)
+		{
+			constexpr std::size_t kMost = 400;  // characters
+			const auto it = a_args.find("text");
+			if (it == a_args.end() || !it->is_string()) Fail("bad_args", "'text' must be a string");
+			std::string text;
+			std::size_t chars = 0;
+			bool        cut = false;
+			for (const char c : it->get<std::string>()) {
+				if (c == '\r') continue;
+				if ((static_cast<unsigned char>(c) & 0xC0) != 0x80 && ++chars > kMost) {
+					cut = true;
+					break;
+				}
+				const bool control = static_cast<unsigned char>(c) < 0x20 && c != '\n';
+				text.push_back(control ? ' ' : c);
+			}
+			text = FormUtils::Trim(text);
+			if (text.empty()) Fail("bad_args", "'text' is empty");
+			if (cut) text += "…";
+
+			float seconds = std::clamp(3.5f + static_cast<float>(std::min(chars, kMost)) * 0.05f, 4.5f, 20.0f);  // time to read it
+			if (const auto s = a_args.find("seconds"); s != a_args.end() && !s->is_null()) {
+				if (!s->is_number()) Fail("bad_args", "'seconds' must be a number");
+				const auto v = s->get<double>();
+				if (!(v >= 0.5 && v <= 60.0)) Fail("bad_args", "'seconds' must be from 0.5 to 60");
+				seconds = static_cast<float>(v);
+			}
+			const auto color = Color(a_args, "color");
+
+			if (!Core::ConfigManager::GetSingleton()->IsHudEnabledFast()) Fail("hud_off", "Elerium's HUD is switched off");
+			const auto pub = HUD::HudLayoutEngine::GetSingleton()->GetPublished();
+			if (!pub || std::ranges::none_of(pub->preset.widgets, [](const HUD::HudWidgetConfig& w) { return w.enabled && w.kind == HUD::WidgetKind::NotificationFeed; })) {
+				Fail("feed_off", "the notification feed is not on the screen in this HUD preset");
+			}
+			if (!Game::CombatTracker::GetSingleton()->PushMessage(std::move(text), seconds, color)) Fail("busy", "too many messages are waiting");
+			return json{ { "ok", true }, { "seconds", Num(seconds) }, { "truncated", cut } };
+		}
+
 		// ------------------------------------------------------------------ the table
 
 		using Handler = json (*)(const json& a_args, std::size_t a_room);
@@ -597,6 +654,7 @@ namespace Elerium::API::SpfBridge
 			{ "items", "A page of the bag or of the other side.", R"({"side":"str?","offset":"int?","limit":"int?"})", &Items },
 			{ "use", "Equip, take off, eat, drink or read an item of the bag.", R"({"form_id":"int","sig":"int?","left":"bool?"})", &Use },
 			{ "drop", "Drop from the bag to the ground.", "{" ELERIUM_ITEM_ARGS "}", [](const json& a, std::size_t) { return MoveItem(a, Move::Drop); } },
+			{ "notify", "Show words in the notification feed.", R"({"text":"str","seconds":"float?","color":"str?"})", &Notify },
 			{ "favorite", "Mark or unmark a favourite.", R"({"form_id":"int","sig":"int?","on":"bool?"})", &Favorite },
 			{ "take", "Take out of the open container (never a purchase).", "{" ELERIUM_ITEM_ARGS "}", [](const json& a, std::size_t) { return MoveItem(a, Move::Take); } },
 			{ "take_all", "Take everything out of the open container.", "{}", &TakeAll },

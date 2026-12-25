@@ -84,6 +84,8 @@ namespace Elerium::Game
 		float        ageSec{ 0.0f };
 		float        durationSec{ 4.5f };
 		bool         message{ false };  // the game's own words: as they are, without "+", in several lines if need be
+		bool         whole{ false };    // a message shown to its last line: the feed's box grows for it
+		std::optional<ImVec4> color;    // of the text; none: the widget's
 	};
 
 	struct HitMarkerState
@@ -120,6 +122,8 @@ namespace Elerium::Game
 		void PushExternalNotification(std::string a_text, std::int32_t a_count, HUD::IconId a_icon, float a_durationSec);
 		// a message the game would show in its corner; one that only tells of a thing just picked up is left
 		// out: the feed has that line already (a_added: the game's word for it, sAddItemtoInventory)
+		// A script's words (any thread): whole, in its colour. False when too many are waiting.
+		bool PushMessage(std::string a_text, float a_durationSec, std::optional<ImVec4> a_color);
 		void PushGameMessage(std::string_view a_text, std::string_view a_added);
 		void SpawnExternalDamage(RE::NiPoint3 a_worldPos, float a_amount, DamageKind a_kind, bool a_isCrit, RE::FormID a_targetId);
 		static bool IsBoss(RE::Actor* a_actor);  // game thread

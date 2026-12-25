@@ -19,6 +19,8 @@
 #include "UI/Theme.h"
 #include "UI/ShareSet.h"
 #include "UI/Diagnostics.h"
+#include "API/SpfBridge.h"
+#include "API/SpfPluginApi.h"
 #include "Utils/FormUtils.h"
 #include "Utils/UserFiles.h"
 #include "UI/InventoryLayout.h"
@@ -43,6 +45,16 @@ static void Watch()
 		}
 		last = g_step;
 	}
+}
+// the bridge's commands as SPF gets them
+static std::map<std::string, std::pair<SPF_CommandCallback, void*>> g_commands;
+static void TakeCommands()
+{
+	static SPF_PluginApiV1 api{ SPF_PLUGIN_API_VERSION, [](const char*, const char*) { return true; },
+		[](const char*, const char* n, const char*, const char*, SPF_CommandCallback c, void* u) { g_commands[n] = { c, u }; return true; }, nullptr, nullptr };
+	SKSE::MessagingInterface::Message msg{};
+	msg.type = SPF_MSG_REQUEST_API; msg.data = &api; msg.dataLen = sizeof(api);
+	API::SpfBridge::OnMessage(msg);
 }
 // bench.exe <script> [language] [preset]; the script's words are in the README
 int main(int argc, char** argv)
@@ -109,6 +121,14 @@ int main(int argc, char** argv)
 		else if (op == "loot") { std::string t; std::getline(ss >> std::ws, t); Game::CombatTracker::GetSingleton()->PushExternalNotification(t, 2, HUD::IconId::LootBag, 6.0f); feed(); }
 		else if (op == "preload") { UI::BundleManager::GetSingleton()->Preload(); Sleep(1500); }
 		else if (op == "times") { std::cout << "TIMES"; for (int i = 0; i < 6; ++i) { const auto a = std::chrono::steady_clock::now(); frame(); std::cout << " " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); } std::cout << " ms\n"; }
+		else if (op == "command") {
+			// a command of the bridge with its JSON
+			if (g_commands.empty()) TakeCommands();
+			std::string n, t; ss >> n; std::getline(ss >> std::ws, t);
+			std::string out(65536, '\0'); const auto& c = g_commands.at(n);
+			const bool k = c.first(t.c_str(), out.data(), (uint32_t)out.size(), c.second);
+			std::cout << "COMMAND " << k << " " << out.c_str() << std::endl; feed();
+		}
 		else if (op == "expand") { std::string t; std::getline(ss >> std::ws, t); std::cout << "EXPAND " << FormUtils::ExpandTextMarkup(t) << std::endl; }
 		else if (op == "boxes") {
 			// where each widget of the preset really draws (its text and plates too), alone on the screen

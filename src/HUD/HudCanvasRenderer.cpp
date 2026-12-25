@@ -848,6 +848,40 @@ namespace Elerium::HUD
 			// the list holds the newest first: the newest rows are kept, then put in the order asked for
 			if (ko.maxRows > 0 && static_cast<int>(list.size()) > ko.maxRows) list.resize(static_cast<std::size_t>(ko.maxRows));
 			if (!ko.newestFirst) std::reverse(list.begin(), list.end());
+			ImFont*     font = ImGui::GetFont();
+			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 1.8f);
+			const float icoSz = ko.showIcons ? std::clamp(fontSize + 4.0f, 14.0f, 26.0f) : 0.0f;
+			const float rowH = std::max(fontSize, icoSz) + (ko.rowSpacing >= 0.0f ? ko.rowSpacing : 7.0f);
+			const float left = a_min.x + 8.0f, width = std::max(40.0f, a_max.x - 8.0f - left);
+			auto messageText = [](const Game::LootNotification& a_n) { return a_n.count > 1 ? std::format("{} (x{})", a_n.text, a_n.count) : a_n.text; };
+			// the lines of a message: a_line(from, to)
+			auto wrap = [&](const std::string& a_text, auto&& a_line) {
+				const char* p = a_text.c_str();
+				const char* end = p + a_text.size();
+				while (p < end) {
+					const char* cut = font->CalcWordWrapPosition(fontSize, p, end, width);
+					if (cut == p && *p != '\n') cut = p + ImTextCountUtf8BytesFromChar(p, end);  // not even a letter fits
+					if (!a_line(p, cut, end)) return;
+					p = cut;
+					while (p < end && *p == ' ') ++p;
+					if (p < end && *p == '\n') ++p;
+				}
+			};
+			// a script's message is shown whole: the box grows for the newest one, from the edge it is anchored to
+			if (const auto it = std::ranges::find_if(list, [](const auto& n) { return n.message && n.whole; }); it != list.end()) {
+				int lines = 0;
+				wrap(messageText(*it), [&](const char*, const char*, const char*) { return ++lines < 40; });
+				const float more = 6.0f + static_cast<float>(lines) * fontSize * 1.12f + 8.0f - (a_max.y - a_min.y);
+				if (more > 0.0f) {
+					const float screen = ImGui::GetIO().DisplaySize.y;
+					const bool  up = a_w.anchor == AnchorPoint::BottomLeft || a_w.anchor == AnchorPoint::BottomCenter || a_w.anchor == AnchorPoint::BottomRight;
+					if (up) a_min.y -= more;
+					else a_max.y += more;
+					const float shift = a_max.y > screen - 4.0f ? screen - 4.0f - a_max.y : a_min.y < 4.0f ? 4.0f - a_min.y : 0.0f;
+					a_min.y += shift;
+					a_max.y += shift;
+				}
+			}
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			if (a_preview || !list.empty()) {
 				a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * (list.empty() ? 0.5f : 0.82f)), round);
@@ -858,30 +892,22 @@ namespace Elerium::HUD
 			if (list.empty()) return;
 
 			a_dl->PushClipRect(ImVec2(a_min.x + 4.0f, a_min.y + 4.0f), ImVec2(a_max.x - 4.0f, a_max.y - 4.0f), true);
-			ImFont*     font = ImGui::GetFont();
-			const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 1.8f);
-			const float icoSz = ko.showIcons ? std::clamp(fontSize + 4.0f, 14.0f, 26.0f) : 0.0f;
-			const float rowH = std::max(fontSize, icoSz) + (ko.rowSpacing >= 0.0f ? ko.rowSpacing : 7.0f);
-			float       y = a_min.y + 6.0f;
+			float y = a_min.y + 6.0f;
 
 			for (const auto& n : list) {
 				if (y + rowH > a_max.y - 2.0f) break;
 				const float remFrac = 1.0f - std::clamp(n.ageSec / std::max(0.5f, n.durationSec), 0.0f, 1.0f);
 				const float rowAlpha = a_alpha * std::clamp(remFrac / 0.25f, 0.0f, 1.0f);
 				if (n.message) {
-					// the game's words, in up to four lines
-					std::string text = n.count > 1 ? std::format("{} (x{})", n.text, n.count) : n.text;
-					const char* p = text.c_str();
-					const char* end = p + text.size();
-					const float left = a_min.x + 8.0f, width = std::max(40.0f, a_max.x - 8.0f - left);
-					for (int k = 0; k < 4 && p < end && y + fontSize <= a_max.y - 2.0f; ++k) {
-						const char* cut = font->CalcWordWrapPosition(fontSize, p, end, width);
-						if (cut == p) cut = p + ImTextCountUtf8BytesFromChar(p, end);  // not even a letter fits
-						DrawShadowText(a_dl, font, fontSize, ImVec2(left, y), ColWithAlpha(a_w.style.textColor, rowAlpha), a_w.style.showTextShadow, std::string(p, cut).c_str());
+					// the game's words in up to four lines, a script's all of them
+					int       k = 0;
+					const int most = n.whole ? 40 : 4;
+					wrap(messageText(n), [&](const char* a_from, const char* a_to, const char*) {
+						if (y + fontSize > a_max.y - 2.0f) return false;
+						DrawShadowText(a_dl, font, fontSize, ImVec2(left, y), ColWithAlpha(n.color.value_or(a_w.style.textColor), rowAlpha), a_w.style.showTextShadow, std::string(a_from, a_to).c_str());
 						y += fontSize * 1.12f;
-						p = cut;
-						while (p < end && *p == ' ') ++p;
-					}
+						return ++k < most;
+					});
 					y += rowH - std::max(fontSize, icoSz);
 					continue;
 				}

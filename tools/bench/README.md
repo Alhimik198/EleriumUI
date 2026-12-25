@@ -25,6 +25,7 @@ A script is one word a line:
 | `times` | how long each of the next six frames took |
 | `scale f` | the interface scale |
 | `boxes` | where each widget of the preset really draws, text included (`tools/arrange_presets.py` moves them apart by it; `--check` only tells) |
+| `command name {json}` | a command of the bridge to The Elder Python Scrolls, as a script calls it (`docs/SPF_BRIDGE.md`) |
 | `expand text` | a game description with its markup expanded |
 | `load name`, `undo`, `flush`, `nudge`, `delete name` | the HUD preset |
 | `simple 0/1`, `page n` | the simple mode, a page of the settings |

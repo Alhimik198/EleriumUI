@@ -13,7 +13,7 @@ game's inventory, container and trade menus, so their Scaleform lists are gone b
 - Arguments and answers are JSON objects. FormIDs and `sig` are whole numbers. An item is `form_id` + `sig` (which copy:
   enchanted, tempered, named...); without `sig` the first copy that can be moved is taken.
 - An error is `{"code": "...", "error": "code: text"}`.
-- Commands run on the game's main thread. `timeout`: the game did not get to it within 1.5 s and never will, nothing was done.
+- Commands run on the game's main thread (`notify` does not need it). `timeout`: the game did not get to it within 1.5 s and never will, nothing was done.
   `no_answer`: it began but did not end in time.
 - `take` / `store` never trade and `buy` / `sell` only trade: in the model they are the same calls, told apart by what is open.
 - `buy` and `sell` are done at once, past the deal table of `barter_deal_mode`.
@@ -32,10 +32,14 @@ game's inventory, container and trade menus, so their Scaleform lists are gone b
 | `take`, `store`, `drop` | `form_id`, `sig?`, `count?` | `form_id`, `sig`, `requested`, `moved` |
 | `buy`, `sell` | the same | the same and `total`, the gold for `requested` |
 | `take_all` | | `moved` |
+| `notify` | `text`, `seconds?` (0.5-60), `color?` (`"#RRGGBB"`) | `ok`, `seconds`, `truncated` |
 
 - `mode`: `closed`, `bag`, `container`, `barter`, `pickpocket`, `follower`, `gift_give`, `gift_take`, `other` (a page without items).
 - `moved` is counted in the player's bag before and after, by form: `0` when nothing came of it (caught stealing, a follower who
   can't carry more), `null` when it was asked for but could not be counted.
+- `notify` shows words in Elerium's notification feed as they are, wrapped, with `\n` as a new line. Over 400 characters the rest is
+  cut off (`truncated`). Without `seconds` it stays for as long as it takes to read. The box grows for a long text. It does not
+  wait for the game's main thread: `ok` means it was put in the feed, and where the feed is hidden (menus, dialogue) it is not seen.
 - An item: `form_id`, `sig`, `name`, `category`, `count`, `available`, `worn`, `worn_left`, `favorite`, `stolen`, `quest`,
   `enchanted`, `value`, `weight`, `rating`, `price` (one, while trading), `tradable`, `pick_chance` (-1 when not pickpocketing).
   `available` leaves out what is worn or kept for an outfit or a quick slot.
@@ -43,4 +47,4 @@ game's inventory, container and trade menus, so their Scaleform lists are gone b
   is open; it does not tell that something changed.
 - Codes: `bad_args`, `not_in_game`, `timeout`, `no_answer`, `failed`, `already_open`, `cannot_open`, `not_lootable`, `wrong_mode`,
   `window_closed`, `covered` (another menu is over the window), `no_item`, `not_available`, `quest_item`, `not_enough_gold`,
-  `merchant_no_gold`, `not_tradable`.
+  `merchant_no_gold`, `not_tradable`; `notify`: `hud_off`, `feed_off` (the preset has no feed, or it is off), `busy`.
