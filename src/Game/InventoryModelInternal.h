@@ -25,6 +25,15 @@ namespace Elerium::Game
 		};
 
 		LiveEntry FindLive(RE::PlayerCharacter* a_player, RE::FormID a_id, std::uint32_t a_sig = 0);
+
+		// Takes a_count units of one kind of copy (sig) out of the player's inventory, list by list: the
+		// game's RemoveItem moves only the list it is given, however large the count. What is worn or a
+		// favourite goes last (a_worn false: what is worn stays). Returns how many went.
+		std::int32_t RemoveCopies(RE::PlayerCharacter* a_player, RE::FormID a_id, std::uint32_t a_sig, std::int32_t a_count, RE::ITEM_REMOVE_REASON a_why,
+			RE::TESObjectREFR* a_to, bool a_worn = true);
+
+		// The game's price of one unit of this very copy (its own tempering, enchantment, charge).
+		std::int32_t CopyValue(RE::TESBoundObject* a_obj, RE::ExtraDataList* a_xl);
 	}
 
 	struct ItemGroup

@@ -212,7 +212,6 @@ namespace Elerium::Game
 			RE::TESBoundObject* obj{ nullptr };
 			std::int32_t        count{ 0 };
 			RE::ExtraDataList*  extra{ nullptr };
-			std::int32_t        value{ 0 };
 			std::vector<RE::ExtraDataList*> lists;  // every list of the entry
 			std::int32_t        plain{ 0 };         // units without a list
 			std::shared_ptr<RE::InventoryEntryData> entry;  // the game's entry (for its own choice of list)
@@ -255,6 +254,7 @@ namespace Elerium::Game
 				bool a_skipWorn = false, bool a_alarm = true, RE::AQUIRE_TYPE a_how = RE::AQUIRE_TYPE::kNone)
 			{
 				std::int32_t moved = 0;
+				std::int32_t worth = 0;  // read before the move: the list goes with the item
 				if (a_sig == 0 && !a_skipWorn) {
 					// how many plain units there are: those without a list and those whose list is a plain one
 					std::int32_t avail = a_e.plain;
@@ -263,6 +263,7 @@ namespace Elerium::Game
 					}
 					const std::int32_t n = std::min(a_count, avail);
 					if (n > 0) {
+						worth = CopyValue(a_e.obj, nullptr) * n;
 						MoveOut(a_player, a_ref, a_e.obj, ListForRemoval(a_e.entry.get(), n), n, a_steal, a_how);
 						moved = n;
 					}
@@ -273,6 +274,7 @@ namespace Elerium::Game
 						if (InstanceSig(xl) != a_sig) continue;
 						if (a_skipWorn && (xl->HasType<RE::ExtraWorn>() || xl->HasType<RE::ExtraWornLeft>())) continue;  // a merchant's own clothes
 						const std::int32_t n = std::min(left, std::max(1, xl->GetCount()));
+						worth += CopyValue(a_e.obj, xl) * n;
 						MoveOut(a_player, a_ref, a_e.obj, xl, n, a_steal, a_how);
 						left -= n;
 						moved += n;
@@ -280,12 +282,13 @@ namespace Elerium::Game
 					if (a_sig == 0 && left > 0) {
 						const std::int32_t n = std::min(left, a_e.plain);
 						if (n > 0) {
+							worth += CopyValue(a_e.obj, nullptr) * n;
 							MoveOut(a_player, a_ref, a_e.obj, nullptr, n, a_steal, a_how);
 							moved += n;
 						}
 					}
 				}
-				if (a_steal && a_alarm && moved > 0) a_player->StealAlarm(a_ref, a_e.obj, moved, a_e.value * moved, a_ref->GetOwner(), true);
+				if (a_steal && a_alarm && moved > 0) a_player->StealAlarm(a_ref, a_e.obj, moved, worth, a_ref->GetOwner(), true);
 				return moved;
 			}
 
@@ -301,12 +304,14 @@ namespace Elerium::Game
 					const auto* owner = xl->GetOwner();
 					const bool  mine = owner && (owner == a_player || owner == a_player->GetActorBase());
 					const bool  steal = !mine;
-					MoveOut(a_player, a_ref, a_e.obj, xl, std::max(1, xl->GetCount()), steal, RE::AQUIRE_TYPE::kNone);
-					if (steal) a_player->StealAlarm(a_ref, a_e.obj, 1, a_e.value, a_ref->GetOwner(), true);
+					const std::int32_t n = std::max(1, xl->GetCount());
+					const std::int32_t worth = CopyValue(a_e.obj, xl) * n;
+					MoveOut(a_player, a_ref, a_e.obj, xl, n, steal, RE::AQUIRE_TYPE::kNone);
+					if (steal) a_player->StealAlarm(a_ref, a_e.obj, n, worth, a_ref->GetOwner(), true);
 				}
 				if (a_e.plain > 0) {
 					MoveOut(a_player, a_ref, a_e.obj, nullptr, a_e.plain, true, RE::AQUIRE_TYPE::kNone);
-					a_player->StealAlarm(a_ref, a_e.obj, a_e.plain, a_e.value * a_e.plain, a_ref->GetOwner(), true);
+					a_player->StealAlarm(a_ref, a_e.obj, a_e.plain, CopyValue(a_e.obj, nullptr) * a_e.plain, a_ref->GetOwner(), true);
 				}
 			}
 
@@ -319,10 +324,9 @@ namespace Elerium::Game
 				if (obj->GetFormID() != kGoldId && !obj->GetPlayable()) continue;
 				const char* nm = obj->GetName();
 				if (!nm || !*nm) continue;
-				ContainerEntry e{ obj, data.first, nullptr, obj->GetGoldValue() };
+				ContainerEntry e{ obj, data.first };
 				e.plain = data.first;
 				if (auto* entry = data.second.get(); entry) {
-					e.value = entry->GetValue();
 					if (entry->extraLists) {
 						for (auto* xl : *entry->extraLists) {
 							if (!xl) continue;
@@ -453,8 +457,7 @@ namespace Elerium::Game
 					sellShort += l.price;  // gone altogether since the offer: none of its gold either
 					continue;
 				}
-				const std::int32_t n = std::min(l.count, live.count);
-				player->RemoveItem(live.obj, n, RE::ITEM_REMOVE_REASON::kSelling, live.freeExtra ? live.freeExtra : (l.sig != 0 ? live.extra : nullptr), t);
+				const std::int32_t n = RemoveCopies(player, l.id, l.sig, std::min(l.count, live.count), RE::ITEM_REMOVE_REASON::kSelling, t);
 				xpBase += static_cast<float>(l.value * n);
 				sold += n;
 				if (n < l.count && l.count > 0) sellShort += static_cast<std::int64_t>(l.price) * (l.count - n) / l.count;
@@ -672,14 +675,15 @@ namespace Elerium::Game
 				if (!t || !player || !gold) return;
 				const auto live = FindLive(player, id, sig);
 				if (!live.obj || live.count <= 0) return;
-				const std::int32_t n = std::min(a_count, live.count);
-				const std::int32_t pay = Barter::Total(value, n, mod, false);
-				if (GoldOf(t) < pay) {
+				std::int32_t n = std::min(a_count, live.count);
+				if (GoldOf(t) < Barter::Total(value, n, mod, false)) {
 					Notify(UI::Tr("The merchant hasn't enough gold.", "У торговца не хватает золота."));
 					return;
 				}
 				// kSelling: the game clears the stolen mark and ownership
-				player->RemoveItem(live.obj, n, RE::ITEM_REMOVE_REASON::kSelling, live.freeExtra ? live.freeExtra : (sig != 0 ? live.extra : nullptr), t);
+				n = RemoveCopies(player, id, sig, n, RE::ITEM_REMOVE_REASON::kSelling, t);
+				if (n <= 0) return;
+				const std::int32_t pay = Barter::Total(value, n, mod, false);
 				t->RemoveItem(gold, pay, RE::ITEM_REMOVE_REASON::kRemove, nullptr, player);
 				player->AddSkillExperience(RE::ActorValue::kSpeech, Barter::SpeechXP(value * n));
 				RE::PlaySound("ITMGoldUp");
@@ -715,8 +719,8 @@ namespace Elerium::Game
 				if (!ref || !player) return;
 				const auto live = FindLive(player, id, sig);
 				if (!live.obj || live.count <= 0) return;
-				const std::int32_t n = std::min(a_count, live.count);
-				player->RemoveItem(live.obj, n, RE::ITEM_REMOVE_REASON::kStoreInContainer, live.freeExtra ? live.freeExtra : (sig != 0 ? live.extra : nullptr), ref);
+				const std::int32_t n = RemoveCopies(player, id, sig, std::min(a_count, live.count), RE::ITEM_REMOVE_REASON::kStoreInContainer, ref);
+				if (n <= 0) return;
 				auto* model = InventoryModel::GetSingleton();
 				model->giftGiven_[key] += n;
 				model->AddGiftValue(value * n);
@@ -751,8 +755,7 @@ namespace Elerium::Game
 					return;
 				}
 			}
-			player->RemoveItem(live.obj, n, mate ? RE::ITEM_REMOVE_REASON::kStoreInTeammate : RE::ITEM_REMOVE_REASON::kStoreInContainer,
-				live.freeExtra ? live.freeExtra : (sig != 0 ? live.extra : nullptr), ref);
+			RemoveCopies(player, id, sig, n, mate ? RE::ITEM_REMOVE_REASON::kStoreInTeammate : RE::ITEM_REMOVE_REASON::kStoreInContainer, ref);
 			RE::PlaySound("ITMGenericDown");
 			auto* model = InventoryModel::GetSingleton();
 			model->MarkDirty();
@@ -900,11 +903,7 @@ namespace Elerium::Game
 			std::int32_t now = 0;
 			for (auto& [o, d] : player->GetInventory([id](RE::TESBoundObject& a_o) { return a_o.GetFormID() == id; })) now += d.first;
 			if (now >= before) {
-				const auto again = FindLive(player, id, sig);  // the attempt ran game code: look again
-				if (again.obj && again.count > 0) {
-					player->RemoveItem(again.obj, std::min(n, again.count), RE::ITEM_REMOVE_REASON::kStoreInContainer,
-						again.freeExtra ? again.freeExtra : (sig != 0 ? again.extra : nullptr), mark);
-				}
+				RemoveCopies(player, id, sig, n, RE::ITEM_REMOVE_REASON::kStoreInContainer, mark);
 			}
 			// the Poisoned perk: a planted poison works on the mark (the vanilla menu does this outside the attempt)
 			if (auto* poison = live.obj->As<RE::AlchemyItem>(); poison && poison->IsPoison() && HasPerkId(player, 0x00105F28)) {

@@ -260,6 +260,59 @@ namespace Elerium::Game
 			return out;
 		}
 
+		std::int32_t RemoveCopies(RE::PlayerCharacter* a_player, RE::FormID a_id, std::uint32_t a_sig, std::int32_t a_count, RE::ITEM_REMOVE_REASON a_why,
+			RE::TESObjectREFR* a_to, bool a_worn)
+		{
+			std::int32_t moved = 0;
+			while (a_player && moved < a_count) {
+				// looked at anew each time: a removal runs game code and may free the lists
+				enum Rank : int { kFree, kLoose, kFavourite, kWorn, kNothing };
+				RE::TESBoundObject* obj = nullptr;
+				RE::ExtraDataList*  pick = nullptr;
+				std::int32_t        have = 0;
+				int                 rank = kNothing;
+				auto inv = a_player->GetInventory([a_id](RE::TESBoundObject& a_o) { return a_o.GetFormID() == a_id; });
+				if (!inv.empty()) {
+					auto& [o, data] = *inv.begin();
+					obj = o;
+					std::int32_t loose = data.first;
+					if (auto* entry = data.second.get(); entry && entry->extraLists) {
+						for (auto* xl : *entry->extraLists) {
+							if (!xl) continue;
+							const std::int32_t c = std::max(1, xl->GetCount());
+							loose -= c;
+							if (InstanceSig(xl) != a_sig) continue;
+							const int r = xl->HasType(RE::ExtraDataType::kWorn) || xl->HasType(RE::ExtraDataType::kWornLeft) ? kWorn
+							              : xl->HasType(RE::ExtraDataType::kHotkey)                                          ? kFavourite
+							                                                                                                 : kFree;
+							if (r >= rank || (r == kWorn && !a_worn)) continue;
+							rank = r;
+							pick = xl;
+							have = c;
+						}
+					}
+					if (a_sig == 0 && loose > 0 && rank > kLoose) {
+						rank = kLoose;
+						pick = nullptr;
+						have = loose;
+					}
+				}
+				if (rank == kNothing) break;
+				const std::int32_t n = std::min(a_count - moved, have);
+				a_player->RemoveItem(obj, n, a_why, pick, a_to);
+				moved += n;
+			}
+			return moved;
+		}
+
+		std::int32_t CopyValue(RE::TESBoundObject* a_obj, RE::ExtraDataList* a_xl)
+		{
+			if (!a_obj) return 0;
+			if (!a_xl || InstanceSig(a_xl) == 0) return a_obj->GetGoldValue();
+			RE::InventoryEntryData one(a_obj, 1);
+			one.AddExtraList(a_xl);
+			return one.GetValue();
+		}
 	}
 
 	std::uint32_t InstanceSig(RE::ExtraDataList* a_xl)
@@ -452,7 +505,7 @@ namespace Elerium::Game
 				const auto* xc = rep ? rep->GetByType<RE::ExtraCharge>() : nullptr;
 				a_out.chargePct = std::clamp((xc ? xc->charge : maxCharge) / maxCharge * 100.0f, 0.0f, 100.0f);
 			}
-			a_out.value = a_group->sig != 0 ? a_entry->GetValue() : a_obj->GetGoldValue();
+			a_out.value = detail::CopyValue(a_obj, rep);
 			a_out.worn = a_group->worn;
 			a_out.wornLeft = a_group->wornLeft;
 			a_out.wornCount = a_group->wornCount;
@@ -502,6 +555,14 @@ namespace Elerium::Game
 		if (a_out.name.empty()) a_out.name = std::format("[{:08X}]", a_out.formId);
 		a_out.nameLower = FormUtils::ToLower(a_out.name);
 
+		// the figures of this copy alone: over the whole entry the game answers for its best-tempered one
+		RE::InventoryEntryData one(a_obj, a_count);
+		RE::InventoryEntryData* rated = a_entry;
+		if (a_entry && a_group && (a_obj->IsWeapon() || a_obj->IsArmor())) {
+			one.AddExtraList(a_group->rep);
+			rated = &one;
+		}
+
 		switch (a_obj->GetFormType()) {
 		case RE::FormType::Weapon:
 			{
@@ -513,7 +574,7 @@ namespace Elerium::Game
 					a_out.twoHanded = t == RE::WEAPON_TYPE::kTwoHandSword || t == RE::WEAPON_TYPE::kTwoHandAxe ||
 					                  t == RE::WEAPON_TYPE::kBow || t == RE::WEAPON_TYPE::kCrossbow;
 					a_out.typeText = WeaponTypeName(t);
-					a_out.rating = (player && a_entry) ? player->GetDamage(a_entry) : static_cast<float>(weap->GetAttackDamage());
+					a_out.rating = (player && rated) ? player->GetDamage(rated) : static_cast<float>(weap->GetAttackDamage());
 					a_out.speed = weap->weaponData.speed;
 					a_out.reach = weap->weaponData.reach;
 					a_out.critDamage = weap->criticalData.damage;
@@ -548,7 +609,7 @@ namespace Elerium::Game
 				a_out.slotMask = mask.underlying();
 				a_out.extraSlot = a_out.slot == EquipSlotKind::None;
 				a_out.heavyArmor = armo->IsHeavyArmor();
-				a_out.rating = (player && a_entry) ? player->GetArmorValue(a_entry) : armo->GetArmorRating();
+				a_out.rating = (player && rated) ? player->GetArmorValue(rated) : armo->GetArmorRating();
 				a_out.typeText = armo->IsClothing() ? UI::Tr("Clothing", "Одежда")
 				                 : armo->IsHeavyArmor() ? UI::Tr("Heavy Armor", "Тяжёлая броня")
 				                                        : UI::Tr("Light Armor", "Лёгкая броня");
@@ -1060,11 +1121,7 @@ namespace Elerium::Game
 			if (!player) return;
 			const auto live = FindLive(player, id, sig);
 			if (!live.obj || live.count <= 0) return;
-			const std::int32_t n = std::min(a_count, live.count);
-			// the copy in the bag, not the one being worn
-			RE::ExtraDataList* xl = live.freeExtra;
-			if (!xl && !(live.worn || live.wornLeft)) xl = live.extra;
-			player->RemoveItem(live.obj, n, RE::ITEM_REMOVE_REASON::kDropping, xl, nullptr, nullptr, nullptr);
+			detail::RemoveCopies(player, id, sig, std::min(a_count, live.count), RE::ITEM_REMOVE_REASON::kDropping, nullptr);
 			InventoryModel::GetSingleton()->MarkDirty();
 		});
 	}
