@@ -1239,7 +1239,9 @@ namespace Elerium::HUD
 			p.vanillaHud.hideTutorials = v.value("hideTutorials", false);
 			if (v.contains("hiddenExternal") && v["hiddenExternal"].is_array()) {
 				for (const auto& e : v["hiddenExternal"]) {
-					if (e.is_string()) p.vanillaHud.hiddenExternal.push_back(e.get<std::string>());
+					if (!e.is_string()) continue;
+					auto key = e.get<std::string>();
+					if (std::ranges::find(p.vanillaHud.hiddenExternal, key) == p.vanillaHud.hiddenExternal.end()) p.vanillaHud.hiddenExternal.push_back(std::move(key));
 				}
 			}
 			if (v.contains("movedExternal") && v["movedExternal"].is_array()) {

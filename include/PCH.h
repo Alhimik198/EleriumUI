@@ -31,6 +31,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <limits>
 #include <map>
 #include <memory>

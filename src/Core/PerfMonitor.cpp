@@ -75,9 +75,15 @@ namespace Elerium::Core
 	{
 		std::scoped_lock lk(slowLock_);
 		++slow_.count;
-		if (a_us <= slow_.worstUs) return;
-		slow_.worstUs = a_us;
-		slow_.worstWhere = a_where();
+		auto&                 w = slow_.worst;
+		constexpr std::size_t kKept = 6;
+		if (w.size() == kKept && a_us <= w.back().us) return;
+		const std::time_t t = std::time(nullptr);
+		std::tm           tm{};
+		localtime_s(&tm, &t);
+		Slow::Frame f{ a_us, std::format("{:02}:{:02}:{:02}", tm.tm_hour, tm.tm_min, tm.tm_sec), a_where() };
+		w.insert(std::ranges::find_if(w, [&](const Slow::Frame& o) { return o.us < a_us; }), std::move(f));
+		if (w.size() > kKept) w.pop_back();
 	}
 
 	PerfMonitor::Slow PerfMonitor::GetSlow() const

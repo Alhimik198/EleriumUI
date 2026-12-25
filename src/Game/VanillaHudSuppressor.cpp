@@ -1,4 +1,7 @@
 #include "Game/VanillaHudSuppressor.h"
+#include "Core/Config.h"
+#include "Game/CombatTracker.h"
+#include "HUD/HudLayoutEngine.h"
 #include "Utils/SafeStage.h"
 
 namespace Elerium::Game
@@ -185,6 +188,48 @@ namespace Elerium::Game
 		return instance;
 	}
 
+	namespace
+	{
+		struct HudMessageHook
+		{
+			static RE::UI_MESSAGE_RESULTS thunk(RE::HUDMenu* a_this, RE::UIMessage& a_message)
+			{
+				if (a_message.type == RE::UI_MESSAGE_TYPE::kUpdate && a_message.data) Look(a_message.data);
+				return orig(a_this, a_message);  // always: the movie goes on as before, only out of sight
+			}
+			static void Look(RE::IUIMessageData* a_data)
+			{
+				// only the game's own HUDData: other data may come with an update too
+				static const std::uintptr_t s_vtbl = REL::Relocation<std::uintptr_t>{ RE::HUDData::VTABLE[0] }.address();
+				if (*reinterpret_cast<const std::uintptr_t*>(a_data) != s_vtbl) return;
+				const auto* data = static_cast<const RE::HUDData*>(a_data);
+				if (data->type != RE::HUD_MESSAGE_TYPE::kNotification || !data->text.c_str() || !*data->text.c_str()) return;
+				if (!Core::ConfigManager::GetSingleton()->IsHudEnabledFast()) return;
+				const auto pub = HUD::HudLayoutEngine::GetSingleton()->GetPublished();
+				if (!pub || !pub->preset.vanillaHud.hideNotifications) return;
+				if (std::ranges::none_of(pub->preset.widgets, [](const HUD::HudWidgetConfig& w) { return w.enabled && w.kind == HUD::WidgetKind::NotificationFeed; })) return;
+				try {
+					auto*       gs = RE::GameSettingCollection::GetSingleton();
+					const auto* added = gs ? gs->GetSetting("sAddItemtoInventory") : nullptr;
+					CombatTracker::GetSingleton()->PushGameMessage(data->text.c_str(), added && added->GetString() ? added->GetString() : "");
+				} catch (const std::exception& e) {
+					logger::warn("[VanillaHud] a message was not taken: {}", e.what());
+				}
+			}
+			static inline REL::Relocation<decltype(thunk)> orig;
+		};
+	}
+
+	void VanillaHudSuppressor::InstallMessageHook()
+	{
+		if (REL::Module::IsVR()) return;
+		static bool s_done = false;
+		if (std::exchange(s_done, true)) return;
+		REL::Relocation<std::uintptr_t> vt{ RE::HUDMenu::VTABLE[0] };
+		HudMessageHook::orig = vt.write_vfunc(0x4, HudMessageHook::thunk);
+		logger::info("[VanillaHud] the HUD's messages are listened to.");
+	}
+
 	void VanillaHudSuppressor::InstallMenuSink()
 	{
 		class Sink final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
@@ -203,8 +248,43 @@ namespace Elerium::Game
 		if (auto* ui = RE::UI::GetSingleton()) ui->AddEventSink<RE::MenuOpenCloseEvent>(&s_sink);
 	}
 
+	// The HUD movie may outlive a load. Forgetting what was hidden while its clips still are would take the
+	// hidden state for their own the next time, and they could never be shown again (moved elements would
+	// move twice as far). So all of it is given back first; the next frame hides it anew.
+	void VanillaHudSuppressor::PutBack()
+	{
+		auto* ui = RE::UI::GetSingleton();
+		if (!ui || !hasApplied_) return;
+		const auto hud = ui->GetMenu<RE::HUDMenu>();
+		auto*      movie = hud && hud->uiMovie && hud->uiMovie.get() == lastMovie_ ? hud->uiMovie.get() : nullptr;
+		if (movie) {
+			for (std::size_t i = 0; i < std::size(kClips); ++i) {
+				if (slotHidden_[i]) ShowSlot(cachedSlots_[i]);
+			}
+			std::vector<std::string> menus;  // those stay hidden, see ResetCache
+			for (const auto& k : externalHidden_) {
+				if (k.starts_with("menu:")) menus.push_back(k);
+			}
+			ApplyExternal(movie, menus, false);
+		}
+		if (!bases_.empty()) ApplyTransforms(movie, {});
+	}
+
+	void VanillaHudSuppressor::ShowSlot(CachedSlot& a_slot)
+	{
+		for (std::uint8_t k = 0; k < a_slot.count; ++k) {
+			auto& clip = a_slot.clips[k];
+			if (!clip.IsDisplayObject()) continue;
+			// as it was (another mod may keep it hidden: Better Third Person Selection's prompt)
+			clip.SetMember("_visible", RE::GFxValue(a_slot.haveOrig[k] ? a_slot.origVisible[k] : true));
+			clip.SetMember("_alpha", RE::GFxValue(a_slot.haveOrig[k] ? a_slot.origAlpha[k] : 100.0));
+			a_slot.haveOrig[k] = false;
+		}
+	}
+
 	void VanillaHudSuppressor::ResetCache()
 	{
+		Utils::SafeStage("VanillaHud.PutBack", 0, [&]() { PutBack(); });
 		lastMovie_ = nullptr;
 		lastApplied_ = {};
 		hasApplied_ = false;
@@ -237,18 +317,30 @@ namespace Elerium::Game
 	{
 		auto out = LastScan();
 		auto add = [&](const std::string& a_key) {
-			if (std::ranges::find(out, a_key, &ExternalElement::key) == out.end()) out.push_back({ a_key, a_key, false });
+			if (std::ranges::find(out, a_key, &ExternalElement::key) == out.end()) out.push_back({ a_key, a_key, false, IsWorking(a_key) });
 		};
 		for (const auto& k : a_flags.hiddenExternal) add(k);
 		for (const auto& t : a_flags.movedExternal) add(t.key);
 		return out;
 	}
 
+	bool VanillaHudSuppressor::IsWorking(std::string_view a_key)
+	{
+		if (!a_key.starts_with("menu:")) return false;
+		// menus and prompts whose flags look like a widget's: OStim's scene menus, the choice of Better Third
+		// Person Selection, SkyParkour's prompt, a spinner of the loading, QuickLoot's list
+		static constexpr std::string_view kNames[] = { "ostim", "btps", "skyparkour", "loadwaitspinner", "lootmenu" };
+		const std::string low = LowerCopy(a_key.substr(5));
+		return std::ranges::any_of(kNames, [&](std::string_view n) { return low.find(n) != std::string::npos; });
+	}
+
 	void VanillaHudSuppressor::HideAllExternal(HUD::VanillaHudFlags& a_flags, bool a_hide) const
 	{
 		std::vector<std::string> keys;
 		if (a_hide) {
-			for (const auto& e : ListExternal(a_flags)) keys.push_back(e.key);
+			for (const auto& e : ListExternal(a_flags)) {
+				if (!e.working || std::ranges::find(a_flags.hiddenExternal, e.key) != a_flags.hiddenExternal.end()) keys.push_back(e.key);
+			}
 		}
 		a_flags.hiddenExternal = std::move(keys);
 	}
@@ -265,10 +357,15 @@ namespace Elerium::Game
 			for (auto& [name, entry] : ui->menuMap) {
 				const std::string_view n = name.c_str() ? std::string_view(name.c_str()) : std::string_view{};
 				if (n.empty() || IsKnownMenu(n) || !entry.menu || !entry.menu->uiMovie) continue;
-				out.push_back({ "menu:" + std::string(n), "Menu: " + std::string(n), entry.menu->uiMovie->GetVisible() && RootShown(entry.menu->uiMovie.get()) });
+				const std::string key = "menu:" + std::string(n);
+				using F = RE::UI_MENU_FLAGS;
+				const bool working = entry.menu->menuFlags.any(F::kPausesGame, F::kUsesCursor, F::kModal, F::kUsesMenuContext) || IsWorking(key);
+				out.push_back({ key, "Menu: " + std::string(n), entry.menu->uiMovie->GetVisible() && RootShown(entry.menu->uiMovie.get()), working });
 			}
 		}
 		std::ranges::sort(out, {}, &ExternalElement::key);
+		const auto twice = std::ranges::unique(out, {}, &ExternalElement::key);  // the movie may list a widget twice
+		out.erase(twice.begin(), twice.end());
 		logger::info("[VanillaHud] scan: {} element(s) of other mods on the HUD.", out.size());
 		std::scoped_lock lk(scanLock_);
 		scan_ = std::move(out);
@@ -614,24 +711,18 @@ namespace Elerium::Game
 					}
 					slot.resolved = true;
 				}
-				for (std::uint8_t k = 0; k < slot.count; ++k) {
+				if (!hide) ShowSlot(slot);
+				for (std::uint8_t k = 0; hide && k < slot.count; ++k) {
 					auto& clip = slot.clips[k];
 					if (!clip.IsDisplayObject()) continue;
-					if (hide) {
-						if (!was && !slot.haveOrig[k]) {
-							RE::GFxValue v, a;
-							slot.origVisible[k] = !clip.GetMember("_visible", &v) || !v.IsBool() || v.GetBool();
-							slot.origAlpha[k] = clip.GetMember("_alpha", &a) && a.IsNumber() ? a.GetNumber() : 100.0;
-							slot.haveOrig[k] = true;
-						}
-						clip.SetMember("_visible", RE::GFxValue(false));
-						clip.SetMember("_alpha", RE::GFxValue(0.0));
-					} else {
-						// as it was (another mod may keep it hidden: Better Third Person Selection's prompt)
-						clip.SetMember("_visible", RE::GFxValue(slot.haveOrig[k] ? slot.origVisible[k] : true));
-						clip.SetMember("_alpha", RE::GFxValue(slot.haveOrig[k] ? slot.origAlpha[k] : 100.0));
-						slot.haveOrig[k] = false;
+					if (!was && !slot.haveOrig[k]) {
+						RE::GFxValue v, a;
+						slot.origVisible[k] = !clip.GetMember("_visible", &v) || !v.IsBool() || v.GetBool();
+						slot.origAlpha[k] = clip.GetMember("_alpha", &a) && a.IsNumber() ? a.GetNumber() : 100.0;
+						slot.haveOrig[k] = true;
 					}
+					clip.SetMember("_visible", RE::GFxValue(false));
+					clip.SetMember("_alpha", RE::GFxValue(0.0));
 				}
 				slotHidden_[i] = hide;
 			}

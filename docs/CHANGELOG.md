@@ -16,7 +16,13 @@
 - **Interface scale** in the settings (`[General] ui_scale`), applied at once; Studio's windows are laid out anew for it.
 - **Right-click menu on a widget** in Studio: hide, lock, duplicate, copy / paste the look, to the front / back, as it was in the ready-made preset, delete.
 
+- **The game's own notifications in Elerium's feed.** With the game's block hidden and the feed on, its messages ("You are carrying too much...", mods' messages, Elerium's own) were lost; the feed shows them now, in several lines if need be. "X added" is left out when the feed has that item already.
+- **`tools/bench`**: Studio, the settings and the HUD drawn without the game, by a script (for development).
+
 ### Changed
+- **"Hide all of them" leaves working menus alone**: scene menus (OStim), the choice of Better Third Person Selection, SkyParkour's prompt, menus with a cursor or a pause. They are marked (!) and can still be hidden one by one. Diagnostics tells of those hidden before, with a button that shows them.
+- **Diagnostics**: tells menus set to Elerium's from those really opened since the start; the report lists what is hidden by name and the six longest frames with their time and cause, and only DLLs among the plugins. Its files are read in the background.
+- **Fewer uneven frames**: the lists Studio opens with are read in the background at the start; the periodic reading of the player's state, the compass and the lines of sight take turns instead of falling on one frame. A slow frame's line says which part of the telemetry took the time.
 - **Smoother**: icons and textures are read in the background before they are first shown; smaller vertex buffers, a font atlas that need not grow while you play. A slow frame's log line now says which stage of the drawing took the time.
 - **Ready-made presets are never overwritten.** The first change makes a copy "<name> (mine)"; *As it was* makes the copy look as the original again. Files of ready-made presets carry `"stock": true`.
 - **Studio has a new layout**: a bar on top, the list of widgets on the left, the chosen widget (or the presets) on the right, the screen free in the middle. The panels fade while something is dragged and can be hidden.
@@ -26,6 +32,10 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **Tempered or enchanted copies of one item had one price, damage and armour**, those the game gives for all of them together. Each copy now has its own, in the bag, in trade and as stolen goods.
+- **Several special copies sold, stored, given, planted or dropped at once**: the count was asked of one copy's list. They are now moved copy by copy: loose ones first, favourites and worn ones last. A stolen stack counts in full for the alarm.
+- **A vanilla element hidden before a load might not come back** when shown again later (its hidden state was taken for its own); a moved element of another mod could move twice as far. All is put back before it is forgotten.
+- A fault in the game's data while damage, the profile or quest targets were read could leave a lock held, and the game would hang.
 - **Overlay frames drawn by the loading-screen thread no longer touch the game.** The engine draws its main menu, loading screens and the first frame after one on a thread of its own (AE 1.6.1170 and SE); the HUD data, the vanilla HUD hiding, the trackers, the inventory/loot/Tab windows and the item scene's `End3D` ran there too, beside a save loading on the main thread. Off the main thread only our own windows (Studio, the setup wizard) are drawn now; everything that reads the game waits for the main thread's frame. ImGui is used under one lock (the window procedure runs on the main thread), the window procedure is put in place safely, and the frame hook goes in at kPostPostLoad on the main thread (it is active from kDataLoaded), no longer patched while the loading thread runs it.
 - **Other mods' HUD elements in Studio**: SkyUI widgets whose movie does not tell their .swf (all shown as "HUDMenu.swf") shared one key, so hiding / moving one moved them all to one place and ImGui reported conflicting ids. Each widget now has its own key (its .swf, or its slot number), and a hidden widget also gets alpha 0 so a HUD mode change does not bring it back.
 - **Compass faces where the camera looks**, not where the character does (True Directional Movement running towards the camera turned it up to 180 degrees).

@@ -150,6 +150,7 @@ namespace Elerium::UI
 				path.resize(::GetModuleFileNameW(m, path.data(), static_cast<DWORD>(path.size())));
 				// a mod manager gives the mod's own folder here, but the end of the path is the same
 				if (!FormUtils::IContains(FormUtils::PathToUtf8(fs::path(path)), "\\skse\\plugins\\")) continue;
+				if (!FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(fs::path(path)), ".dll")) continue;  // a plugin's own Python modules and the like
 				lines.push_back(std::format("  {}  {}\n", FormUtils::PathToUtf8(fs::path(path).filename()), FileVersion(path)));
 			}
 			std::ranges::sort(lines, {}, [](const std::string& s) { return FormUtils::ToLower(s); });
@@ -203,6 +204,7 @@ namespace Elerium::UI
 	{
 		checking_ = true;
 		begun_ = Clock::now();
+		StartFiles();
 		Game::VanillaHudSuppressor::GetSingleton()->RequestWatch(kWatchFrames);
 	}
 
@@ -226,22 +228,42 @@ namespace Elerium::UI
 				{ { Tr("Keep Elerium's", "Оставить Elerium"), [p]() { SetScreenState(*p, ScreenState::Elerium); } },
 					{ Tr("Keep the game's", "Оставить игру"), [p]() { SetScreenState(*p, ScreenState::Game); } } } });
 		}
+		// hidden, though one works with it: "hide all" once took these too
+		{
+			std::vector<std::string> keys;
+			std::string              names;
+			for (const auto& e : sup->ListExternal(preset.vanillaHud)) {
+				if (!e.working || std::ranges::find(preset.vanillaHud.hiddenExternal, e.key) == preset.vanillaHud.hiddenExternal.end()) continue;
+				keys.push_back(e.key);
+				names += (names.empty() ? "" : ", ") + e.key.substr(e.key.find(':') + 1);
+			}
+			if (!keys.empty()) {
+				a_g.rows.push_back({ Level::Look, Tr("Menus and prompts of other mods are hidden: they can't be used", "Скрыты рабочие меню и подсказки других модов: ими нельзя пользоваться"), names,
+					{ { Tr("Show them", "Показать их"), [engine, keys]() {
+						engine->WithPresetWrite([&](HUD::HudPreset& p) {
+							std::erase_if(p.vanillaHud.hiddenExternal, [&](const std::string& k) { return std::ranges::find(keys, k) != keys.end(); });
+						});
+					} } } });
+			}
+		}
 		// hidden, and is it so
 		const auto watch = sup->WatchResult();
 		if (!watch) {
 			a_g.rows.push_back({ Level::Look, Tr("What is hidden can be checked only in the game, with a save loaded.", "Проверить скрытое можно только в игре, с загруженным сохранением."), {}, {} });
 			return;
 		}
-		int fine = 0;
+		int         fine = 0;
+		std::string fineNames;
 		for (const auto& w : *watch) {
 			if (w.frames == 0) continue;  // not on the screen at all now: nothing to hide
-			if (w.shown == 0) {
-				++fine;
-				continue;
-			}
 			std::string name = w.key;
 			for (const auto& e : ScreenElements()) {
 				if (w.flag && e.flag == w.flag) name = e.name();
+			}
+			if (w.shown == 0) {
+				++fine;
+				fineNames += (fineNames.empty() ? "" : ", ") + name;
+				continue;
 			}
 			const bool still = w.shown * 2 >= w.frames;
 			a_g.rows.push_back({ still ? Level::Broken : Level::Look,
@@ -249,7 +271,7 @@ namespace Elerium::UI
 				std::vformat(Tr("Seen in {} frames of {}.", "Видно в кадрах: {} из {}."), std::make_format_args(w.shown, w.frames)),
 				{ { Tr("Hide again", "Скрыть заново"), [sup]() { sup->HideAgain(); } } } });
 		}
-		if (fine > 0) a_g.rows.push_back({ Level::Good, std::vformat(Tr("Hidden, as it should be: {}", "Скрыто, как и должно быть: {}"), std::make_format_args(fine)), {}, {} });
+		if (fine > 0) a_g.rows.push_back({ Level::Good, std::vformat(Tr("Hidden, as it should be: {}", "Скрыто, как и должно быть: {}"), std::make_format_args(fine)), {}, {}, fineNames });
 		if (a_g.rows.empty()) a_g.rows.push_back({ Level::Good, Tr("Nothing is set to be hidden, nothing is drawn twice.", "Ничего не скрывается и не двоится."), {}, {} });
 	}
 
@@ -270,18 +292,23 @@ namespace Elerium::UI
 			std::scoped_lock lk(lock_);
 			notes = menus_;
 		}
-		std::string off;
-		int         on = 0;
+		std::string off, unseen;
+		int         on = 0, seen = 0;
+		auto        add = [](std::string& a_to, const char* a_name) { a_to += (a_to.empty() ? "" : ", ") + std::string(a_name); };
 		for (const auto& m : kMenus) {
 			// containers: looting with Elerium's window replaces the menu too
 			const bool container = m.menu == "ContainerMenu";
 			if (!(cfg.*m.on) && !(container && cfg.lootMode == 3)) {
-				off += (off.empty() ? "" : ", ") + std::string(m.name());
+				add(off, m.name());
 				continue;
 			}
 			++on;
 			const auto it = notes.find(std::string(m.menu));
-			if (it == notes.end()) continue;
+			if (it == notes.end()) {
+				add(unseen, m.name());
+				continue;
+			}
+			seen += it->second.what == Menu::Ours && it->second.opened;
 			const auto& n = it->second;
 			switch (n.what) {
 			case Menu::Ours:
@@ -302,21 +329,26 @@ namespace Elerium::UI
 				break;
 			}
 		}
-		a_g.rows.push_back({ Level::Good, std::vformat(Tr("Menus replaced by Elerium: {}", "Меню, заменённых Elerium: {}"), std::make_format_args(on)),
-			off.empty() ? std::string{} : std::format("{}: {}", Tr("Left to the game in the settings", "Оставлены игре в настройках"), off), {} });
+		// a setting says what should be; only a menu that was opened says what is
+		std::string detail;
+		if (!unseen.empty()) detail = std::format("{}: {}", Tr("Not opened yet, so not checked", "Ещё не открывались, поэтому не проверены"), unseen);
+		if (!off.empty()) detail += std::format("{}{}: {}", detail.empty() ? "" : "\n", Tr("Left to the game in the settings", "Оставлены игре в настройках"), off);
+		a_g.rows.push_back({ Level::Good, std::vformat(Tr("Menus set to Elerium's: {}; opened and working since the game was started: {}", "Меню, порученных Elerium: {}; открывались и работают с начала игры: {}"), std::make_format_args(on, seen)),
+			detail, {} });
 	}
 
-	void Diagnostics::AddFiles(Group& a_g)
+	void Diagnostics::AddFiles(Group& a_g, const std::string& a_folder)
 	{
 		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 		const auto preset = HUD::HudLayoutEngine::GetSingleton()->GetPresetCopy();
 		const auto root = UserFiles::Root();
 		{
-			const auto probe = root / ".write_test";
+			static std::atomic<int> s_probe{ 0 };  // two checks may run at once
+			const auto probe = root / std::format(".write_test{}", ++s_probe);
 			const bool can = FormUtils::WriteTextFileAtomic(probe, "x");
 			std::error_code ec;
 			if (can) fs::remove(probe, ec);
-			const auto shown = WhatIsPrivate().Clean(FormUtils::PathToUtf8(root));
+			const auto& shown = a_folder;
 			if (!can) {
 				a_g.rows.push_back({ Level::Broken, Tr("Your folder can't be written to: changes will be lost", "В вашу папку нельзя писать: изменения пропадут"), shown, {} });
 			} else {
@@ -382,11 +414,35 @@ namespace Elerium::UI
 			a_g.rows.push_back({ Level::Good, Tr("No slow frames of Elerium since the game was started", "Медленных кадров Elerium с начала игры не было"), {}, {} });
 			return;
 		}
-		const double worst = static_cast<double>(s.worstUs) / 1000.0;
+		const double worst = static_cast<double>(s.worst.front().us) / 1000.0;
+		std::string  more;
+		for (const auto& f : s.worst) more += std::format("{}{}  {:.1f} ms: {}", more.empty() ? "" : "\n", f.when, f.us / 1000.0, f.where);
 		// a few (a window opened, a first show) are nobody's trouble
 		a_g.rows.push_back({ s.count > 60 ? Level::Look : Level::Good,
 			std::vformat(Tr("Slow frames of Elerium since the game was started: {}, the longest {:.1f} ms", "Медленных кадров Elerium с начала игры: {}, самый долгий {:.1f} мс"), std::make_format_args(s.count, worst)),
-			s.worstWhere, {} });
+			s.worst.front().where, {}, more });
+	}
+
+	void Diagnostics::StartFiles()
+	{
+		std::promise<Group> p;
+		files_ = p.get_future();
+		// the character's name is asked of the game: here, not on the thread
+		std::thread([this, p = std::move(p), folder = WhatIsPrivate().Clean(FormUtils::PathToUtf8(UserFiles::Root()))]() mutable {
+			Group g{ Tr("Files", "Файлы"), {} };
+			try {
+				AddFiles(g, folder);
+			} catch (const std::exception& e) {
+				g.rows.push_back({ Level::Broken, Tr("This could not be checked", "Это проверить не удалось"), e.what(), {} });
+			}
+			Sort(g);
+			p.set_value(std::move(g));
+		}).detach();
+	}
+
+	void Diagnostics::Sort(Group& a_g)
+	{
+		std::ranges::stable_sort(a_g.rows, std::ranges::greater{}, [](const Row& r) { return static_cast<int>(r.level); });
 	}
 
 	void Diagnostics::Build()
@@ -399,12 +455,14 @@ namespace Elerium::UI
 			} catch (const std::exception& e) {
 				g.rows.push_back({ Level::Broken, Tr("This could not be checked", "Это проверить не удалось"), e.what(), {} });
 			}
-			std::ranges::stable_sort(g.rows, std::ranges::greater{}, [](const Row& r) { return static_cast<int>(r.level); });
+			Sort(g);
 			groups_.push_back(std::move(g));
 		};
 		add(Tr("On the screen", "На экране"), &Diagnostics::AddHiding);
 		add(Tr("Menus", "Меню"), &Diagnostics::AddMenus);
-		add(Tr("Files", "Файлы"), &Diagnostics::AddFiles);
+		if (!files_.valid()) StartFiles();
+		if (files_.wait_for(checking_ ? 0s : 10s) == std::future_status::ready) groups_.push_back(files_.get());
+		else groups_.push_back({ Tr("Files", "Файлы"), { { Level::Broken, Tr("This could not be checked", "Это проверить не удалось"), {}, {} } } });
 		add(Tr("Smoothness", "Плавность"), &Diagnostics::AddSmoothness);
 	}
 
@@ -413,9 +471,10 @@ namespace Elerium::UI
 	{
 		const double now = ImGui::GetTime();
 		if (now - std::exchange(lastDrawn_, now) > 1.0) Check();  // the page was just opened
-		if (checking_ && (!Game::VanillaHudSuppressor::GetSingleton()->WatchBusy() || Clock::now() - begun_ > 4s)) {
-			checking_ = false;
+		const bool read = !files_.valid() || files_.wait_for(0s) == std::future_status::ready || Clock::now() - begun_ > 30s;
+		if (checking_ && read && (!Game::VanillaHudSuppressor::GetSingleton()->WatchBusy() || Clock::now() - begun_ > 4s)) {
 			Build();
+			checking_ = false;
 		}
 		int broken = 0, look = 0;
 		for (const auto& g : groups_) {
@@ -458,6 +517,13 @@ namespace Elerium::UI
 				ImGui::Indent(h * 1.3f);
 				ImGui::PushTextWrapPos(0.0f);
 				ImGui::TextUnformatted(r.text.c_str());
+				if (!r.more.empty() && ImGui::IsItemHovered()) {
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 40.0f);
+					ImGui::TextUnformatted(r.more.c_str());
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
 				if (!r.detail.empty()) ImGui::TextColored(Theme::kMuted, "%s", r.detail.c_str());
 				ImGui::PopTextWrapPos();
 				for (std::size_t i = 0; i < r.fixes.size(); ++i) {
@@ -485,8 +551,8 @@ namespace Elerium::UI
 			out += std::format("\n== {}\n", g.name);
 			for (const auto& r : g.rows) {
 				out += std::format("{} {}\n", kMark[static_cast<int>(r.level)], r.text);
-				if (!r.detail.empty()) {
-					std::istringstream in(r.detail);
+				for (const auto* s : { &r.detail, &r.more }) {
+					std::istringstream in(*s);
 					for (std::string l; std::getline(in, l);) out += "         " + l + "\n";
 				}
 			}

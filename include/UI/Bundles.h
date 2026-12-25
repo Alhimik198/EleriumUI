@@ -22,6 +22,7 @@ namespace Elerium::UI
 	public:
 		static BundleManager* GetSingleton();
 
+		void                           Preload();  // the lists of Studio read in the background, once, at start
 		const std::vector<BundleInfo>& List(bool a_rescan = false);
 		bool                           Apply(const BundleInfo& a_b, std::string& a_msg);
 		static std::vector<std::string> IconPacks();       // folders under IconPacks/
@@ -31,7 +32,15 @@ namespace Elerium::UI
 
 	private:
 		BundleManager() = default;
+		struct Found
+		{
+			std::vector<BundleInfo>  bundles;
+			std::vector<std::string> packs;
+		};
+		static Found            Read();
+		std::future<Found>      reading_;
 		std::vector<BundleInfo> list_;
+		std::vector<std::string> packs_;
 		bool                    scanned_{ false };
 		std::string             msg_;
 	};

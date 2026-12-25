@@ -238,6 +238,7 @@ namespace Elerium::UI::Smf
 			OtherHud o;
 			o.key = e.key;
 			o.label = e.label;
+			o.working = e.working;
 			o.hidden = std::ranges::find(flags.hiddenExternal, e.key) != flags.hiddenExternal.end();
 			if (const auto it = std::ranges::find(flags.movedExternal, e.key, &HUD::ExternalTransform::key); it != flags.movedExternal.end()) {
 				o.moved = true;

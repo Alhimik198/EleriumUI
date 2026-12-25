@@ -513,8 +513,9 @@ namespace Elerium::UI
 		if (found.empty()) ImGui::TextDisabled("%s", Tr("(nothing found yet)", "(пока ничего не найдено)"));
 		if (!found.empty()) {
 			// one box for all of them: ticked - all hidden, a dash - some are
-			const auto hiddenN = static_cast<std::size_t>(std::ranges::count_if(found, [&](const auto& e) { return std::ranges::find(flags.hiddenExternal, e.key) != flags.hiddenExternal.end(); }));
-			bool       all = hiddenN == found.size();
+			const auto isHidden = [&](const auto& e) { return std::ranges::find(flags.hiddenExternal, e.key) != flags.hiddenExternal.end(); };
+			const auto hiddenN = static_cast<std::size_t>(std::ranges::count_if(found, isHidden));
+			bool       all = hiddenN > 0 && std::ranges::all_of(found, [&](const auto& e) { return e.working || isHidden(e); });
 			ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, hiddenN > 0 && !all);
 			const bool toggled = ImGui::Checkbox(Tr("Hide all of them##extall", "Скрыть все сразу##extall"), &all);
 			ImGui::PopItemFlag();
@@ -539,6 +540,11 @@ namespace Elerium::UI
 				if (hide) flags.hiddenExternal.push_back(k);
 				else std::erase(flags.hiddenExternal, k);
 				changed = true;
+			}
+			if (found[row].working) {
+				ImGui::SameLine();
+				ImGui::TextColored(hide ? Theme::kWarn : Theme::kMuted, "(!)");
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("A menu or a prompt one works with: hidden, it can't be used. \"Hide all of them\" leaves it alone.", "Рабочее меню или подсказка: скрытым пользоваться нельзя. «Скрыть все сразу» его не трогает."));
 			}
 			// where it is: moved / scaled over the mod's own place. Moving is done on the canvas (drag its
 			// frame); here only the scale, a reset, and X / Y for what has no frame there to drag

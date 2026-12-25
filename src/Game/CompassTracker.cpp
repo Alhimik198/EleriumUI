@@ -110,6 +110,8 @@ namespace Elerium::Game
 			std::vector<QuestTargetPair> pairs;
 			{
 				RE::BSSpinLockGuard lk(a_player->GetQuestTargetsLock());
+				// a stage of its own: after a fault in it the game's lock is still let go
+				Utils::SafeStage("CompassTracker.QuestTargets", 0, [&]() {
 				const auto& qMap = a_player->GetQuestTargets();
 				for (const auto& entry : qMap) {
 					RE::TESQuest* quest = entry.first;
@@ -126,6 +128,7 @@ namespace Elerium::Game
 						pairs.push_back({ quest, tgt, door });
 					}
 				}
+				});
 			}
 
 			for (const auto& pair : pairs) {
@@ -235,12 +238,14 @@ namespace Elerium::Game
 	{
 		if (!a_inGame || !a_needsCompass) return;
 
-		Utils::SafeStage("CompassTracker.Update", 0, [&]() {
+		CompassSnapshot next;
+		bool            made = false;
+		const bool      ok = Utils::SafeStage("CompassTracker.Update", 0, [&]() {
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			if (!player) return;
 
 			const std::uint64_t tick = tickCounter_++;
-			if (forceRescan_ || (tick % 12) == 0) {
+			if (forceRescan_ || (tick % 12) == 5) {  // not on the frames the telemetry has its own on
 				RebuildStaticTargets(player, a_opts);
 				forceRescan_ = false;
 			}
@@ -251,7 +256,6 @@ namespace Elerium::Game
 			const RE::NiPoint3 playerPos = player->GetPosition();
 			const float        halfFov = a_opts.fovDeg * 0.5f;
 
-			CompassSnapshot next;
 			next.headingDeg = headingDeg;
 			next.markers.reserve(cachedStatic_.size() + 12);
 
@@ -380,9 +384,11 @@ namespace Elerium::Game
 			// Reverse so high-priority markers draw last (on top)
 			std::ranges::reverse(next.markers);
 
-			std::scoped_lock lk(mutex_);
-			snapshot_ = std::move(next);
+			made = true;
 		});
+		if (!ok || !made) return;
+		std::scoped_lock lk(mutex_);
+		snapshot_ = std::move(next);
 	}
 
 	CompassSnapshot CompassTracker::GetSnapshotCopy() const

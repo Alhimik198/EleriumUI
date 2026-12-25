@@ -563,16 +563,16 @@ namespace Elerium::UI
 		{
 			if (totalUs > 6000) {
 				pm->RecordSlow(totalUs, [&]() {
-					return std::format("telemetry {:.1f}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms",
-						lastTelemetryUs_ / 1000.0, worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0);
+					return std::format("telemetry {:.1f}{}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms",
+						lastTelemetryUs_ / 1000.0, TelemetryParts(), worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0);
 				});
 			}
 			static auto s_lastSlowLog = std::chrono::steady_clock::time_point{};
 			const auto  now = std::chrono::steady_clock::now();
 			if (totalUs > 6000 && now - s_lastSlowLog > std::chrono::seconds(3)) {
 				s_lastSlowLog = now;
-				logger::warn("[Perf] slow overlay frame {:.1f} ms: telemetry {:.1f}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms; {} bars, {} popups, {} vtx.",
-					totalUs / 1000.0, lastTelemetryUs_ / 1000.0, worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0,
+				logger::warn("[Perf] slow overlay frame {:.1f} ms: telemetry {:.1f}{}, world HUD {:.1f}, HUD {:.1f}, inventory/Studio {:.1f}, loot panel {:.1f}, draw {:.1f} ms; {} bars, {} popups, {} vtx.",
+					totalUs / 1000.0, lastTelemetryUs_ / 1000.0, TelemetryParts(), worldHudUs / 1000.0, canvasHudUs / 1000.0, editorUs / 1000.0, lootUs / 1000.0, dx11Us / 1000.0,
 					activeWorldBars, activeDamagePopups, vtxCount);
 				if (dx11Us > 3000) {
 					// "elsewhere": finding the target; a thread that had to wait shows in whatever stage it was in
@@ -584,6 +584,17 @@ namespace Elerium::UI
 				}
 			}
 		}
+	}
+
+	std::string OverlayRenderer::TelemetryParts() const
+	{
+		if (lastTelemetryUs_ < 1000) return {};
+		constexpr const char* kNames[] = { "vanilla HUD", "player", "actors", "compass", "profiles", "APIs" };
+		std::string out;
+		for (std::size_t i = 0; i < telemetryPartsUs_.size(); ++i) {
+			if (telemetryPartsUs_[i] >= 100) out += std::format("{}{} {:.1f}", out.empty() ? "" : ", ", kNames[i], telemetryPartsUs_[i] / 1000.0);
+		}
+		return out.empty() ? out : " (" + out + ")";
 	}
 
 	void OverlayRenderer::EndFrameHook::thunk(std::uint32_t a_windowID)
@@ -636,20 +647,33 @@ namespace Elerium::UI
 		const auto tel0 = std::chrono::steady_clock::now();
 		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
 		const auto pub = engine->GetPublished();
+		self->telemetryPartsUs_ = {};
 		if (pub && onMain) {
+			auto last = tel0;
+			auto part = [&](std::size_t a_i) {
+				const auto now = std::chrono::steady_clock::now();
+				self->telemetryPartsUs_[a_i] = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::microseconds>(now - last).count());
+				last = now;
+			};
 			Game::VanillaHudSuppressor::GetSingleton()->SetMeasuring(editorOpen && Core::ConfigManager::GetSingleton()->Get().studioOtherHuds);
 			Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread(pub->preset.vanillaHud, hudEnabled);
+			part(0);
 			auto* tel = Game::GameTelemetry::GetSingleton();
 			tel->CollectOnMainThread(pub->preset, editorOpen);
+			part(1);
 			const auto& snap = tel->GetLatestSnapshot();
 			Game::CombatTracker::GetSingleton()->UpdateOnMainThread(
 				dt, pub->preset.worldHud, snap.targetFormId, snap.inGame, snap.isPaused,
 				pub->needsWorldActors, pub->needsCompanions, pub->needsBoss);
+			part(2);
 			Game::CompassTracker::GetSingleton()->UpdateOnMainThread(
 				pub->activeCompassOpts, snap.inGame, pub->needsCompass);
+			part(3);
 			Game::ProfileAutoSwitcher::GetSingleton()->UpdateOnMainThread(dt, snap, editorOpen);
+			part(4);
 			Game::TrueHudBridge::GetSingleton()->UpdateOnMainThread();
 			API::EleriumApiServer::GetSingleton()->TickDemoWidget(dt);
+			part(5);
 		}
 		self->lastTelemetryUs_ = static_cast<std::uint64_t>(
 			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - tel0).count());

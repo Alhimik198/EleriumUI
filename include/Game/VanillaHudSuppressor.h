@@ -14,7 +14,10 @@ namespace Elerium::Game
 		static VanillaHudSuppressor* GetSingleton();
 
 		void ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled);
+		// everything as it was before we touched it, then forgotten (a load, the HUD closing)
 		void ResetCache();
+		// what the game writes in its corner goes to Elerium's feed while that stands in its place
+		void InstallMessageHook();
 		// the HUD movie closing (main menu, quitting) drops the clips held from it while it still exists
 		void InstallMenuSink();
 
@@ -24,12 +27,15 @@ namespace Elerium::Game
 			std::string key;    // "skyui:<swf>" or "menu:<menu name>"
 			std::string label;
 			bool        visibleNow{ true };
+			bool        working{ false };  // a menu or a prompt one works with: hidden, it can't be used
 		};
+		static bool IsWorking(std::string_view a_key);  // told by its name alone
 		void                         RequestScan() noexcept { scanRequested_.store(true, std::memory_order_release); }
 		std::vector<ExternalElement> LastScan() const;
 		// what was found last, then what a_flags hide or move though it is not there now
 		std::vector<ExternalElement> ListExternal(const HUD::VanillaHudFlags& a_flags) const;
-		// hides everything of ListExternal at once, or shows all of it (places and scales stay)
+		// hides every widget of ListExternal at once (working menus stay as they are), or shows all of it
+		// (places and scales stay)
 		void HideAllExternal(HUD::VanillaHudFlags& a_flags, bool a_hide) const;
 		// where each element of another mod is on the screen now (fractions of the screen: x0, y0, x1, y1)
 		std::unordered_map<std::string, ImVec4> ExternalBounds() const;
@@ -51,6 +57,7 @@ namespace Elerium::Game
 
 	private:
 		VanillaHudSuppressor() = default;
+		void PutBack();
 		void Watch(RE::GFxMovieView* a_hud, const HUD::VanillaHudFlags& a_eff);
 		void Scan(RE::GFxMovieView* a_hud);
 		void ApplyExternal(RE::GFxMovieView* a_hud, const std::vector<std::string>& a_hidden, bool a_force);
@@ -68,6 +75,8 @@ namespace Elerium::Game
 			std::array<double, 4>       origAlpha{};
 			std::array<bool, 4>         haveOrig{};
 		};
+
+		static void ShowSlot(CachedSlot& a_slot);
 
 		RE::GFxMovieView*                  lastMovie_{ nullptr };
 		HUD::VanillaHudFlags               lastApplied_{};

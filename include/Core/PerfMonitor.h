@@ -38,9 +38,13 @@ namespace Elerium::Core
 		// frames in which Elerium's own work took long, since the game was started
 		struct Slow
 		{
-			int           count{ 0 };
-			std::uint64_t worstUs{ 0 };
-			std::string   worstWhere;
+			struct Frame
+			{
+				std::uint64_t us{ 0 };
+				std::string   when, where;
+			};
+			int                count{ 0 };
+			std::vector<Frame> worst;  // the longest few, the longest first
 		};
 		void RecordSlow(std::uint64_t a_us, const std::function<std::string()>& a_where);
 		Slow GetSlow() const;

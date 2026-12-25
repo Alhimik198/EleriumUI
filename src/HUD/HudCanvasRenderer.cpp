@@ -868,6 +868,23 @@ namespace Elerium::HUD
 				if (y + rowH > a_max.y - 2.0f) break;
 				const float remFrac = 1.0f - std::clamp(n.ageSec / std::max(0.5f, n.durationSec), 0.0f, 1.0f);
 				const float rowAlpha = a_alpha * std::clamp(remFrac / 0.25f, 0.0f, 1.0f);
+				if (n.message) {
+					// the game's words, in up to four lines
+					std::string text = n.count > 1 ? std::format("{} (x{})", n.text, n.count) : n.text;
+					const char* p = text.c_str();
+					const char* end = p + text.size();
+					const float left = a_min.x + 8.0f, width = std::max(40.0f, a_max.x - 8.0f - left);
+					for (int k = 0; k < 4 && p < end && y + fontSize <= a_max.y - 2.0f; ++k) {
+						const char* cut = font->CalcWordWrapPosition(fontSize, p, end, width);
+						if (cut == p) cut = p + ImTextCountUtf8BytesFromChar(p, end);  // not even a letter fits
+						DrawShadowText(a_dl, font, fontSize, ImVec2(left, y), ColWithAlpha(a_w.style.textColor, rowAlpha), a_w.style.showTextShadow, std::string(p, cut).c_str());
+						y += fontSize * 1.12f;
+						p = cut;
+						while (p < end && *p == ' ') ++p;
+					}
+					y += rowH - std::max(fontSize, icoSz);
+					continue;
+				}
 				if (ko.showIcons) {
 					const ImU32 tint = ColWithAlpha(DefaultIconTint(n.icon), rowAlpha);
 					IconRenderer::GetSingleton()->DrawIcon(

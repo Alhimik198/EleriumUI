@@ -2,6 +2,7 @@
 #include "Core/Config.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/IconRenderer.h"
+#include "HUD/SkinManager.h"
 #include "HUD/TextureManager.h"
 #include "UI/Localization.h"
 #include "UI/MenuSkin.h"
@@ -48,8 +49,44 @@ namespace Elerium::UI
 	const std::vector<BundleInfo>& BundleManager::List(bool a_rescan)
 	{
 		if (scanned_ && !a_rescan) return list_;
+		// begun at start: long done by now, as a rule
+		Found f = reading_.valid() ? reading_.get() : Found{};
+		if (scanned_ || a_rescan || f.bundles.empty()) f = Read();
 		scanned_ = true;
-		list_.clear();
+		list_ = std::move(f.bundles);
+		packs_ = std::move(f.packs);
+		return list_;
+	}
+
+	void BundleManager::Preload()
+	{
+		std::promise<Found> p;
+		reading_ = p.get_future();
+		std::thread([p = std::move(p)]() mutable {
+			Found f;
+			try {
+				f = Read();
+			} catch (const std::exception& e) {
+				logger::warn("[Bundles] read ahead: {}", e.what());
+			}
+			p.set_value(std::move(f));
+			try {
+				// the lists Studio shows first: it asked every preset's file whether it is a ready-made one
+				auto* engine = HUD::HudLayoutEngine::GetSingleton();
+				for (const auto& n : engine->ListPresets()) (void)engine->IsStockPreset(n);
+				(void)HUD::SkinManager::GetSingleton()->ListSkins();
+				(void)AvailableLanguages();
+			} catch (const std::exception& e) {
+				logger::warn("[Bundles] lists read ahead: {}", e.what());
+			}
+		}).detach();
+	}
+
+	BundleManager::Found BundleManager::Read()
+	{
+		Found out;
+		auto& list_ = out.bundles;
+		out.packs = IconPacks();
 		std::error_code ec;
 		for (const auto& d : std::filesystem::directory_iterator(Root() / "Bundles", ec)) {
 			if (!d.is_directory()) continue;
@@ -91,7 +128,7 @@ namespace Elerium::UI
 		}
 		std::ranges::sort(list_, [](const BundleInfo& a, const BundleInfo& b) { return a.id < b.id; });
 		logger::info("[Bundles] {} bundle(s).", list_.size());
-		return list_;
+		return out;
 	}
 
 	std::vector<std::string> BundleManager::IconPacks()
@@ -213,7 +250,7 @@ namespace Elerium::UI
 		if (!msg_.empty()) ImGui::TextColored(Theme::kAccent, "%s", msg_.c_str());
 		// the icon pack on its own
 		{
-			const auto packs = IconPacks();
+			const auto& packs = packs_;
 			ImGui::SetNextItemWidth(200.0f * unit);
 			if (UI::BeginComboW(Tr("Icon pack", "Пак значков"), cfg.iconPack.empty() ? Tr("(Icons folder as it is)", "(папка Icons как есть)") : cfg.iconPack.c_str())) {
 				if (UI::ComboItem(Tr("(Icons folder as it is)", "(папка Icons как есть)"), cfg.iconPack.empty())) SetIconPack("");

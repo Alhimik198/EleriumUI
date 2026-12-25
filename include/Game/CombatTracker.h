@@ -83,6 +83,7 @@ namespace Elerium::Game
 		std::string  pluginName;
 		float        ageSec{ 0.0f };
 		float        durationSec{ 4.5f };
+		bool         message{ false };  // the game's own words: as they are, without "+", in several lines if need be
 	};
 
 	struct HitMarkerState
@@ -117,6 +118,9 @@ namespace Elerium::Game
 
 		// Public SDK bridges (thread-safe)
 		void PushExternalNotification(std::string a_text, std::int32_t a_count, HUD::IconId a_icon, float a_durationSec);
+		// a message the game would show in its corner; one that only tells of a thing just picked up is left
+		// out: the feed has that line already (a_added: the game's word for it, sAddItemtoInventory)
+		void PushGameMessage(std::string_view a_text, std::string_view a_added);
 		void SpawnExternalDamage(RE::NiPoint3 a_worldPos, float a_amount, DamageKind a_kind, bool a_isCrit, RE::FormID a_targetId);
 		void SetPinnedBossActor(RE::FormID a_formId, std::string a_labelOverride);
 		void ClearPinnedBossActor();
@@ -194,6 +198,7 @@ namespace Elerium::Game
 		std::vector<PendingDamageEvent> pendingDamages_;
 		std::vector<LootNotification>  pendingLoots_;
 		std::array<RecentHitRecord, 16> recentHits_{};
+		std::vector<std::pair<std::int64_t, std::string>> recentGains_;  // (when, name): see PushGameMessage
 		std::size_t                    recentHitCursor_{ 0 };
 
 		// Active render-readable snapshots (copied minimally only on Read)

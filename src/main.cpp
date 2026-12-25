@@ -7,6 +7,7 @@
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "UI/SmfBridge.h"
+#include "UI/Bundles.h"
 #include "UI/Diagnostics.h"
 #include "Game/CombatTracker.h"
 #include "Game/PlayerPreview.h"
@@ -118,6 +119,7 @@ namespace
 				Elerium::Game::DataBindingProvider::GetSingleton()->BuildGlobalCatalogOnMainThread();
 				Elerium::Game::GameTelemetry::GetSingleton()->InstallMenuSink();
 				Elerium::Game::VanillaHudSuppressor::GetSingleton()->InstallMenuSink();
+				Elerium::Game::VanillaHudSuppressor::GetSingleton()->InstallMessageHook();
 				Elerium::Game::CombatTracker::GetSingleton()->Install();
 				Elerium::Game::PlayerPreview::InstallHooks();
 				Elerium::UI::OverlayRenderer::GetSingleton()->SetGameReady();  // the hook only passes frames on until now
@@ -134,6 +136,7 @@ namespace
 					Elerium::HUD::ItemCapture::GetSingleton()->SetNativeRenderer(cfg.inventoryIconNative);
 				}
 				Elerium::UI::HotkeyManager::GetSingleton()->InstallFallbackIfNeeded();
+				Elerium::UI::BundleManager::GetSingleton()->Preload();
 				if (Elerium::UI::Smf::Register()) logger::info("[SMF] SKSE Menu Framework found: the Elerium UI page is added.");
 				if (auto* console = RE::ConsoleLog::GetSingleton(); console) {
 					console->Print(std::format("[Elerium UI] v{} ready - Studio: {}",
@@ -154,7 +157,7 @@ namespace
 			case SKSE::MessagingInterface::kPostLoadGame:
 				// data: did the load succeed. A failed one leaves the game where it was; the caches were
 				// dropped in kPreLoadGame all the same, so they are picked up again either way.
-				if (!a_msg->data) logger::warn("[Lifecycle] kPostLoadGame: the load failed; the current game goes on.");
+				if (!a_msg->data) logger::warn("[Lifecycle] kPostLoadGame: this load did not go through (or the game asks about it first); the current game goes on.");
 				Elerium::Core::SessionManager::GetSingleton()->OnPostLoadGame();
 				Elerium::UI::InventoryWindow::GetSingleton()->OrderAfterLoad();
 				break;

@@ -110,5 +110,8 @@ namespace Elerium::UI
 		std::chrono::steady_clock::time_point lastRenderTp_{};
 		std::chrono::steady_clock::time_point lastHookTp_{};
 		std::uint64_t                         lastTelemetryUs_{ 0 };
+		// what it was made of: the vanilla HUD, the player's data, actors, compass, profiles, other mods' APIs
+		std::array<std::uint32_t, 6>          telemetryPartsUs_{};
+		std::string                           TelemetryParts() const;
 	};
 }

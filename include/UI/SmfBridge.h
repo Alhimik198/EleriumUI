@@ -72,6 +72,7 @@ namespace Elerium::UI::Smf
 	{
 		std::string key, label;
 		bool        hidden{ false };
+		bool        working{ false };  // a menu one works with: "hide all" leaves it
 		bool        moved{ false };
 		float       x{ 0.0f }, y{ 0.0f }, scale{ 1.0f };
 	};

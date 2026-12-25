@@ -491,7 +491,7 @@ namespace Elerium::UI::Smf
 				ImGui::TextDisabled("%s", T("(nothing found yet)", "(пока ничего не найдено)"));
 			} else {
 				const auto hidden = std::ranges::count_if(hud.others, [](const OtherHud& o) { return o.hidden; });
-				bool       all = hidden == static_cast<std::ptrdiff_t>(hud.others.size());
+				bool       all = hidden > 0 && std::ranges::all_of(hud.others, [](const OtherHud& o) { return o.hidden || o.working; });
 				ImGui::SameLine();
 				if (ImGui::Checkbox(Id(T("Hide all of them", "Скрыть все сразу"), "all").c_str(), &all)) SetAllOthersHidden(all);
 				ImGui::SameLine();
@@ -510,6 +510,11 @@ namespace Elerium::UI::Smf
 					ImGui::SameLine();
 					bool hide = o.hidden;
 					if (ImGui::Checkbox(std::format("{} {}###hide", T("Hide", "Скрыть"), o.label).c_str(), &hide)) SetOtherHidden(o.key, hide);
+					if (o.working) {
+						ImGui::SameLine();
+						ImGui::TextDisabled("(!)");
+						Tip(T("A menu or a prompt one works with: hidden, it can't be used. \"Hide all of them\" leaves it alone.", "Рабочее меню или подсказка: скрытым пользоваться нельзя. «Скрыть все сразу» его не трогает."));
+					}
 					if (open) {
 						float x = o.x, y = o.y, s = o.scale;
 						bool  c = false;

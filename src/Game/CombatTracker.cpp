@@ -125,6 +125,7 @@ namespace Elerium::Game
 			std::scoped_lock lk(pendingMutex_);
 			pendingDamages_.clear();
 			pendingLoots_.clear();
+			recentGains_.clear();
 			recentHits_.fill({});
 			recentHitCursor_ = 0;
 			pinnedBossFormId_ = 0;
@@ -160,9 +161,14 @@ namespace Elerium::Game
 			return DamageKind::PlayerTaken;
 		}
 
+		std::array<RecentHitRecord, 16> hits;  // a copy: nothing of the game's is called under the lock
+		{
+			std::scoped_lock lk(pendingMutex_);
+			hits = recentHits_;
+		}
 		const auto now = NowSteadyMs();
 		const RecentHitRecord* matched = nullptr;
-		for (const auto& rec : recentHits_) {
+		for (const auto& rec : hits) {
 			if (rec.targetId == a_targetId && (now - rec.timeMs) <= 200) {
 				if (!matched || rec.timeMs >= matched->timeMs) {
 					matched = &rec;
@@ -222,7 +228,8 @@ namespace Elerium::Game
 	{
 		if (!a_target || !std::isfinite(a_damage) || a_damage < 0.1f) return;
 
-		Utils::SafeStage("CombatTracker.OnDamage", a_target->GetFormID(), [&]() {
+		PendingDamageEvent ev;
+		const bool         ok = Utils::SafeStage("CombatTracker.OnDamage", a_target->GetFormID(), [&]() {
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			const RE::FormID targetId = a_target->GetFormID();
 			const RE::FormID attackerId = a_attacker ? a_attacker->GetFormID() : 0;
@@ -234,7 +241,6 @@ namespace Elerium::Game
 				hpAfter = av->GetActorValue(RE::ActorValue::kHealth);
 			}
 
-			PendingDamageEvent ev;
 			ev.worldPos = ComputeActorTorsoWorldPos(a_target);
 			ev.targetId = targetId;
 			ev.attackerId = attackerId;
@@ -243,12 +249,11 @@ namespace Elerium::Game
 			ev.playerDealt = playerDealt && !isPlayerTarget;
 			ev.killed = (hpAfter <= 0.01f) || a_target->IsDead();
 
-			std::scoped_lock lk(pendingMutex_);
 			ev.kind = ClassifyDamage(targetId, attackerId, isPlayerTarget, ev.icon, ev.isCrit);
-			if (pendingDamages_.size() < 64) {
-				pendingDamages_.push_back(ev);
-			}
 		});
+		if (!ok) return;
+		std::scoped_lock lk(pendingMutex_);
+		if (pendingDamages_.size() < 64) pendingDamages_.push_back(ev);
 	}
 
 	RE::BSEventNotifyControl CombatTracker::ProcessEvent(
@@ -297,6 +302,9 @@ namespace Elerium::Game
 		}
 
 		std::scoped_lock lk(pendingMutex_);
+		const auto now = NowSteadyMs();
+		std::erase_if(recentGains_, [&](const auto& g) { return now - g.first > 5000; });
+		if (recentGains_.size() < 64) recentGains_.emplace_back(now, ln.text);
 		if (pendingLoots_.size() < 24) {
 			pendingLoots_.push_back(std::move(ln));
 		}
@@ -477,10 +485,12 @@ namespace Elerium::Game
 					bool hasLos = true;
 					if (a_cfg.enemyBars.losCheck && !isCrosshair && !isTeammate) {
 						auto& losSlot = losCache_[formId];
-						if (losSlot.tick == 0 || (tickCounter_ - losSlot.tick) >= 6) {
+						if (losSlot.tick == 0 || tickCounter_ >= losSlot.tick) {
 							bool dummy = false;
 							losSlot.hasLos = player->HasLineOfSight(actor, dummy);
-							losSlot.tick = tickCounter_;
+							// next in 6 ticks; the first time sooner, by the form: actors met together do not
+							// all look on the same frame ever after
+							losSlot.tick = tickCounter_ + (losSlot.tick == 0 ? 1 + formId % 6 : 6);
 						}
 						hasLos = losSlot.hasLos;
 						if (!hasLos) continue;
@@ -677,6 +687,42 @@ namespace Elerium::Game
 		if (pendingLoots_.size() < 24) {
 			pendingLoots_.push_back(std::move(ln));
 		}
+	}
+
+	void CombatTracker::PushGameMessage(std::string_view a_text, std::string_view a_added)
+	{
+		std::string text(a_text);
+		if (text.starts_with('$')) {
+			if (std::string t; SKSE::Translation::Translate(text, t) && !t.empty()) text = std::move(t);
+		}
+		// the movie's field takes HTML; here only the words are wanted
+		std::string plain;
+		for (std::size_t i = 0; i < text.size(); ++i) {
+			if (text[i] == '<' && i + 1 < text.size() && (text[i + 1] == '/' || std::isalpha(static_cast<unsigned char>(text[i + 1])))) {
+				if (const auto end = text.find('>', i); end != std::string::npos) {
+					i = end;
+					continue;
+				}
+			}
+			plain.push_back(text[i] == '\n' || text[i] == '\r' ? ' ' : text[i]);
+		}
+		plain = FormUtils::TruncateUtf8(FormUtils::Trim(plain), 400);
+		if (plain.empty()) return;
+
+		const std::string added = FormUtils::Trim(a_added);
+		LootNotification ln;
+		ln.icon = HUD::IconId::None;
+		ln.message = true;
+		ln.durationSec = std::clamp(3.5f + static_cast<float>(plain.size()) * 0.03f, 4.5f, 10.0f);
+
+		std::scoped_lock lk(pendingMutex_);
+		const auto now = NowSteadyMs();
+		if (!added.empty() && plain.find(added) != std::string::npos &&
+			std::ranges::any_of(recentGains_, [&](const auto& g) { return now - g.first <= 5000 && plain.find(g.second) != std::string::npos; })) {
+			return;
+		}
+		ln.text = std::move(plain);
+		if (pendingLoots_.size() < 24) pendingLoots_.push_back(std::move(ln));
 	}
 
 	void CombatTracker::SpawnExternalDamage(

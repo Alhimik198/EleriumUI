@@ -382,12 +382,15 @@ namespace Elerium::Game
 				                     (snap.targetLevel >= snap.playerLevel + 8);
 			}
 
+			// The periodic parts take turns: each on frames of its own, not all on the same one. The first time
+			// all of them run at once.
 			const std::uint64_t tick = tickCounter_++;
+			const auto due = [tick](std::uint64_t a_every, std::uint64_t a_at) { return tick == 0 || tick % a_every == a_at; };
 
 			// Stealth detection level (every 4 ticks when sneaking)
 			if (!snap.isSneaking) {
 				cachedStealthLevel_ = 0.0f;
-			} else if ((tick % 4) == 0) {
+			} else if (due(4, 1)) {
 				std::uint32_t losCount = 0;
 				float det = snap.isInCombat ? 95.0f : 10.0f;
 				if (auto* pl = RE::ProcessLists::GetSingleton(); pl) {
@@ -399,12 +402,13 @@ namespace Elerium::Game
 			snap.stealthLevel = cachedStealthLevel_;
 
 			// Mid-rate inspection (~every 6 ticks): gear, effects, dynamic custom bindings
-			if ((tick % 6) == 0) {
+			if (due(6, 0)) {
 				cachedLeft_ = InspectHandSlot(player, true);
 				cachedRight_ = InspectHandSlot(player, false);
 				cachedShout_ = InspectShoutSlot(player, snap.shoutRem, snap.shoutMax);
 				cachedAmmo_ = InspectAmmoSlot(player);
-
+			}
+			if (due(6, 2)) {
 				cachedEffects_.clear();
 				if (auto* mt = player->AsMagicTarget(); mt) {
 					if (auto* list = mt->GetActiveEffectList(); list) {
@@ -447,7 +451,7 @@ namespace Elerium::Game
 			}
 
 			// Slow-rate inspection (~every 20 ticks): gold, carry, location, calendar, XP, armor/warmth/souls
-			if ((tick % 20) == 0) {
+			if (due(20, 3)) {
 				cachedGold_ = player->GetGoldAmount();
 				if (const auto* av = player->AsActorValueOwner(); av) {
 					cachedCarryCur_ = std::max(0.0f, av->GetActorValue(RE::ActorValue::kInventoryWeight));
@@ -461,7 +465,8 @@ namespace Elerium::Game
 					cachedXpCur_ = std::max(0.0f, skills->data->xp);
 					cachedXpMax_ = std::max(1.0f, skills->data->levelThreshold);
 				}
-
+			}
+			if (due(20, 13)) {
 				if (const auto* loc = player->GetCurrentLocation(); loc) {
 					cachedLocation_ = FormUtils::GetDisplayName(loc);
 				} else if (const auto* cell = player->GetParentCell(); cell) {
@@ -508,7 +513,7 @@ namespace Elerium::Game
 			snap.activeEffects = cachedEffects_;
 
 			// Evaluate dynamic bindings for active data-bound widgets on mid-rate tick (every 6 frames)
-			if ((tick % 6) == 0) {
+			if (due(6, 4)) {
 				cachedBindings_.clear();
 				auto* dbp = DataBindingProvider::GetSingleton();
 				for (const auto& w : a_preset.widgets) {
@@ -524,7 +529,7 @@ namespace Elerium::Game
 			snap.widgetBindings = cachedBindings_;
 
 			// Evaluate Boolean Condition Groups (every tick while Studio is open for live UI feedback, else every 4 ticks)
-			if (a_editorOpen || (tick % 4) == 0) {
+			if (a_editorOpen || due(4, 3)) {
 				cachedConditions_.clear();
 				auto*       ce = ConditionEvaluator::GetSingleton();
 				const bool  hasBoss = CombatTracker::GetSingleton()->HasBossFast();

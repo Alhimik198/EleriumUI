@@ -28,6 +28,7 @@ namespace Elerium::UI
 			std::string      text;
 			std::string      detail;
 			std::vector<Fix> fixes;
+			std::string      more;  // the particulars: in the report, on the page when pointed at
 		};
 		struct Group
 		{
@@ -61,8 +62,10 @@ namespace Elerium::UI
 		void Build();
 		void AddHiding(Group& a_g);
 		void AddMenus(Group& a_g);
-		void AddFiles(Group& a_g);
+		void StartFiles();  // many small files, through a mod manager's folders: read on a thread of its own
+		void AddFiles(Group& a_g, const std::string& a_folder);
 		void AddSmoothness(Group& a_g);
+		static void Sort(Group& a_g);
 		std::string ReportText() const;
 
 		using Clock = std::chrono::steady_clock;
@@ -78,6 +81,7 @@ namespace Elerium::UI
 		std::string                     versions_;
 
 		std::vector<Group> groups_;
+		std::future<Group> files_;
 		bool               checking_{ false };
 		Clock::time_point  begun_{};
 		double             lastDrawn_{ -10.0 };

@@ -2060,8 +2060,10 @@ namespace Elerium::HUD
 	{
 		const std::string clean = FormUtils::SanitizeFilename(a_name);
 		const std::string key = FormUtils::ToLower(clean);
-		std::scoped_lock  lk(listMutex_);
-		if (const auto it = stockKnown_.find(key); it != stockKnown_.end()) return it->second;
+		{
+			std::scoped_lock lk(listMutex_);
+			if (const auto it = stockKnown_.find(key); it != stockKnown_.end()) return it->second;
+		}
 		std::ifstream ifs(UserFiles::Find(UserFiles::Json("Presets", clean)), std::ios::binary);
 		if (!ifs.is_open()) return false;  // no such file (yet): not remembered
 		const std::string raw((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
@@ -2071,8 +2073,8 @@ namespace Elerium::HUD
 			auto i = raw.find_first_not_of(" \t:", at + 7);
 			stock = i != std::string::npos && raw.compare(i, 4, "true") == 0;
 		}
-		stockKnown_[key] = stock;
-		return stock;
+		std::scoped_lock lk(listMutex_);
+		return stockKnown_.try_emplace(key, stock).first->second;  // saved meanwhile: that is the newer word
 	}
 
 	std::string HudLayoutEngine::OwnCopyName(const std::string& a_base) const

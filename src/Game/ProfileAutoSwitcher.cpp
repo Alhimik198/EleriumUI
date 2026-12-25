@@ -181,19 +181,30 @@ namespace Elerium::Game
 		std::string charPresetToLoad;
 		std::string buildPresetToLoad;
 
-		Utils::SafeStage("ProfileAutoSwitcher.Tick", 0, [&]() {
+		// what the game is asked, without the lock; what is made of it, under it
+		bool wantName = false;
+		{
+			std::scoped_lock lk(mutex_);
+			wantName = activeCharacterName_.empty() || pendingCharacterApply_;
+		}
+		CombatBuildSlot currentBuild{};
+		std::string     name;
+		bool            havePlayer = false;
+		const bool ok = Utils::SafeStage("ProfileAutoSwitcher.Tick", 0, [&]() {
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			if (!player) return;
-
-			const CombatBuildSlot currentBuild = DetectBuild(player, a_snap);
+			currentBuild = DetectBuild(player, a_snap);
+			if (wantName) {
+				name = FormUtils::GetDisplayName(player);
+				if (name.empty() && player->GetDisplayFullName()) name = player->GetDisplayFullName();
+			}
+			havePlayer = true;
+		});
+		if (ok && havePlayer) {
 			detectedBuild_.store(currentBuild, std::memory_order_release);
 
 			std::scoped_lock lk(mutex_);
-			if (activeCharacterName_.empty() || pendingCharacterApply_) {
-				std::string name = FormUtils::GetDisplayName(player);
-				if (name.empty() && player->GetDisplayFullName()) {
-					name = player->GetDisplayFullName();
-				}
+			if (wantName) {
 				if (!name.empty() && !name.starts_with('<')) {
 					activeCharacterName_ = name;
 					if (pendingCharacterApply_) {
@@ -223,7 +234,7 @@ namespace Elerium::Game
 					}
 				}
 			}
-		});
+		}
 
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
 		const std::string curPresetName = engine->GetPublished() ? engine->GetPublished()->preset.name : std::string{};
