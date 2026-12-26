@@ -97,7 +97,7 @@ Source: https://github.com/ousnius/nifly, commit 108d7d6 (2026-12-06), vendored 
 ## Other libraries
 
 - **CommonLibSSE-NG** (MIT)
-- **Dear ImGui** (MIT)
+- **Dear ImGui** (MIT): its four core files are in `extern/imgui` (1.93.0, unchanged but for one call in `imgui_draw.cpp`), built with the marks of its test engine; the test engine itself is not used
 - **QuickLoot API header** (MIT), and for QuickLoot IE 3.x its PluginRequests message protocol (MIT): the `XVER` / `XQRY` message layouts and the request numbers, written again in `src/UI/LootPanel.cpp`
 - **The Elder Python Scrolls API header** (`include/API/SpfPluginApi.h`): copied unchanged from The Elder Python Scrolls (same author), used only when it is installed
 - **Soul Collector API header** (`include/API/SoulCollectorAPI.h`): copied unchanged from Soul Collector (same author), header-only, used only when Soul Collector is installed

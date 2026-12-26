@@ -171,7 +171,7 @@ int main(int argc, char** argv)
 			UI::OverlayRenderer::GetSingleton()->SetEditorOpen(true);
 			for (const auto& c : API::SpfBridge::UiCommands()) {
 				if (name != c.name) continue;
-				try { std::cout << "SPF " << line << "\n    " << API::SpfBridge::Dump(c.run(args.empty() ? nlohmann::json::object() : nlohmann::json::parse(args), 65536)).substr(0, 700) << "\n"; }
+				try { std::cout << "SPF " << line << "\n    " << API::SpfBridge::Dump(c.run(args.empty() ? nlohmann::json::object() : nlohmann::json::parse(args), 65536)).substr(0, 2400) << "\n"; }
 				catch (const API::SpfBridge::Error& e) { std::cout << "SPF " << line << "\n    ERROR " << e.code << ": " << e.text << "\n"; }
 			}
 			frame();

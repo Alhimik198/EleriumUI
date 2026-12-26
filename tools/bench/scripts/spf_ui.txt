@@ -1,0 +1,7 @@
+frames 5
+spf ui
+spf ui {"search":"настройки"}
+spf ui {"window":"StudioBar"}
+spf ui {"search":"CopperForge"}
+spf ui {"search":"здоровье"}
+times

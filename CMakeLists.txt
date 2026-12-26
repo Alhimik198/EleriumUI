@@ -107,9 +107,24 @@ target_include_directories(
         ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
+# Dear ImGui's core from extern/imgui (1.93.0, the same as vcpkg's: headers and backends still come from there), with
+# the marks its tests use, for UiItems.cpp. Before imgui::imgui, so that its own core is not taken.
+add_library(elerium_imgui STATIC
+    extern/imgui/imgui.cpp extern/imgui/imgui_draw.cpp extern/imgui/imgui_tables.cpp extern/imgui/imgui_widgets.cpp)
+target_compile_definitions(elerium_imgui PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+target_include_directories(elerium_imgui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/extern/imgui $<TARGET_PROPERTY:imgui::imgui,INTERFACE_INCLUDE_DIRECTORIES>)
+find_path(ELERIUM_IMGUI_H imgui.h REQUIRED)
+file(STRINGS ${ELERIUM_IMGUI_H}/imgui.h _imgui_have REGEX "define IMGUI_VERSION +\"")
+string(REGEX MATCH "[0-9]+\\.[0-9.]+[0-9]" _imgui_have "${_imgui_have}")
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/extern/imgui/imgui.cpp _imgui_core LIMIT_COUNT 1)
+if(NOT _imgui_have OR NOT _imgui_core MATCHES "v${_imgui_have}")
+    message(FATAL_ERROR "extern/imgui is '${_imgui_core}', the installed imgui is '${_imgui_have}': they must be the same version")
+endif()
+
 target_link_libraries(
     ${PROJECT_NAME}
     PRIVATE
+        elerium_imgui
         spdlog::spdlog
         imgui::imgui
         nlohmann_json::nlohmann_json

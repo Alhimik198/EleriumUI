@@ -25,6 +25,7 @@
 #include "UI/OverlayRenderer.h"
 #include "UI/SettingsCenter.h"
 #include "UI/SetupWizard.h"
+#include "UI/UiItems.h"
 #include "Utils/FormUtils.h"
 
 // The windows, the crafting benches, the HUD and the settings for SPF's scripts (docs/SPF_BRIDGE.md).
@@ -354,6 +355,56 @@ namespace Elerium::API::SpfBridge
 				out["pointer"] = json{ { "x", Num(p.pos.x) }, { "y", Num(p.pos.y) }, { "held", p.held }, { "window", clean(p.root) }, { "child", p.window }, { "item", p.item }, { "active", p.active },
 					{ "text_field", p.textField }, { "popup", p.popup } };
 				return out;
+			});
+		}
+
+		// ------------------------------------------------------------------ ui
+
+		json Ui(const json& a_args, std::size_t a_room)
+		{
+			const auto window = FormUtils::ToLower(Text(a_args, "window").value_or(""));
+			const auto search = FormUtils::ToLower(Text(a_args, "search").value_or(""));
+			const bool texts = Flag(a_args, "texts").value_or(true);
+			const auto offset = static_cast<std::size_t>(Integer(a_args, "offset", 0, 0, 10000));
+			const auto limit = static_cast<std::size_t>(Integer(a_args, "limit", 200, 1, 500));
+			if (offset == 0) {  // the next pages go on with the same picture
+				OnMain([]() -> json {
+					if (!OverlayRenderer::GetSingleton()->IsInteractive()) Fail("window_closed", "no window of Elerium's is open");
+					UI::UiItems::GetSingleton()->Ask();
+					return {};
+				});
+				if (!WaitFor(2000ms, []() { return !UI::UiItems::GetSingleton()->Waiting(); }) && !OnMainThread()) Fail("timeout", "no frame was drawn in time");
+			}
+			return OnMain([=]() {
+				const auto*  ui = UI::UiItems::GetSingleton();
+				const auto   scr = ui->Screen();
+				const float  w = std::max(1.0f, scr.x), h = std::max(1.0f, scr.y);
+				const auto   round = [](float a_v) { return std::round(static_cast<double>(a_v) * 10000.0) / 10000.0; };
+				const auto   fits = [&](const std::string& a_window, const std::string& a_words) {
+					return (window.empty() || FormUtils::ToLower(a_window).find(window) != std::string::npos) && (search.empty() || FormUtils::ToLower(a_words).find(search) != std::string::npos);
+				};
+				std::vector<json> lines;
+				for (const auto& it : ui->Items()) {
+					if (!fits(it.window, it.label + " " + it.text)) continue;
+					json line{ { "item", it.id }, { "window", it.window }, { "label", it.label }, { "text", it.text }, { "x", round((it.rect.x + it.rect.z) * 0.5f / w) }, { "y", round((it.rect.y + it.rect.w) * 0.5f / h) },
+						{ "w", round((it.rect.z - it.rect.x) / w) }, { "h", round((it.rect.w - it.rect.y) / h) } };
+					if (it.disabled) line["disabled"] = true;
+					if (it.covered) line["covered"] = true;
+					if (it.checkable) line["checked"] = it.checked;
+					if (it.input) line["input"] = true;
+					lines.push_back(std::move(line));
+				}
+				for (const auto& t : ui->Texts()) {
+					if (texts && fits(t.window, t.text)) lines.push_back({ { "item", 0 }, { "window", t.window }, { "text", t.text }, { "x", round(t.pos.x / w) }, { "y", round(t.pos.y / h) } });
+				}
+				json        list = json::array();
+				std::size_t used = 1024, at = offset;
+				for (; at < lines.size() && list.size() < limit; ++at) {
+					used += Dump(lines[at]).size() + 1;
+					if (used > a_room && !list.empty()) break;
+					list.push_back(std::move(lines[at]));
+				}
+				return json{ { "screen", json::array({ Num(scr.x), Num(scr.y) }) }, { "total", lines.size() }, { "offset", offset }, { "next_offset", at < lines.size() ? json(at) : json(nullptr) }, { "items", std::move(list) } };
 			});
 		}
 
@@ -925,6 +976,8 @@ namespace Elerium::API::SpfBridge
 				R"({"open":"str?","section":"str?","tab":"str?","view":"str?","widget":"str?","preview":"bool?"})", &Page },
 			{ "pointer", "The mouse and keys for Elerium's own windows: move, click, double, right, middle, down, up, wheel, drag, read.",
 				R"({"action":"str?","x":"float?","y":"float?","to_x":"float?","to_y":"float?","amount":"int?","text":"str?","key":"str?","mods":"str?"})", &Pointer },
+			{ "ui", "Every element and text of Elerium's open windows, with its place.",
+				R"({"window":"str?","search":"str?","texts":"bool?","offset":"int?","limit":"int?"})", &Ui },
 			{ "widgets", "The widgets of the HUD preset: where they are, what they show, why one is not seen.", R"({"id":"str?"})", &Widgets },
 			{ "craft", "The workbench in use: what can be made and why not; make it.",
 				R"({"do":"str?","id":"int?","index":"int?","count":"int?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },

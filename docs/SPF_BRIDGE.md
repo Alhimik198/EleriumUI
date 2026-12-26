@@ -59,6 +59,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 |---|---|---|
 | `page` | `open?`, `section?`, `tab?`, `view?`, `widget?`, `preview?` | `window`, `page`, `tab`, `side_tabs`, `settings`, `view`, `widget`, `preview`, `covered` |
 | `pointer` | `action?`, `x?`, `y?`, `to_x?`, `to_y?`, `amount?`, `text?`, `key?`, `mods?` | the answer of `page`, `done`, `pointer` |
+| `ui` | `window?`, `search?`, `texts?`, `offset?`, `limit?` (1-500) | `screen`, `total`, `offset`, `next_offset`, `items` |
 | `widgets` | `id?` | `preset`, `drawn`, `why`, `screen` [w, h], `widgets` |
 | `craft` | `do?`, `id?`, `index?`, `count?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
@@ -90,6 +91,14 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 - `pointer`: `x`, `y`, `held`, `window`, `child`, `item` and `active` (ImGui's ids; 0 none), `text_field` (the keyboard is a text field's), `popup`. `done` false: still going on.
 - It stays where it was put, so that tooltips can be looked at, until the player moves the real mouse, the window closes, or 30 s pass. A button left `down`
   is let go then too. `Escape` and `Tab` do not close the windows from here (that is the game's input): `page` with `open: "closed"`.
+
+### ui
+
+- What Elerium's open windows hold: an element one can click (`item`, not 0) has `window`, `label` (ImGui's own, often empty for rows and cells), `text` (the words
+  drawn on it), its middle `x`, `y` and size `w`, `h` as shares of the screen, ready for `pointer`; and when it is so `disabled`, `covered` (another window over it),
+  `checked`, `input`. Words on no element have `item` 0 and the place they begin at; `texts: false` leaves them out.
+- Only what is seen is listed: scroll for the rest. A cell of the bag has a picture and no name: `move` the pointer there and ask again, its tooltip is listed too.
+- `window` and `search` keep the lines that contain them, in any case. `offset` above 0 goes on with the same picture.
 
 ### widgets
 

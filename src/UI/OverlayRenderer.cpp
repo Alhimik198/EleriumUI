@@ -10,6 +10,7 @@
 #include <imgui_internal.h>
 #include "UI/InventoryMenu.h"
 #include "UI/TweenWindow.h"
+#include "UI/UiItems.h"
 #include "HUD/ItemCapture.h"
 #include "UI/InventoryWindow.h"
 #include "API/EleriumApiServer.h"
@@ -617,6 +618,7 @@ namespace Elerium::UI
 
 	bool OverlayRenderer::DrivePointer(ImGuiIO& a_io, bool a_interactive, bool a_inventory)
 	{
+		UiItems::GetSingleton()->BeginFrame();
 		if (!pointer_.held) return false;
 		POINT real{};
 		const bool moved = pointerSteps_.empty() && ::GetForegroundWindow() == hwnd_ && ::GetCursorPos(&real) &&
@@ -661,6 +663,7 @@ namespace Elerium::UI
 
 	void OverlayRenderer::ReadPointer()
 	{
+		UiItems::GetSingleton()->EndFrame();
 		if (!pointer_.held) return;
 		const auto& g = *ImGui::GetCurrentContext();
 		pointer_.window = g.HoveredWindow ? g.HoveredWindow->Name : "";

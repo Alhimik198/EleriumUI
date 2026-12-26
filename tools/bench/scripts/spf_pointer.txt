@@ -17,3 +17,13 @@ shot dragged
 spf pointer {"x":2,"y":0}
 spf pointer {"action":"jump"}
 spf pointer {"key":"nokey"}
+spf page {"view":"world"}
+frames 3
+shot w0
+spf pointer {"action":"wheel","x":0.86,"y":0.5,"amount":-3}
+frames 16
+shot w1
+spf pointer {"action":"right","x":0.55,"y":0.608}
+frames 12
+spf pointer
+shot w2
