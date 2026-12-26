@@ -647,7 +647,7 @@ namespace Elerium::UI
 		box(Tr("Enchanting (trial)", "Зачарование (проба)"), &cfg.replaceEnchantingMenu,
 			Tr("The game enchants underneath, as with tempering. Off by default until it is tried in play.", "Зачаровывает сама игра под окном, как при заточке. Выключено, пока не проверено в игре."));
 		box(Tr("Ask again before crafting", "Переспрашивать перед созданием"), &cfg.confirmCrafting,
-			Tr("The game's own box after every craft, improvement and potion. Off: it is answered for you. Enchanting always asks.", "Окно самой игры после каждого создания, улучшения и зелья. Выкл: на него отвечается за вас. Зачарование спрашивает всегда."));
+			Tr("The game's own box after every craft, improvement and potion. Off: it is answered for you; enchanting and learning are asked in Elerium's window.", "Окно самой игры после каждого создания, улучшения и зелья. Выкл: на него отвечается за вас, а о зачаровании и изучении чар спрашивает окно Elerium."));
 		box(Tr("Leave benches to hand-crafting mods", "Уступать станки модам ручного крафта"), &cfg.yieldToHandcraftMods,
 			Tr("Hearthcooking (cooking pot, oven), Hearthbrew (alchemy lab), Hearthedging (grindstone): where one of them is installed, its bench keeps the vanilla menu and the mod's own scene.",
 				"Hearthcooking (котёл, печь), Hearthbrew (алхимический стол), Hearthedging (точильный круг): если такой мод установлен, его станок остаётся ванильным вместе со сценой мода."));

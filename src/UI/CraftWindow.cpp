@@ -58,7 +58,7 @@ namespace Elerium::UI
 	void CraftWindow::OnOpen()
 	{
 		order_.clear();
-		enchTab_ = 0;
+		enchTab_ = enchAsk_ = 0;
 		enchLearn_ = enchNameFor_ = -1;
 		enchSearch_.clear();
 		enchNaming_ = false;

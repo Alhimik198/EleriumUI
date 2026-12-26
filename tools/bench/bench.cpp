@@ -193,16 +193,18 @@ int main(int argc, char** argv)
 			for (const char* n : { "Стальной меч (отличный)", "Эбонитовый боевой топор", "Лук Фалкрита", "Кольчужный капюшон", "Серебряное кольцо с сапфиром и очень длинным названием" }) add(R::Kind::Item, n, i == 0, true);
 			for (const char* n : { "Огненный урон", "Захват души", "Поглощение здоровья", "Повышение запаса сил", "Сопротивление магии" }) add(R::Kind::Effect, n, i == 5, i < 8, 14, i == 6 ? 0.0f : 25.0f);
 			add(R::Kind::SoulGem, "Великий камень душ", true, true, 0, 0, "Великая"); add(R::Kind::SoulGem, "Малый камень душ", false, true, 0, 0, "Малая");
-			add(R::Kind::Learn, "Железный кинжал холода", false, true); add(R::Kind::Learn, "Сапоги мула", false, false);
+			add(R::Kind::Learn, "Железный кинжал холода", false, true); add(R::Kind::Learn, "Сапоги мула", false, false); s.rows[s.rows.size() - 2].teaches = "Урон холодом";
 			if (how == 1) { s.hasItem = s.hasGem = s.weapon = true; s.effects = 1; s.effectsAllowed = 2; s.resultName = "Стальной меч огня"; s.resultEffects = { "Огненный урон 14" }; s.resultValue = 612; s.charge = 3000; s.cost = 21; s.message = "Зачаровано: Железный кинжал"; }
 			Game::EnchantModel::GetSingleton()->Show(s);
-			for (int k = 0; k < 4; ++k) {
+			std::string n; float cx = -1, cy = -1; ss >> n >> cx >> cy;  // and a click there first
+			for (int k = 0; k < 8; ++k) {
+				if (cx >= 0) { io.AddMousePosEvent(cx, cy); if (k == 2 || k == 3) io.AddMouseButtonEvent(0, k == 2); }
 				D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp); const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
 				UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
 				ImGui::SetNextWindowPos({ 300, 120 }); ImGui::SetNextWindowSize({ 1240, 780 }); { const UI::SkinScope colours; ImGui::Begin("Bench"); UI::CraftWindow::GetSingleton()->RenderEnchant(); ImGui::End(); }
 				ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
 			}
-			std::string n; ss >> n; ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
+			ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
 			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0);
 		}
 		else if (op == "others") {  // hide an element of another mod; what is hidden

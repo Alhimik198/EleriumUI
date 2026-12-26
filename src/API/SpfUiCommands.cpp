@@ -688,7 +688,7 @@ namespace Elerium::API::SpfBridge
 				static constexpr const char* kKinds[] = { "item", "effect", "soul_gem", "learn" };
 				for (const auto& r : Game::EnchantModel::GetSingleton()->Snapshot()->rows) {
 					if (!fits(r.name, r.usable)) continue;
-					rows.push_back({ { "index", r.index }, { "category", kKinds[static_cast<int>(r.kind)] }, { "item_id", r.obj ? r.obj->GetFormID() : 0 }, { "name", r.name }, { "soul", r.soul }, { "chosen", r.chosen },
+					rows.push_back({ { "index", r.index }, { "category", kKinds[static_cast<int>(r.kind)] }, { "item_id", r.obj ? r.obj->GetFormID() : 0 }, { "name", r.name }, { "soul", r.soul }, { "teaches", r.teaches }, { "chosen", r.chosen },
 						{ "can_make", r.usable ? 1 : 0 }, { "why", OrNull(r.usable ? nullptr : r.kind == Game::EnchantRow::Kind::Learn ? "known" : "does_not_fit") }, { "power", Num(r.magnitude) }, { "power_max", Num(r.maxMagnitude) } });
 				}
 			}
@@ -725,6 +725,7 @@ namespace Elerium::API::SpfBridge
 			const auto id = static_cast<RE::FormID>(Integer(a_args, "id", 0, 0, std::numeric_limits<std::uint32_t>::max()));
 			const int  index = static_cast<int>(Integer(a_args, "index", -1, 0, 100000));
 			const int  count = static_cast<int>(Integer(a_args, "count", 1, 1, 99));
+			const bool agreed = Flag(a_args, "confirm").value_or(false);  // enchanting: the game's question answered
 
 			if (action == "list") {
 				return OnMain([=]() {
@@ -817,10 +818,10 @@ namespace Elerium::API::SpfBridge
 						const auto it = std::ranges::find(s->rows, index, &Game::EnchantRow::index);
 						if (it == s->rows.end() || it->kind != Game::EnchantRow::Kind::Learn) Fail("no_item", "with an index only an item to learn from is taken; the rest is chosen with do: \"choose\"");
 						if (!it->usable) Fail("not_available", "its enchantment is known already");
-						em->RequestChoose(index);
+						em->RequestChoose(index, agreed, it->name);
 					} else {
 						if (!s->Ready()) Fail("not_available", "choose an item, an enchantment and a soul gem first");
-						em->RequestEnchant();
+						em->RequestEnchant(agreed);
 					}
 				} else {
 					const auto& s = Game::AlchemyModel::GetSingleton()->Get();
@@ -1068,7 +1069,7 @@ namespace Elerium::API::SpfBridge
 				R"({"window":"str?","search":"str?","texts":"bool?","offset":"int?","limit":"int?"})", &Ui },
 			{ "widgets", "The widgets of the HUD preset: where they are, what they show, why one is not seen.", R"({"id":"str?"})", &Widgets },
 			{ "craft", "The workbench in use: what can be made and why not; make it.",
-				R"({"do":"str?","id":"int?","index":"int?","count":"int?","name":"str?","power":"float?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },
+				R"({"do":"str?","id":"int?","index":"int?","count":"int?","name":"str?","power":"float?","confirm":"bool?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },
 			{ "preset", "The HUD presets; switch to one.", R"({"set":"str?"})", &Preset },
 			{ "skin", "The skins of the windows, the Tab menu and the HUD; put one on.", R"({"windows":"str?","tab_menu":"str?","hud":"str?"})", &Skin },
 			{ "bundle", "The ready-made bundles; apply one.", R"({"set":"str?"})", &Bundle },

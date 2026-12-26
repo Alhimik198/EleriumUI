@@ -61,7 +61,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 | `pointer` | `action?`, `x?`, `y?`, `to_x?`, `to_y?`, `amount?`, `text?`, `key?`, `mods?` | the answer of `page`, `done`, `pointer` |
 | `ui` | `window?`, `search?`, `texts?`, `offset?`, `limit?` (1-500) | `screen`, `total`, `offset`, `next_offset`, `items` |
 | `widgets` | `id?` | `preset`, `drawn`, `why`, `screen` [w, h], `widgets` |
-| `craft` | `do?`, `id?`, `index?`, `count?`, `name?`, `power?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
+| `craft` | `do?`, `id?`, `index?`, `count?`, `name?`, `power?`, `confirm?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
 | `skin` | `windows?`, `tab_menu?` ("" = as the windows), `hud?` | `windows`, `tab_menu`, `hud`, `window_skins`, `hud_skins` |
 | `bundle` | `set?` (an id) | `last` (parts may have been changed since), `message`, `bundles` |
@@ -123,7 +123,8 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 - Enchanting (only with `inventory.replace_enchanting_menu` on): rows have `category` (`item`, `effect`, `soul_gem`, `learn`), `chosen`, `soul`, `power`,
   `power_max`. `choose` takes an `index` in or out (`power` with it: the effect's strength), or a `name` for the result; the answer has `ready`, `result`,
   `result_effects`, `charge`, `cost` (uses = charge / cost), `effects`, `effects_allowed`. `make` without an index enchants; with the index of a `learn` row
-  it learns from that item, which is **destroyed**. The game asks first in its own box (`covered`): nothing is done until that is answered.
+  it learns from that item (`teaches`), which is **destroyed**. The game asks first in its own box (`covered`): nothing is done until that is
+  answered. With `confirm: true` it is answered yes, for just that item; there is no way back.
 
 ### settings
 

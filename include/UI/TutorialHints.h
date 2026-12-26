@@ -11,7 +11,7 @@ namespace Elerium::UI::TutorialHints
 		None = 0,
 		Barter,
 		Favorites,
-		Crafting  // forge, cooking, smelter, tanning, tempering, alchemy
+		Crafting  // forge, cooking, smelter, tanning, tempering, alchemy, enchanting
 	};
 
 	void Install();              // kDataLoaded

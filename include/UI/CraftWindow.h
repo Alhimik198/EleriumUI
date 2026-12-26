@@ -41,6 +41,7 @@ namespace Elerium::UI
 		int             temperSel_{ -1 };
 		int             enchTab_{ 0 };        // 0 enchant, 1 learn
 		int             enchLearn_{ -1 };     // Learn: the row
+		int             enchAsk_{ 0 };        // the question under the button: 0 none, 1 enchant, 2 learn
 		std::string     enchSearch_;
 		std::string     enchName_;            // the name being typed
 		int             enchNameFor_{ -1 };

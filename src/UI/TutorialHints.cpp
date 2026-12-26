@@ -23,6 +23,7 @@ namespace Elerium::UI::TutorialHints
 				{ Id::kHelpBasicSmithingWeapon, Menu::Crafting },
 				{ Id::kHelpBasicSmithingArmor, Menu::Crafting },
 				{ Id::kHelpBasicAlchemy, Menu::Crafting },
+				{ Id::kHelpBasicEnchanting, Menu::Crafting },
 			};
 			auto* objects = RE::BGSDefaultObjectManager::GetSingleton();
 			if (!objects || !a_message) return Menu::None;

@@ -1,5 +1,6 @@
 #include "UI/CraftWindow.h"
 #include "CraftWindowInternal.h"
+#include "Core/Config.h"
 #include "Game/EnchantModel.h"
 #include "UI/Localization.h"
 #include "UI/Theme.h"
@@ -12,6 +13,17 @@ namespace Elerium::UI
 {
 	using namespace CraftDetail;
 	using Kind = Game::EnchantRow::Kind;
+
+	namespace
+	{
+		// {0} and {1} of a phrase; not std::vformat: a slip in a translation must not throw
+		std::string Fill(std::string a_text, const std::string& a_0, const std::string& a_1)
+		{
+			if (const auto i = a_text.find("{1}"); i != std::string::npos) a_text.replace(i, 3, a_1);
+			if (const auto i = a_text.find("{0}"); i != std::string::npos) a_text.replace(i, 3, a_0);
+			return a_text;
+		}
+	}
 
 	void CraftWindow::RenderEnchant()
 	{
@@ -30,7 +42,7 @@ namespace Elerium::UI
 		const auto tab = [&](int a_i, const char* a_label) {
 			const bool on = enchTab_ == a_i;
 			if (on) Theme::PushActiveButtonStyle();
-			if (ImGui::Button(a_label, ImVec2(130.0f * u, 0.0f))) enchTab_ = a_i;
+			if (ImGui::Button(a_label, ImVec2(130.0f * u, 0.0f))) enchTab_ = a_i, enchAsk_ = 0;
 			if (on) Theme::PopActiveButtonStyle();
 		};
 		tab(0, Tr("Enchant", "Зачаровать"));
@@ -81,6 +93,7 @@ namespace Elerium::UI
 				if (!sub.empty()) dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.85f, ImVec2(x, ty + line), Col(Theme::kMuted, 0.9f), sub.c_str());
 				dl->PopClipRect();
 				if (hit && can) {
+					enchAsk_ = 0;  // it was about something else
 					if (a_kind == Kind::Learn) enchLearn_ = r.index;
 					else em->RequestChoose(r.index);
 				}
@@ -121,6 +134,20 @@ namespace Elerium::UI
 			DrawIcon(dl, a_obj, ImVec2(ip.x + (w - big) * 0.5f + 8, ip.y + 8), ImVec2(ip.x + (w + big) * 0.5f - 8, ip.y + big - 8), false);
 			ImGui::Dummy(ImVec2(w, big + 4));
 		};
+		// asked here, not in a box of the game's over the hidden window - unless the player wants the game to ask
+		const bool gameAsks = Core::ConfigManager::GetSingleton()->Get().confirmCrafting;
+		const auto question = [&](const std::string& a_text, const char* a_yes) {
+			ImGui::Spacing();
+			ImGui::TextColored(Theme::kWarn, "%s", a_text.c_str());
+			const float half = (w - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+			Theme::PushActiveButtonStyle();
+			const bool yes = ImGui::Button(a_yes, ImVec2(half, 36));
+			Theme::PopActiveButtonStyle();
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("No", "Нет"), ImVec2(half, 36)) || yes) enchAsk_ = 0;
+			return yes;
+		};
+		if (s.busy) enchAsk_ = 0;
 		ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + w);
 		if (enchTab_ == 1) {
 			const auto* r = row([&](const Game::EnchantRow& x) { return x.kind == Kind::Learn && x.index == enchLearn_; });
@@ -129,10 +156,20 @@ namespace Elerium::UI
 			} else {
 				picture(r->obj);
 				ImGui::TextColored(kGold, "%s", r->name.c_str());
-				ImGui::TextColored(Theme::kWarn, "%s", Tr("The item is destroyed. The game asks first.", "Вещь будет уничтожена. Игра сначала спросит."));
-				ImGui::BeginDisabled(!r->usable || s.busy);
-				if (ImGui::Button(r->usable ? Tr("Learn and destroy", "Изучить и уничтожить") : Tr("Known already", "Уже известно"), ImVec2(-1, 36))) em->RequestChoose(r->index);
-				ImGui::EndDisabled();
+				if (!r->teaches.empty()) ImGui::TextColored(Theme::kMuted, "%s: %s", Tr("Enchantment", "Чары"), r->teaches.c_str());
+				if (enchAsk_ == 2 && r->usable) {
+					const std::string text = r->teaches.empty() ? std::format("{} \"{}\"?", Tr("Destroy the item and learn its enchantment:", "Уничтожить вещь и выучить её чары:"), r->name)
+					                                            : Fill(Tr("Destroy \"{0}\" and learn \"{1}\"?", "Уничтожить «{0}» и выучить «{1}»?"), r->name, r->teaches);
+					if (question(text, Tr("Destroy and learn", "Уничтожить и выучить"))) em->RequestChoose(r->index, true, r->name);
+				} else {
+					ImGui::TextColored(Theme::kWarn, "%s", Tr("The item will be destroyed.", "Вещь будет уничтожена."));
+					ImGui::BeginDisabled(!r->usable || s.busy);
+					if (ImGui::Button(r->usable ? Tr("Learn...", "Изучить...") : Tr("Known already", "Уже известно"), ImVec2(-1, 36))) {
+						if (gameAsks) em->RequestChoose(r->index);
+						else enchAsk_ = 2;
+					}
+					ImGui::EndDisabled();
+				}
 			}
 		} else {
 			const auto* item = row([](const Game::EnchantRow& x) { return x.kind == Kind::Item && x.chosen; });
@@ -180,12 +217,23 @@ namespace Elerium::UI
 			}
 			ImGui::Spacing();
 			const char* lacks = !s.hasItem ? Tr("Choose an item", "Выберите вещь") : s.effects == 0 ? Tr("Choose an enchantment", "Выберите чары") : !s.hasGem ? Tr("Choose a soul gem", "Выберите камень душ") : nullptr;
-			ImGui::BeginDisabled(lacks != nullptr || s.busy);
-			Theme::PushActiveButtonStyle();
-			if (ImGui::Button(lacks ? lacks : Tr("Enchant", "Зачаровать"), ImVec2(-1, 36))) em->RequestEnchant();
-			Theme::PopActiveButtonStyle();
-			ImGui::EndDisabled();
-			ImGui::TextColored(Theme::kMuted, "%s", Tr("The game asks before it enchants. Strength, charge, perks and experience are its own.", "Перед зачарованием игра спросит. Сила, заряд, перки и опыт - её собственные."));
+			if (lacks) enchAsk_ = 0;
+			if (enchAsk_ == 1) {
+				const auto* gem = row([](const Game::EnchantRow& x) { return x.kind == Kind::SoulGem && x.chosen; });
+				const std::string gemName = gem ? gem->name : std::string{};
+				const std::string& made = s.resultName;
+				if (question(Fill(Tr("Make \"{0}\"? This uses up: {1}.", "Создать «{0}»? Будет израсходовано: {1}."), made, gemName), Tr("Enchant", "Зачаровать"))) em->RequestEnchant(true);
+			} else {
+				ImGui::BeginDisabled(lacks != nullptr || s.busy);
+				Theme::PushActiveButtonStyle();
+				if (ImGui::Button(lacks ? lacks : Tr("Enchant...", "Зачаровать..."), ImVec2(-1, 36))) {
+					if (gameAsks) em->RequestEnchant();
+					else enchAsk_ = 1;
+				}
+				Theme::PopActiveButtonStyle();
+				ImGui::EndDisabled();
+			}
+			ImGui::TextColored(Theme::kMuted, "%s", Tr("Strength, charge, perks and experience are the game's own.", "Силу, заряд, перки и опыт считает сама игра."));
 		}
 		if (!s.message.empty()) {
 			ImGui::Spacing();

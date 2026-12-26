@@ -23,6 +23,7 @@ namespace Elerium::Game
 		RE::TESBoundObject* obj{ nullptr };
 		std::string         name;
 		std::string         soul;             // soul gems: what is in it
+		std::string         teaches;          // to learn: the enchantment it holds
 		bool                chosen{ false };
 		bool                usable{ true };   // it goes with what is chosen; to learn: not known yet
 		float               magnitude{ 0.0f }, maxMagnitude{ 0.0f };  // effects
@@ -68,10 +69,16 @@ namespace Elerium::Game
 		}
 
 		// queued to the main thread
-		void RequestChoose(int a_index);  // chosen or let go; of the Learn kind: the game asks, then destroys it
+		// chosen or let go; of the Learn kind: destroyed for its enchantment. The game asks before that and before it
+		// enchants; a_agreed: the player has said yes in our window, and that one question is answered for them.
+		// a_name: the item agreed to (another in its place by now: nothing is done)
+		void RequestChoose(int a_index, bool a_agreed = false, std::string a_name = {});
 		void RequestMagnitude(int a_index, float a_v);
 		void RequestName(std::string a_name);
-		void RequestEnchant();
+		void RequestEnchant(bool a_agreed = false);
+		// main thread, when the game's question comes (CraftConfirm): was just this agreed to? Taken once
+		bool TakeAgreed(bool a_learn);
+		bool StillAt(bool a_learn) const;  // the menu is still at what was agreed to
 
 	private:
 		enum class Pending
@@ -94,6 +101,8 @@ namespace Elerium::Game
 		Pending                                pending_{ Pending::None };
 		std::uint64_t                          pendingAt_{ 0 };
 		bool                                   asked_{ false };  // the game's question was on the screen
+		bool                                   agreed_{ false };
+		int                                    pendingIndex_{ -1 };
 		std::string                            pendingName_;
 		std::int32_t                           pendingCount_{ 0 };
 		RE::TESBoundObject*                    pendingObj_{ nullptr };

@@ -105,6 +105,7 @@ namespace Elerium::Game
 		benchName_ = sm->furniture ? FormUtils::GetDisplayName(sm->furniture) : std::string(UI::Tr("Enchanting", "Зачарование"));
 		message_.clear();
 		pending_ = Pending::None;
+		agreed_ = false;
 		active_ = true;
 		if (auto* mgr = RE::Inventory3DManager::GetSingleton()) mgr->UnloadInventoryItem();
 		Refresh(true);
@@ -119,6 +120,7 @@ namespace Elerium::Game
 	{
 		active_ = false;
 		pending_ = Pending::None;
+		agreed_ = false;
 		std::scoped_lock lk(mtx_);
 		shown_ = std::make_shared<const EnchantSnapshot>();
 	}
@@ -158,6 +160,9 @@ namespace Elerium::Game
 					r.obj = data->object;
 					const char* n = data->GetDisplayName();
 					r.name = n && *n ? n : FormUtils::GetDisplayName(data->object);
+					if (*kind == Kind::Learn) {
+						if (const auto* ench = data->GetEnchantment()) r.teaches = FormUtils::GetDisplayName(ench->data.baseEnchantment ? ench->data.baseEnchantment : ench);
+					}
 					if (*kind == Kind::SoulGem) r.soul = Soul(data->GetSoulLevel());
 					if (r.chosen && *kind == Kind::Item) s.weapon = data->object && data->object->IsWeapon();
 				}
@@ -220,6 +225,7 @@ namespace Elerium::Game
 		}
 		logger::info("[Enchant] result: {}", message_);
 		pending_ = Pending::None;
+		agreed_ = false;
 	}
 
 	// the vanilla menu shows what is chosen in 3D: taken out again, our page has its own pictures
@@ -229,22 +235,48 @@ namespace Elerium::Game
 		Refresh(true);
 	}
 
-	void EnchantModel::RequestChoose(int a_index)
+	bool EnchantModel::TakeAgreed(bool a_learn)
 	{
-		Core::QueueMainTask([this, a_index]() {
+		return std::exchange(agreed_, false) && StillAt(a_learn);
+	}
+
+	bool EnchantModel::StillAt(bool a_learn) const
+	{
+		if (!Active() || pending_ != (a_learn ? Pending::Learn : Pending::Enchant)) return false;
+		auto* sm = Menu();
+		if (!sm) return false;
+		if (!a_learn) return sm->selected.item.get() && sm->selected.item->data && sm->selected.item->data->object == pendingObj_;
+		// what the game destroys is the row under its cursor
+		if (pendingIndex_ < 0 || sm->highlightIndex != static_cast<std::uint32_t>(pendingIndex_) || sm->highlightIndex >= sm->listEntries.size()) return false;
+		auto*      e = sm->listEntries[sm->highlightIndex].get();
+		const auto kind = e ? KindOf(*e) : std::nullopt;
+		if (kind != Kind::Learn) return false;
+		const auto* data = static_cast<const Menu_t::ItemChangeEntry*>(e)->data;
+		return data && pendingObj_ && data->object == pendingObj_;
+	}
+
+	void EnchantModel::RequestChoose(int a_index, bool a_agreed, std::string a_name)
+	{
+		Core::QueueMainTask([this, a_index, a_agreed, agreedTo = std::move(a_name)]() {
 			auto* sm = Menu();
 			if (!Active() || Busy() || !sm || a_index < 0 || static_cast<std::uint32_t>(a_index) >= sm->listEntries.size()) return;
 			auto*      e = sm->listEntries[static_cast<std::uint32_t>(a_index)].get();
 			const auto kind = e ? KindOf(*e) : std::nullopt;
 			if (!kind || (*kind == Kind::Learn && !e->enabled)) return;
 			if (*kind == Kind::Learn) {
-				const auto* data = static_cast<const Menu_t::ItemChangeEntry*>(e)->data;
+				auto*       data = static_cast<const Menu_t::ItemChangeEntry*>(e)->data;
+				const char* n = data && data->object ? data->GetDisplayName() : nullptr;
+				if (a_agreed && agreedTo != (n ? n : "")) {
+					logger::warn("[Enchant] agreed to '{}', but '{}' is there now: nothing done.", agreedTo, n ? n : "");
+					return;
+				}
+				agreed_ = a_agreed;
+				pendingIndex_ = a_index;
 				pending_ = Pending::Learn;
 				pendingAt_ = ::GetTickCount64();
 				asked_ = false;
 				pendingObj_ = data ? data->object : nullptr;
 				pendingCount_ = CountOf(pendingObj_);
-				const char* n = data && data->object ? const_cast<RE::InventoryEntryData*>(data)->GetDisplayName() : nullptr;
 				pendingName_ = n ? n : "";
 				message_.clear();
 			}
@@ -287,12 +319,13 @@ namespace Elerium::Game
 		});
 	}
 
-	void EnchantModel::RequestEnchant()
+	void EnchantModel::RequestEnchant(bool a_agreed)
 	{
-		Core::QueueMainTask([this]() {
+		Core::QueueMainTask([this, a_agreed]() {
 			const auto s = Snapshot();
 			auto*      sm = Menu();
 			if (!Active() || Busy() || !sm || !s->Ready()) return;
+			agreed_ = a_agreed;
 			pending_ = Pending::Enchant;
 			pendingAt_ = ::GetTickCount64();
 			asked_ = false;

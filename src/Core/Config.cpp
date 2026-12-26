@@ -548,7 +548,7 @@ namespace Elerium::Core
 		   << "; alchemy in the Elerium window (the game mixes, as with tempering) - a trial, off by default\n"
 		   << "replace_alchemy_menu = " << (cfg.replaceAlchemyMenu ? "true" : "false") << "\n"
 		   << "; the game's own \"Do you want to create this item?\" after every craft, improvement and potion in Elerium's window\n"
-		   << "; (enchanting always asks)\n"
+		   << "; (off: enchanting and learning an enchantment are asked in Elerium's own window)\n"
 		   << "confirm_crafting = " << (cfg.confirmCrafting ? "true" : "false") << "\n"
 		   << "; enchanting in the Elerium window (the game enchants, as with tempering) - a trial, off by default\n"
 		   << "replace_enchanting_menu = " << (cfg.replaceEnchantingMenu ? "true" : "false") << "\n"

@@ -1,7 +1,10 @@
 frames 3
 enchant 1 chosen
-enchant 2 empty
+enchant 1 ask 1340 534
+enchant 1 no 1440 572
+enchant 1 tab 654 169
+enchant 1 row 500 245
+enchant 1 learn 1340 434
+enchant 1 other 500 295
 spf skin {"windows":"ParchmentInk"}
 enchant 1 light
-click 1220 31
-frames 4

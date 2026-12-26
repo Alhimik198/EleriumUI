@@ -24,7 +24,7 @@
 
 ### Changed
 - **The HUD's text has a dark edge** and reads on snow and sky (`[General] hud_text_outline`, 0 to 1, 0.7 by default; Settings > General). 0 leaves the widgets' own shadow as it was.
-- **No second question at the benches**: the game's "Do you want to create this item?" after every craft, improvement and potion is answered for you (`[Inventory] confirm_crafting = true` brings it back; Settings > Menus and looting). Enchanting always asks.
+- **No second question at the benches**: the game's "Do you want to create this item?" after every craft, improvement and potion is answered for you (`[Inventory] confirm_crafting = true` brings it back; Settings > Menus and looting). Enchanting and learning are asked in Elerium's own window, with the names of what is made, used up or destroyed.
 - **Crafting page**: groups and recipes that can be made come first, the first of them is chosen at once, and only the materials that are short are red (named first).
 - **"Hide all of them" leaves working menus alone**: scene menus (OStim), the choice of Better Third Person Selection, SkyParkour's prompt, menus with a cursor or a pause. They are marked (!) and can still be hidden one by one. Diagnostics tells of those hidden before, with a button that shows them.
 - **Diagnostics**: tells menus set to Elerium's from those really opened since the start; the report lists what is hidden by name and the six longest frames with their time and cause, and only DLLs among the plugins. Its files are read in the background.
@@ -38,6 +38,7 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- The game's first-time hint about enchanting lay over Elerium's window and the question under it, and stayed on the screen: closed, as at the other benches.
 - **Tempering said "not improved" of an item it had improved**, and pressed the game's button a second time while the game was still asking. It waits for the answer now, and tells the result by the materials used; an item improved out of a stack is found.
 - **What is hidden or moved of other mods' HUDs is yours, not the preset's**: it stays the same with every preset and bundle (`other_huds.json` in your folder; taken once from your presets).
 - **The game's own quest and skill announcements are hidden with SkyHUD and Norden UI** too: every clip of that block is hidden but the level meter.
