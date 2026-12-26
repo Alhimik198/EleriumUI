@@ -25,44 +25,47 @@ namespace Elerium::HUD
 		using BarPrimitives::ColWithAlpha;
 		using BarPrimitives::DrawShadowText;
 
-		bool EvaluateVisibilityCondition(
+		// why a widget does not want to be seen now; nullptr: it does
+		const char* HiddenBecause(
 			const HudWidgetConfig&            a_w,
 			const Game::HudTelemetrySnapshot& a_snap,
 			float                             a_pct,
 			bool                              a_hasBoss,
 			bool                              a_hasCompanions)
 		{
-			if (!a_snap.inGame || a_snap.interfaceHidden) return false;
-			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return false;
-			if (a_w.visibility.hideInMenus && a_snap.hideForMenu && !a_snap.isInDialogue) return false;
+			if (!a_snap.inGame) return "not_in_game";
+			if (a_snap.interfaceHidden) return "interface_hidden";
+			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return "dialogue";
+			if (a_w.visibility.hideInMenus && a_snap.hideForMenu && !a_snap.isInDialogue) return "menu";
 
 			if (a_w.visibility.conditions.enabled && !a_w.visibility.conditions.clauses.empty()) {
 				if (const auto it = a_snap.widgetConditions.find(a_w.id); it != a_snap.widgetConditions.end()) {
-					return it->second.passed;
+					return it->second.passed ? nullptr : "conditions";
 				}
 			}
 
+			const auto only = [](bool a_ok, const char* a_why) { return a_ok ? nullptr : a_why; };
 			switch (a_w.visibility.mode) {
-			case VisibilityMode::Always: return true;
-			case VisibilityMode::InCombat: return a_snap.isInCombat;
-			case VisibilityMode::WeaponDrawn: return a_snap.isWeaponDrawn || a_snap.isInCombat;
-			case VisibilityMode::Sneaking: return a_snap.isSneaking;
+			case VisibilityMode::Always: return nullptr;
+			case VisibilityMode::InCombat: return only(a_snap.isInCombat, "only_in_combat");
+			case VisibilityMode::WeaponDrawn: return only(a_snap.isWeaponDrawn || a_snap.isInCombat, "only_weapon_drawn");
+			case VisibilityMode::Sneaking: return only(a_snap.isSneaking, "only_sneaking");
 			case VisibilityMode::WhenDamaged:
-				if (a_w.kind == WidgetKind::ShoutCooldown) return a_snap.shoutRem > 0.05f;
-				return a_pct < 0.995f;
-			case VisibilityMode::HasTarget: return a_snap.targetValid;
-			case VisibilityMode::HasActiveEffects: return !a_snap.activeEffects.empty();
-			case VisibilityMode::InCombatOrDamaged: return a_snap.isInCombat || (a_pct < 0.995f);
-			case VisibilityMode::OutOfCombat: return !a_snap.isInCombat;
-			case VisibilityMode::BelowThreshold: return a_pct < a_w.visibility.thresholdPct;
-			case VisibilityMode::AboveThreshold: return a_pct > a_w.visibility.thresholdPct;
-			case VisibilityMode::Swimming: return a_snap.isSwimming;
-			case VisibilityMode::Underwater: return a_snap.isUnderwater;
-			case VisibilityMode::OnMount: return a_snap.isOnMount;
-			case VisibilityMode::HasBoss: return a_hasBoss;
-			case VisibilityMode::HasCompanions: return a_hasCompanions;
+				if (a_w.kind == WidgetKind::ShoutCooldown) return only(a_snap.shoutRem > 0.05f, "shout_ready");
+				return only(a_pct < 0.995f, "full");
+			case VisibilityMode::HasTarget: return only(a_snap.targetValid, "no_target");
+			case VisibilityMode::HasActiveEffects: return only(!a_snap.activeEffects.empty(), "no_effects");
+			case VisibilityMode::InCombatOrDamaged: return only(a_snap.isInCombat || a_pct < 0.995f, "full_and_no_combat");
+			case VisibilityMode::OutOfCombat: return only(!a_snap.isInCombat, "only_out_of_combat");
+			case VisibilityMode::BelowThreshold: return only(a_pct < a_w.visibility.thresholdPct, "above_threshold");
+			case VisibilityMode::AboveThreshold: return only(a_pct > a_w.visibility.thresholdPct, "below_threshold");
+			case VisibilityMode::Swimming: return only(a_snap.isSwimming, "only_swimming");
+			case VisibilityMode::Underwater: return only(a_snap.isUnderwater, "only_underwater");
+			case VisibilityMode::OnMount: return only(a_snap.isOnMount, "only_mounted");
+			case VisibilityMode::HasBoss: return only(a_hasBoss, "no_boss");
+			case VisibilityMode::HasCompanions: return only(a_hasCompanions, "no_companions");
 			}
-			return true;
+			return nullptr;
 		}
 
 		void DrawStealthWidget(
@@ -1018,6 +1021,11 @@ namespace Elerium::HUD
 			hitList_.reserve(pub->sortedIndices.size());
 		}
 
+		if (!showcase_) {
+			drawn_.clear();
+			drawnAt_ = std::chrono::steady_clock::now();
+			drawnScreen_ = a_displaySize;
+		}
 		for (const std::size_t idx : pub->sortedIndices) {
 			const auto& w = preset.widgets[idx];
 			if (!w.enabled) continue;
@@ -1188,13 +1196,16 @@ namespace Elerium::HUD
 
 			// Animate fade & phantom bar
 			auto& anim = animStates_[w.id];
-			bool  wantShow = preview || (!extHiddenByApi && !API::EleriumApiServer::GetSingleton()->IsWidgetHiddenByApi(w.id) &&
-                                       EvaluateVisibilityCondition(w, a_snap, pct, activeBoss.has_value(), !companions.empty()));
+			const char* hidden = preview ? nullptr
+			                     : extHiddenByApi ? (extState ? "hidden_by_plugin" : "plugin_offline")
+			                     : API::EleriumApiServer::GetSingleton()->IsWidgetHiddenByApi(w.id) ? "hidden_by_plugin"
+			                     : HiddenBecause(w, a_snap, pct, activeBoss.has_value(), !companions.empty());
 			// the target the boss bar already shows: one bar, not two
-			if (w.kind == WidgetKind::TargetBar && !a_editorOpen && !preview && activeBoss && activeBoss->formId == a_snap.targetFormId) wantShow = false;
+			if (w.kind == WidgetKind::TargetBar && !a_editorOpen && !preview && activeBoss && activeBoss->formId == a_snap.targetFormId) hidden = "shown_by_boss_bar";
 			if (!preview && a_editorOpen && w.id == selectedId) {
-				wantShow = true;
+				hidden = nullptr;
 			}
+			const bool  wantShow = hidden == nullptr;
 			const float targetAlpha = wantShow ? w.visibility.maxOpacity : w.visibility.minOpacity;
 			const float fadeRate = (targetAlpha > anim.currentAlpha) ? w.visibility.fadeInSpeed : w.visibility.fadeOutSpeed;
 			anim.currentAlpha += (targetAlpha - anim.currentAlpha) * std::min(1.0f, a_dt * fadeRate);
@@ -1213,6 +1224,22 @@ namespace Elerium::HUD
 			const float drawAlpha = std::clamp(
 				a_editorOpen ? std::max(anim.currentAlpha, preview ? w.visibility.maxOpacity : 0.30f) : anim.currentAlpha,
 				0.0f, 1.0f);
+			if (!showcase_) {
+				auto& d = drawn_[w.id];
+				d.rect = wr;
+				d.alpha = drawAlpha;
+				d.hidden = hidden;
+				d.label = lBuf;
+				d.text = rBuf;
+				d.cur = curV;
+				d.max = maxV;
+				d.pct = pct;
+				d.sample = preview;
+				d.bar = w.kind == WidgetKind::HealthBar || w.kind == WidgetKind::MagickaBar || w.kind == WidgetKind::StaminaBar || w.kind == WidgetKind::ShoutCooldown ||
+				        w.kind == WidgetKind::TargetBar || w.kind == WidgetKind::BossBar || w.kind == WidgetKind::CustomGlobalBar || w.kind == WidgetKind::ActorValueBar ||
+				        w.kind == WidgetKind::SurvivalBar || w.kind == WidgetKind::WeaponChargeBar || w.kind == WidgetKind::OxygenBar || w.kind == WidgetKind::XpProgressBar ||
+				        w.kind == WidgetKind::ExternalPluginWidget;
+			}
 			if (drawAlpha <= 0.01f && !a_editorOpen) continue;
 
 			switch (w.kind) {

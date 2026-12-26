@@ -17,9 +17,6 @@ namespace Elerium::UI
 		void CancelKeyCaptures();
 		bool ShouldSuppressCanvasDrag() const noexcept { return suppressCanvasDrag_; }
 
-	private:
-		EditorWindow() = default;
-
 		// what the right panel shows
 		enum class View : int
 		{
@@ -28,6 +25,13 @@ namespace Elerium::UI
 			Elements,     // who draws what: Elerium, the game, nobody; other mods' HUDs
 			World         // bars over heads, damage numbers
 		};
+		View GetView() const noexcept { return view_; }
+		void SetView(View a_v) { view_ = a_v; listFollow_ = a_v == View::Widget; }
+		bool SettingsShown() const noexcept { return settingsOpen_; }
+		void ShowSettings(bool a_on) { settingsOpen_ = a_on; }
+
+	private:
+		EditorWindow() = default;
 
 		void RenderExternalFrames();
 		void RenderBar();

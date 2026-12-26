@@ -37,6 +37,20 @@ namespace Elerium::HUD
 		std::string                WidgetAt(ImVec2 a_p) const;
 		std::optional<std::string> TakeClick() { return std::exchange(clicked_, std::nullopt); }
 		bool IsDraggingOwn() const noexcept { return activeDrag_ != DragHandle::None; }
+		// what each enabled widget of the HUD drew last (main thread; not the wizard's sample)
+		struct Drawn
+		{
+			WidgetRect  rect{};
+			float       alpha{ 0.0f };
+			const char* hidden{ nullptr };  // why it does not want to be seen; null: it does
+			std::string label, text;        // a bar's words
+			bool        bar{ false };
+			float       cur{ 0.0f }, max{ 0.0f }, pct{ 0.0f };
+			bool        sample{ false };    // Studio's sample values
+		};
+		const std::unordered_map<std::string, Drawn>& LastDrawn() const noexcept { return drawn_; }
+		bool DrawnLately() const { return std::chrono::steady_clock::now() - drawnAt_ < std::chrono::milliseconds(500); }
+		ImVec2                                        DrawnScreen() const noexcept { return drawnScreen_; }
 		// the setup wizard shows a preset with sample values (as Studio's preview, without its frames) -
 		// its own copy, not the active one; null = off. Render thread only.
 		void SetShowcase(std::shared_ptr<const PublishedPreset> a_pub) noexcept { showcase_ = std::move(a_pub); }
@@ -69,6 +83,9 @@ namespace Elerium::HUD
 
 		std::unordered_map<std::string, WidgetAnimState> animStates_;
 		std::vector<RenderedBounds>                      hitList_;
+		std::unordered_map<std::string, Drawn>           drawn_;
+		std::chrono::steady_clock::time_point            drawnAt_{};
+		ImVec2                                           drawnScreen_{};
 		std::shared_ptr<const PublishedPreset>           showcase_;
 
 		// Canvas editor interaction state

@@ -150,10 +150,16 @@ namespace Elerium::Core
 		static std::filesystem::path GetIniPath();
 		std::vector<std::string>     IniNotes() const;  // lines of EleriumUI.ini not understood when it was read
 		std::string                  IniText() const { return Render(Get()); }
+		// every setting as the ini has it: "[section] key", value
+		std::vector<std::pair<std::string, std::string>> Settings() const;
+		// a value put into a_cfg (not into the settings) by such a name; false: not understood. a_exact false: it was
+		// out of range and taken at its edge
+		static bool Read(PluginConfig& a_cfg, const std::string& a_name, const std::string& a_value, bool& a_exact);
 
 	private:
 		ConfigManager() = default;
 		static std::string Render(const PluginConfig& cfg);
+		static void        Assign(PluginConfig& loaded, const std::string& section, const std::string& key, const std::string& val);
 		void SyncFastAtomicsLocked(const PluginConfig& a_cfg) noexcept;
 
 		mutable std::shared_mutex             mutex_;

@@ -2,6 +2,7 @@
 // script. It is linked from the .obj files of the last build, so it shows what the DLL would. What needs the
 // game itself (inventory, hiding, telemetry) is not reached. How to run: tools/bench/README.md
 #include <d3d11.h>
+#include "API/SpfCommands.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "HUD/HudLayoutEngine.h"
@@ -22,6 +23,7 @@
 #include "API/SpfBridge.h"
 #include "API/SpfPluginApi.h"
 #include "Utils/FormUtils.h"
+#include "Utils/ThreadLog.h"
 #include "Utils/UserFiles.h"
 #include "UI/InventoryLayout.h"
 #include <fstream>
@@ -161,6 +163,16 @@ int main(int argc, char** argv)
 				std::cout << "BOX|" << full.name << "|" << w.id << "|" << (int)w.kind << "|" << r.min.x << "|" << r.min.y << "|" << r.max.x << "|" << r.max.y
 				          << "|" << lo.x << "|" << lo.y << "|" << hi.x << "|" << hi.y << std::endl;
 			}
+		}
+		else if (op == "spf") {
+			std::string name, args; ss >> name; std::getline(ss >> std::ws, args);
+			Utils::MainThreadId().store(GetCurrentThreadId());
+			for (const auto& c : API::SpfBridge::UiCommands()) {
+				if (name != c.name) continue;
+				try { std::cout << "SPF " << line << "\n    " << API::SpfBridge::Dump(c.run(args.empty() ? nlohmann::json::object() : nlohmann::json::parse(args), 65536)).substr(0, 700) << "\n"; }
+				catch (const API::SpfBridge::Error& e) { std::cout << "SPF " << line << "\n    ERROR " << e.code << ": " << e.text << "\n"; }
+			}
+			frame();
 		}
 		else if (op == "undo") { eng->Undo(); frame(); }
 		else if (op == "flush") { eng->FlushPresetIfDirty(); }

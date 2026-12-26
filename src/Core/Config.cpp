@@ -114,6 +114,199 @@ namespace Elerium::Core
 		return std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "EleriumUI.ini";
 	}
 
+	// one line of the ini; what is not understood leaves the value as it is
+	void ConfigManager::Assign(PluginConfig& loaded, const std::string& section, const std::string& key, const std::string& val)
+	{
+		if (section == "hotkeys") {
+			if (key == "toggle_editor") {
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code && *code > 0) {
+					loaded.toggleEditorKey = static_cast<std::uint32_t>(*code);
+				}
+			} else if (key == "toggle_inventory") {
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
+					loaded.toggleInventoryKey = static_cast<std::uint32_t>(*code);
+				}
+			} else if (key == "vanilla_menus") {
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
+					loaded.vanillaMenusKey = static_cast<std::uint32_t>(*code);
+				}
+			} else if (key == "outfit_next" || key == "outfit_prev" || key == "weapon_next" || key == "weapon_prev") {
+				std::uint32_t k = 0;
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
+				(key == "outfit_next" ? loaded.outfitNextKey : key == "outfit_prev" ? loaded.outfitPrevKey : key == "weapon_next" ? loaded.weaponNextKey : loaded.weaponPrevKey) = k;
+			} else if ((key.starts_with("outfit_") || key.starts_with("weapon_")) && key.size() <= 9 && std::isdigit(static_cast<unsigned char>(key[7]))) {
+				// outfit_1..outfit_5, weapon_1..weapon_10
+				const int n = std::atoi(key.c_str() + 7);
+				const int maxN = key[0] == 'o' ? 5 : 10;
+				if (n >= 1 && n <= maxN) {
+					std::uint32_t k = 0;
+					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
+					if (key[0] == 'o') loaded.outfitKeys[static_cast<std::size_t>(n - 1)] = k;
+					else loaded.weaponKeys[static_cast<std::size_t>(n - 1)] = k;
+				}
+			} else if (key.starts_with("quick_") && key.size() <= 8) {
+				int n = 0;
+				for (char c : key.substr(6)) n = (c >= '0' && c <= '9') ? n * 10 + (c - '0') : -1000;
+				if (n >= 1 && n <= PluginConfig::kQuickSlots) {
+					std::uint32_t k = 0;
+					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
+					loaded.quickKeys[static_cast<std::size_t>(n - 1)] = k;
+				}
+			} else if (key == "toggle_hud") {
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
+					loaded.toggleHudKey = static_cast<std::uint32_t>(*code);
+				}
+			}
+		} else if (section == "general") {
+			if (key == "hud_enabled") loaded.hudEnabled = ParseBool(val, loaded.hudEnabled);
+			else if (key == "truehud_bridge_trial") loaded.trueHudBridge = ParseBool(val, loaded.trueHudBridge);
+			else if (key == "pause_in_editor") loaded.pauseInEditor = ParseBool(val, loaded.pauseInEditor);
+			else if (key == "ui_scale") TryParseFloatClamped(val, loaded.uiScale, 0.60f, 2.50f);
+			else if (key == "language") {
+				const auto low = FormUtils::ToLower(val);
+				// en, ru (built in) or the code of a Lang/<code>.json file
+				std::string code;
+				for (const char ch : low) {
+					if ((ch >= 'a' && ch <= 'z') || ch == '_' || ch == '-') code += ch;
+				}
+				loaded.language = code.empty() || code.size() > 12 ? "en" : code;
+			} else if (key == "icon_pack") {
+				loaded.iconPack = FormUtils::SanitizeFilename(val);
+			} else if (key == "studio_other_huds") {
+				loaded.studioOtherHuds = ParseBool(val, loaded.studioOtherHuds);
+			} else if (key == "active_bundle") {
+				loaded.activeBundle = FormUtils::SanitizeFilename(val);
+			} else if (key == "active_preset" && !val.empty()) {
+				loaded.activePreset = FormUtils::SanitizeFilename(val);
+			} else if (key == "ui_theme") {
+				loaded.uiTheme = FormUtils::ToLower(val) == "slate" ? 1 : 0;
+			} else if (key == "hearth_skin_applied") {
+				loaded.hearthSkinApplied = ParseBool(val, loaded.hearthSkinApplied);
+			} else if (key == "setup_done") {
+				loaded.setupDone = ParseBool(val, loaded.setupDone);
+			} else if (key == "simple_mode") {
+				loaded.simpleMode = ParseBool(val, loaded.simpleMode);
+			} else if (key == "smf_language") {
+				loaded.smfRussian = FormUtils::ToLower(val) == "ru";
+			}
+		} else if (section == "editor") {
+			if (key == "snap_to_grid") loaded.snapToGrid = ParseBool(val, loaded.snapToGrid);
+			else if (key == "grid_size") TryParseFloatClamped(val, loaded.gridSize, 2.0f, 64.0f);
+			else if (key == "show_guides") loaded.showGuides = ParseBool(val, loaded.showGuides);
+			else if (key == "safe_zone_x") TryParseFloatClamped(val, loaded.safeZoneX, 0.0f, 0.35f);
+			else if (key == "safe_zone_y") TryParseFloatClamped(val, loaded.safeZoneY, 0.0f, 0.35f);
+		} else if (section == "window") {
+			if (key == "compact_bar") loaded.compactBar = ParseBool(val, loaded.compactBar);
+		} else if (section == "inventory") {
+			if (key == "enabled") loaded.inventoryEnabled = ParseBool(val, loaded.inventoryEnabled);
+			else if (key == "replace_vanilla_inventory") loaded.replaceVanillaInventory = ParseBool(val, loaded.replaceVanillaInventory);
+			else if (key == "icons_3d") loaded.inventory3DIcons = ParseBool(val, loaded.inventory3DIcons);
+			else if (key == "live_preview") loaded.inventoryLivePreview = ParseBool(val, loaded.inventoryLivePreview);
+			else if (key == "cell_size") TryParseFloatClamped(val, loaded.inventoryCellSize, 40.0f, 160.0f);
+			else if (key == "container_cell") TryParseFloatClamped(val, loaded.inventoryContainerCell, 0.0f, 160.0f);
+			else if (key == "magic_cell") TryParseFloatClamped(val, loaded.inventoryMagicCell, 0.0f, 160.0f);
+			else if (key == "quick_cell") TryParseFloatClamped(val, loaded.inventoryQuickCell, 0.0f, 160.0f);
+			else if (key == "doll_cell_scale") TryParseFloatClamped(val, loaded.inventoryDollCell, 0.6f, 1.0f);
+			else if (key == "icon_resolution") {
+				float f = static_cast<float>(loaded.inventoryIconSize);
+				TryParseFloatClamped(val, f, 48.0f, 256.0f);
+				loaded.inventoryIconSize = static_cast<int>(f);
+			} else if (key == "icon_renderer") loaded.inventoryIconNative = FormUtils::ToLower(val) != "engine";
+			else if (key == "icons_background") loaded.inventoryIconPrewarm = ParseBool(val, loaded.inventoryIconPrewarm);
+			else if (key == "icon_normalize") loaded.inventoryIconNormalize = ParseBool(val, loaded.inventoryIconNormalize);
+			else if (key == "icon_brightness") TryParseFloatClamped(val, loaded.inventoryIconBrightness, 0.05f, 0.8f);
+			else if (key == "panel_side") loaded.inventoryPanelSide = std::clamp(std::atoi(val.c_str()), 0, 2);
+			else if (key == "bag_layout") loaded.inventoryBagLayout = std::clamp(std::atoi(val.c_str()), 0, 2);
+			else if (key == "bag_list") loaded.inventoryBagList = ParseBool(val, loaded.inventoryBagList);
+			else if (key == "container_list") loaded.inventoryContainerList = ParseBool(val, loaded.inventoryContainerList);
+			else if (key == "trade_list") loaded.inventoryTradeList = ParseBool(val, loaded.inventoryTradeList);
+			else if (key == "magic_list") loaded.inventoryMagicList = ParseBool(val, loaded.inventoryMagicList);
+			else if (key == "list_sort") loaded.inventoryListSort = val.empty() ? -1 : std::clamp(std::atoi(val.c_str()), -1, 5);  // empty: as the grid
+			else if (key == "list_sort_descending") loaded.inventoryListSortDesc = ParseBool(val, loaded.inventoryListSortDesc);
+			else if (key == "layout") loaded.inventoryLayout = val.empty() ? std::string{} : FormUtils::SanitizeFilename(val);
+			else if (key == "menu_skin" && !val.empty()) loaded.menuSkin = FormUtils::SanitizeFilename(val);
+			else if (key == "tween_skin") loaded.tweenSkin = val.empty() ? std::string{} : FormUtils::SanitizeFilename(val);
+			else if (key == "panel_height") TryParseFloatClamped(val, loaded.inventoryPanelHeight, 0.6f, 1.0f);
+			else if (key == "panel_width") TryParseFloatClamped(val, loaded.inventoryPanelWidth, 0.7f, 1.4f);
+			else if (key == "side_pane_width") TryParseFloatClamped(val, loaded.inventorySidePane, 0.18f, 0.40f);
+			else if (key == "panel_opacity") TryParseFloatClamped(val, loaded.inventoryPanelOpacity, 0.3f, 1.0f);
+			else if (key == "font_scale") TryParseFloatClamped(val, loaded.inventoryFontScale, 0.8f, 1.3f);
+			else if (key == "dim_around_panel") TryParseFloatClamped(val, loaded.inventoryWorldDimAround, 0.0f, 1.0f);
+			else if (key == "show_new_items") loaded.inventoryShowNew = ParseBool(val, loaded.inventoryShowNew);
+			else if (key == "sort") {
+				float f = static_cast<float>(loaded.inventorySort);
+				TryParseFloatClamped(val, f, 0.0f, 6.0f);
+				loaded.inventorySort = static_cast<int>(f);
+			} else if (key == "sort_descending") loaded.inventorySortDesc = ParseBool(val, loaded.inventorySortDesc);
+			else if (key == "show_character") loaded.inventoryShowCharacter = ParseBool(val, loaded.inventoryShowCharacter);
+			else if (key == "show_equipped_in_bag") loaded.inventoryShowWornInBag = ParseBool(val, loaded.inventoryShowWornInBag);
+			else if (key == "animate_character") loaded.inventoryAnimateCharacter = ParseBool(val, loaded.inventoryAnimateCharacter);
+			else if (key == "refresh_model_on_equip") loaded.inventoryRefreshModel = ParseBool(val, loaded.inventoryRefreshModel);
+			else if (key == "world_dim") TryParseFloatClamped(val, loaded.inventoryWorldDim, 0.0f, 1.0f);
+			else if (key == "character_light") TryParseFloatClamped(val, loaded.inventoryCharLight, 0.0f, 3.0f);
+			else if (key == "character_light_only_dark") loaded.inventoryCharLightAuto = ParseBool(val, loaded.inventoryCharLightAuto);
+			else if (key == "replace_container_menu") loaded.replaceContainerMenu = ParseBool(val, loaded.replaceContainerMenu);
+			else if (key == "replace_barter_menu") loaded.replaceBarterMenu = ParseBool(val, loaded.replaceBarterMenu);
+			else if (key == "replace_magic_menu") loaded.replaceMagicMenu = ParseBool(val, loaded.replaceMagicMenu);
+			else if (key == "replace_favorites_menu") loaded.replaceFavoritesMenu = ParseBool(val, loaded.replaceFavoritesMenu);
+			else if (key == "replace_alchemy_menu") loaded.replaceAlchemyMenu = ParseBool(val, loaded.replaceAlchemyMenu);
+			else if (key == "replace_follower_menu") loaded.replaceFollowerMenu = ParseBool(val, loaded.replaceFollowerMenu);
+			else if (key == "replace_sleep_wait_menu") loaded.replaceSleepWaitMenu = ParseBool(val, loaded.replaceSleepWaitMenu);
+			else if (key == "replace_gift_menu") loaded.replaceGiftMenu = ParseBool(val, loaded.replaceGiftMenu);
+			else if (key == "replace_tween_menu") loaded.replaceTweenMenu = ParseBool(val, loaded.replaceTweenMenu);
+			else if (key == "barter_deal_mode") loaded.barterDealMode = ParseBool(val, loaded.barterDealMode);
+			else if (key == "replace_crafting_menu") loaded.replaceCraftingMenu = ParseBool(val, loaded.replaceCraftingMenu);
+			else if (key == "replace_pickpocket_menu") loaded.replacePickpocketMenu = ParseBool(val, loaded.replacePickpocketMenu);
+			else if (key == "quick_slots_hold_items") loaded.quickSlotsHoldItems = ParseBool(val, loaded.quickSlotsHoldItems);
+			else if (key == "replace_tempering_menu") loaded.replaceTemperingMenu = ParseBool(val, loaded.replaceTemperingMenu);
+			else if (key == "yield_to_handcraft_mods") loaded.yieldToHandcraftMods = ParseBool(val, loaded.yieldToHandcraftMods);
+		} else if (section == "loot") {
+			if (key == "mode") {
+				const auto low = FormUtils::ToLower(val);
+				if (low == "off" || low == "0") loaded.lootMode = 0;
+				else if (low == "disable_quickloot" || low == "1") loaded.lootMode = 1;
+				else if (low == "elerium" || low == "2") loaded.lootMode = 2;
+				else if (low == "window" || low == "3") loaded.lootMode = 3;
+			} else if (key == "split_window") {
+				loaded.lootSplitWindow = ParseBool(val, loaded.lootSplitWindow);
+			} else if (key == "max_rows") {
+				float f = static_cast<float>(loaded.lootMaxRows);
+				TryParseFloatClamped(val, f, 3.0f, 20.0f);
+				loaded.lootMaxRows = static_cast<int>(f);
+			} else if (key == "key_take" || key == "key_take_all" || key == "key_open") {
+				std::uint32_t k = 0;
+				if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code && *code > 0) k = static_cast<std::uint32_t>(*code);
+				(key == "key_take" ? loaded.lootKeyTake : key == "key_take_all" ? loaded.lootKeyTakeAll : loaded.lootKeyOpen) = k;
+			}
+		}
+	}
+
+	std::vector<std::pair<std::string, std::string>> ConfigManager::Settings() const { return ReadIniLines(IniText()); }
+
+	bool ConfigManager::Read(PluginConfig& a_cfg, const std::string& a_name, const std::string& a_value, bool& a_exact)
+	{
+		const auto close = a_name.find("] ");
+		if (!a_name.starts_with('[') || close == std::string::npos) return false;
+		auto valueOf = [&](const PluginConfig& c) {
+			const auto lines = ReadIniLines(Render(c));
+			const auto it = std::ranges::find(lines, a_name, &std::pair<std::string, std::string>::first);
+			return it == lines.end() ? std::string{} : it->second;
+		};
+		const bool isKey = a_name.starts_with("[hotkeys]") || a_name.starts_with("[loot] key_");
+		const auto before = valueOf(a_cfg);
+		auto       next = a_cfg;
+		Assign(next, a_name.substr(1, close - 1), a_name.substr(close + 2), a_value);
+		const auto after = valueOf(next);
+		a_exact = SameValue(a_value, after, isKey) || (a_value.empty() && after.empty());
+		// a number out of its range is taken at the edge of it; words nobody knows are not taken
+		const auto number = FormUtils::Trim(a_value);
+		double     d = 0.0;
+		const bool isNumber = !number.empty() && std::from_chars(number.data(), number.data() + number.size(), d).ptr == number.data() + number.size();
+		if (!a_exact && (isKey || (after == before && !isNumber))) return false;
+		a_cfg = std::move(next);
+		return true;
+	}
+
 	void ConfigManager::Load()
 	{
 		const auto path = GetIniPath();
@@ -166,168 +359,7 @@ namespace Elerium::Core
 			const auto key = FormUtils::ToLower(FormUtils::Trim(std::string_view(trimmed).substr(0, eq)));
 			const auto val = FormUtils::Trim(std::string_view(trimmed).substr(eq + 1));
 
-			if (section == "hotkeys") {
-				if (key == "toggle_editor") {
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code && *code > 0) {
-						loaded.toggleEditorKey = static_cast<std::uint32_t>(*code);
-					}
-				} else if (key == "toggle_inventory") {
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
-						loaded.toggleInventoryKey = static_cast<std::uint32_t>(*code);
-					}
-				} else if (key == "vanilla_menus") {
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
-						loaded.vanillaMenusKey = static_cast<std::uint32_t>(*code);
-					}
-				} else if (key == "outfit_next" || key == "outfit_prev" || key == "weapon_next" || key == "weapon_prev") {
-					std::uint32_t k = 0;
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
-					(key == "outfit_next" ? loaded.outfitNextKey : key == "outfit_prev" ? loaded.outfitPrevKey : key == "weapon_next" ? loaded.weaponNextKey : loaded.weaponPrevKey) = k;
-				} else if ((key.starts_with("outfit_") || key.starts_with("weapon_")) && key.size() <= 9 && std::isdigit(static_cast<unsigned char>(key[7]))) {
-					// outfit_1..outfit_5, weapon_1..weapon_10
-					const int n = std::atoi(key.c_str() + 7);
-					const int maxN = key[0] == 'o' ? 5 : 10;
-					if (n >= 1 && n <= maxN) {
-						std::uint32_t k = 0;
-						if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
-						if (key[0] == 'o') loaded.outfitKeys[static_cast<std::size_t>(n - 1)] = k;
-						else loaded.weaponKeys[static_cast<std::size_t>(n - 1)] = k;
-					}
-				} else if (key.starts_with("quick_") && key.size() <= 8) {
-					int n = 0;
-					for (char c : key.substr(6)) n = (c >= '0' && c <= '9') ? n * 10 + (c - '0') : -1000;
-					if (n >= 1 && n <= PluginConfig::kQuickSlots) {
-						std::uint32_t k = 0;
-						if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) k = static_cast<std::uint32_t>(*code);
-						loaded.quickKeys[static_cast<std::size_t>(n - 1)] = k;
-					}
-				} else if (key == "toggle_hud") {
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code) {
-						loaded.toggleHudKey = static_cast<std::uint32_t>(*code);
-					}
-				}
-			} else if (section == "general") {
-				if (key == "hud_enabled") loaded.hudEnabled = ParseBool(val, loaded.hudEnabled);
-				else if (key == "truehud_bridge_trial") loaded.trueHudBridge = ParseBool(val, loaded.trueHudBridge);
-				else if (key == "pause_in_editor") loaded.pauseInEditor = ParseBool(val, loaded.pauseInEditor);
-				else if (key == "ui_scale") TryParseFloatClamped(val, loaded.uiScale, 0.60f, 2.50f);
-				else if (key == "language") {
-					const auto low = FormUtils::ToLower(val);
-					// en, ru (built in) or the code of a Lang/<code>.json file
-					std::string code;
-					for (const char ch : low) {
-						if ((ch >= 'a' && ch <= 'z') || ch == '_' || ch == '-') code += ch;
-					}
-					loaded.language = code.empty() || code.size() > 12 ? "en" : code;
-				} else if (key == "icon_pack") {
-					loaded.iconPack = FormUtils::SanitizeFilename(val);
-				} else if (key == "studio_other_huds") {
-					loaded.studioOtherHuds = ParseBool(val, loaded.studioOtherHuds);
-				} else if (key == "active_bundle") {
-					loaded.activeBundle = FormUtils::SanitizeFilename(val);
-				} else if (key == "active_preset" && !val.empty()) {
-					loaded.activePreset = FormUtils::SanitizeFilename(val);
-				} else if (key == "ui_theme") {
-					loaded.uiTheme = FormUtils::ToLower(val) == "slate" ? 1 : 0;
-				} else if (key == "hearth_skin_applied") {
-					loaded.hearthSkinApplied = ParseBool(val, loaded.hearthSkinApplied);
-				} else if (key == "setup_done") {
-					loaded.setupDone = ParseBool(val, loaded.setupDone);
-				} else if (key == "simple_mode") {
-					loaded.simpleMode = ParseBool(val, loaded.simpleMode);
-				} else if (key == "smf_language") {
-					loaded.smfRussian = FormUtils::ToLower(val) == "ru";
-				}
-			} else if (section == "editor") {
-				if (key == "snap_to_grid") loaded.snapToGrid = ParseBool(val, loaded.snapToGrid);
-				else if (key == "grid_size") TryParseFloatClamped(val, loaded.gridSize, 2.0f, 64.0f);
-				else if (key == "show_guides") loaded.showGuides = ParseBool(val, loaded.showGuides);
-				else if (key == "safe_zone_x") TryParseFloatClamped(val, loaded.safeZoneX, 0.0f, 0.35f);
-				else if (key == "safe_zone_y") TryParseFloatClamped(val, loaded.safeZoneY, 0.0f, 0.35f);
-			} else if (section == "window") {
-				if (key == "compact_bar") loaded.compactBar = ParseBool(val, loaded.compactBar);
-			} else if (section == "inventory") {
-				if (key == "enabled") loaded.inventoryEnabled = ParseBool(val, loaded.inventoryEnabled);
-				else if (key == "replace_vanilla_inventory") loaded.replaceVanillaInventory = ParseBool(val, loaded.replaceVanillaInventory);
-				else if (key == "icons_3d") loaded.inventory3DIcons = ParseBool(val, loaded.inventory3DIcons);
-				else if (key == "live_preview") loaded.inventoryLivePreview = ParseBool(val, loaded.inventoryLivePreview);
-				else if (key == "cell_size") TryParseFloatClamped(val, loaded.inventoryCellSize, 40.0f, 160.0f);
-				else if (key == "container_cell") TryParseFloatClamped(val, loaded.inventoryContainerCell, 0.0f, 160.0f);
-				else if (key == "magic_cell") TryParseFloatClamped(val, loaded.inventoryMagicCell, 0.0f, 160.0f);
-				else if (key == "quick_cell") TryParseFloatClamped(val, loaded.inventoryQuickCell, 0.0f, 160.0f);
-				else if (key == "doll_cell_scale") TryParseFloatClamped(val, loaded.inventoryDollCell, 0.6f, 1.0f);
-				else if (key == "icon_resolution") {
-					float f = static_cast<float>(loaded.inventoryIconSize);
-					TryParseFloatClamped(val, f, 48.0f, 256.0f);
-					loaded.inventoryIconSize = static_cast<int>(f);
-				} else if (key == "icon_renderer") loaded.inventoryIconNative = FormUtils::ToLower(val) != "engine";
-				else if (key == "icons_background") loaded.inventoryIconPrewarm = ParseBool(val, loaded.inventoryIconPrewarm);
-				else if (key == "icon_normalize") loaded.inventoryIconNormalize = ParseBool(val, loaded.inventoryIconNormalize);
-				else if (key == "icon_brightness") TryParseFloatClamped(val, loaded.inventoryIconBrightness, 0.05f, 0.8f);
-				else if (key == "panel_side") loaded.inventoryPanelSide = std::clamp(std::atoi(val.c_str()), 0, 2);
-				else if (key == "bag_layout") loaded.inventoryBagLayout = std::clamp(std::atoi(val.c_str()), 0, 2);
-				else if (key == "bag_list") loaded.inventoryBagList = ParseBool(val, loaded.inventoryBagList);
-				else if (key == "container_list") loaded.inventoryContainerList = ParseBool(val, loaded.inventoryContainerList);
-				else if (key == "trade_list") loaded.inventoryTradeList = ParseBool(val, loaded.inventoryTradeList);
-				else if (key == "magic_list") loaded.inventoryMagicList = ParseBool(val, loaded.inventoryMagicList);
-				else if (key == "list_sort") loaded.inventoryListSort = val.empty() ? -1 : std::clamp(std::atoi(val.c_str()), -1, 5);  // empty: as the grid
-				else if (key == "list_sort_descending") loaded.inventoryListSortDesc = ParseBool(val, loaded.inventoryListSortDesc);
-				else if (key == "layout") loaded.inventoryLayout = val.empty() ? std::string{} : FormUtils::SanitizeFilename(val);
-				else if (key == "menu_skin" && !val.empty()) loaded.menuSkin = FormUtils::SanitizeFilename(val);
-				else if (key == "tween_skin") loaded.tweenSkin = val.empty() ? std::string{} : FormUtils::SanitizeFilename(val);
-				else if (key == "panel_height") TryParseFloatClamped(val, loaded.inventoryPanelHeight, 0.6f, 1.0f);
-				else if (key == "panel_width") TryParseFloatClamped(val, loaded.inventoryPanelWidth, 0.7f, 1.4f);
-				else if (key == "side_pane_width") TryParseFloatClamped(val, loaded.inventorySidePane, 0.18f, 0.40f);
-				else if (key == "panel_opacity") TryParseFloatClamped(val, loaded.inventoryPanelOpacity, 0.3f, 1.0f);
-				else if (key == "font_scale") TryParseFloatClamped(val, loaded.inventoryFontScale, 0.8f, 1.3f);
-				else if (key == "dim_around_panel") TryParseFloatClamped(val, loaded.inventoryWorldDimAround, 0.0f, 1.0f);
-				else if (key == "show_new_items") loaded.inventoryShowNew = ParseBool(val, loaded.inventoryShowNew);
-				else if (key == "sort") {
-					float f = static_cast<float>(loaded.inventorySort);
-					TryParseFloatClamped(val, f, 0.0f, 6.0f);
-					loaded.inventorySort = static_cast<int>(f);
-				} else if (key == "sort_descending") loaded.inventorySortDesc = ParseBool(val, loaded.inventorySortDesc);
-				else if (key == "show_character") loaded.inventoryShowCharacter = ParseBool(val, loaded.inventoryShowCharacter);
-				else if (key == "show_equipped_in_bag") loaded.inventoryShowWornInBag = ParseBool(val, loaded.inventoryShowWornInBag);
-				else if (key == "animate_character") loaded.inventoryAnimateCharacter = ParseBool(val, loaded.inventoryAnimateCharacter);
-				else if (key == "refresh_model_on_equip") loaded.inventoryRefreshModel = ParseBool(val, loaded.inventoryRefreshModel);
-				else if (key == "world_dim") TryParseFloatClamped(val, loaded.inventoryWorldDim, 0.0f, 1.0f);
-				else if (key == "character_light") TryParseFloatClamped(val, loaded.inventoryCharLight, 0.0f, 3.0f);
-				else if (key == "character_light_only_dark") loaded.inventoryCharLightAuto = ParseBool(val, loaded.inventoryCharLightAuto);
-				else if (key == "replace_container_menu") loaded.replaceContainerMenu = ParseBool(val, loaded.replaceContainerMenu);
-				else if (key == "replace_barter_menu") loaded.replaceBarterMenu = ParseBool(val, loaded.replaceBarterMenu);
-				else if (key == "replace_magic_menu") loaded.replaceMagicMenu = ParseBool(val, loaded.replaceMagicMenu);
-				else if (key == "replace_favorites_menu") loaded.replaceFavoritesMenu = ParseBool(val, loaded.replaceFavoritesMenu);
-				else if (key == "replace_alchemy_menu") loaded.replaceAlchemyMenu = ParseBool(val, loaded.replaceAlchemyMenu);
-				else if (key == "replace_follower_menu") loaded.replaceFollowerMenu = ParseBool(val, loaded.replaceFollowerMenu);
-				else if (key == "replace_sleep_wait_menu") loaded.replaceSleepWaitMenu = ParseBool(val, loaded.replaceSleepWaitMenu);
-				else if (key == "replace_gift_menu") loaded.replaceGiftMenu = ParseBool(val, loaded.replaceGiftMenu);
-				else if (key == "replace_tween_menu") loaded.replaceTweenMenu = ParseBool(val, loaded.replaceTweenMenu);
-				else if (key == "barter_deal_mode") loaded.barterDealMode = ParseBool(val, loaded.barterDealMode);
-				else if (key == "replace_crafting_menu") loaded.replaceCraftingMenu = ParseBool(val, loaded.replaceCraftingMenu);
-				else if (key == "replace_pickpocket_menu") loaded.replacePickpocketMenu = ParseBool(val, loaded.replacePickpocketMenu);
-				else if (key == "quick_slots_hold_items") loaded.quickSlotsHoldItems = ParseBool(val, loaded.quickSlotsHoldItems);
-				else if (key == "replace_tempering_menu") loaded.replaceTemperingMenu = ParseBool(val, loaded.replaceTemperingMenu);
-				else if (key == "yield_to_handcraft_mods") loaded.yieldToHandcraftMods = ParseBool(val, loaded.yieldToHandcraftMods);
-			} else if (section == "loot") {
-				if (key == "mode") {
-					const auto low = FormUtils::ToLower(val);
-					if (low == "off" || low == "0") loaded.lootMode = 0;
-					else if (low == "disable_quickloot" || low == "1") loaded.lootMode = 1;
-					else if (low == "elerium" || low == "2") loaded.lootMode = 2;
-					else if (low == "window" || low == "3") loaded.lootMode = 3;
-				} else if (key == "split_window") {
-					loaded.lootSplitWindow = ParseBool(val, loaded.lootSplitWindow);
-				} else if (key == "max_rows") {
-					float f = static_cast<float>(loaded.lootMaxRows);
-					TryParseFloatClamped(val, f, 3.0f, 20.0f);
-					loaded.lootMaxRows = static_cast<int>(f);
-				} else if (key == "key_take" || key == "key_take_all" || key == "key_open") {
-					std::uint32_t k = 0;
-					if (const auto code = Utils::KeyCodes::ParseKeyNameOrCode(val); code && *code > 0) k = static_cast<std::uint32_t>(*code);
-					(key == "key_take" ? loaded.lootKeyTake : key == "key_take_all" ? loaded.lootKeyTakeAll : loaded.lootKeyOpen) = k;
-				}
-			}
+			Assign(loaded, section, key, val);
 		}
 
 		auto notes = CompareIni(text, Render(loaded));

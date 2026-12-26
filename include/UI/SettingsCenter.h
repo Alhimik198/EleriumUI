@@ -28,6 +28,7 @@ namespace Elerium::UI
 		void RenderWindow(bool& a_open, ImVec2 a_pos, ImVec2 a_size);
 
 		void SetPage(SettingsPage a_p) { page_ = a_p; }
+		SettingsPage GetPage() const noexcept { return page_; }
 		void CancelKeyCapture();
 		// the simple mode's page; a_studio: as Studio's panel (what is not of the HUD left out)
 		void DrawSimple(bool a_studio);

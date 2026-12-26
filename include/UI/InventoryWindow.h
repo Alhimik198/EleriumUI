@@ -37,6 +37,13 @@ namespace Elerium::UI
 		// a hidden vanilla tempering / alchemy menu is under ours: only the crafting page may show
 		static bool BenchLocksPage();
 		Page GetPage() const noexcept { return page_; }
+		// for scripts (SPF), main thread: the bag's category, a tab of the side panels, the settings beside the window
+		Game::InvCategory Category() const noexcept { return category_; }
+		void              SetCategory(Game::InvCategory a_c) { category_ = a_c; }
+		std::vector<InvTab> ShownTabs() const;  // one a panel block
+		bool              ShowTab(InvTab a_t);  // false: this layout has no such tab now
+		bool              SettingsShown() const noexcept { return settingsPanel_; }
+		void              ShowSettings(bool a_on);
 		// several items selected (Esc clears them before it closes the window)
 		bool HasGroupSelection() const noexcept { return groupSelected_.load(std::memory_order_acquire); }
 		void RequestClearSelection() noexcept { clearSelReq_.store(true, std::memory_order_release); }

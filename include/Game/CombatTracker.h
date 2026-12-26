@@ -88,6 +88,17 @@ namespace Elerium::Game
 		std::optional<ImVec4> color;    // of the text; none: the widget's
 	};
 
+	// what was sent to the feed, for whoever looks into it later (SPF)
+	struct FeedLine
+	{
+		std::int64_t atMs{ 0 };  // steady clock
+		std::string  source;     // "pickup", "game", "plugin", "script"
+		std::string  text;
+		std::int32_t count{ 1 };
+		float        seconds{ 0.0f };
+		const char*  dropped{ nullptr };  // why it was not shown; null: it was
+	};
+
 	struct HitMarkerState
 	{
 		float remainingSec{ 0.0f };
@@ -135,6 +146,7 @@ namespace Elerium::Game
 		std::optional<WorldActorInfo>    GetActiveBossCopy() const;
 		std::vector<FloatingDamagePopup> GetPopupsCopy() const;
 		std::vector<LootNotification>    GetNotificationsCopy() const;
+		std::vector<FeedLine>            GetFeedLog() const;  // the newest last
 		HitMarkerState                   GetHitMarkerState() const noexcept;
 		bool                             HasBossFast() const noexcept { return hasBossFast_.load(std::memory_order_acquire); }
 		bool                             HasCompanionsFast() const noexcept { return hasCompanionsFast_.load(std::memory_order_acquire); }
@@ -193,6 +205,7 @@ namespace Elerium::Game
 			std::uint64_t tick{ 0 };
 		};
 
+		bool QueueLine(LootNotification a_line, const char* a_source, const char* a_dropped = nullptr);  // under pendingMutex_
 		void OnHealthDamageInternal(RE::Actor* a_target, RE::Actor* a_attacker, float a_damage);
 		DamageKind ClassifyDamage(RE::FormID a_targetId, RE::FormID a_attackerId, bool a_playerTarget, HUD::IconId& a_outIcon, bool& a_outCrit);
 
@@ -202,6 +215,7 @@ namespace Elerium::Game
 		mutable std::mutex             pendingMutex_;
 		std::vector<PendingDamageEvent> pendingDamages_;
 		std::vector<LootNotification>  pendingLoots_;
+		std::deque<FeedLine>           feedLog_;
 		std::array<RecentHitRecord, 16> recentHits_{};
 		std::vector<std::pair<std::int64_t, std::string>> recentGains_;  // (when, name): see PushGameMessage
 		std::size_t                    recentHitCursor_{ 0 };

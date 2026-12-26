@@ -50,6 +50,7 @@ namespace Elerium::Game
 		bool Attach();
 		void Detach();
 		void Refresh(bool a_force);
+		bool Busy() const noexcept { return pendingCount_ >= 0; }  // main thread: a "Create" not judged yet
 		bool Active() const noexcept { return active_.load(std::memory_order_acquire); }
 
 		// render thread: queued to the main thread

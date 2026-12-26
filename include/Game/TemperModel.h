@@ -54,6 +54,7 @@ namespace Elerium::Game
 		}
 		RE::ActorValue Skill() const noexcept { return skill_; }
 		bool           Armor() const noexcept { return armor_; }
+		bool           Busy() const noexcept { return pendingIndex_ >= 0; }  // game thread: an "Improve" not judged yet
 		std::string    LastMessage() const
 		{
 			std::scoped_lock lk(mtx_);

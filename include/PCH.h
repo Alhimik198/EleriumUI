@@ -24,6 +24,7 @@
 #include <atomic>
 #include <charconv>
 #include <chrono>
+#include <deque>
 #include <cmath>
 #include <cctype>
 #include <cstdint>
@@ -41,6 +42,7 @@
 #include <set>
 #include <shared_mutex>
 #include <source_location>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>

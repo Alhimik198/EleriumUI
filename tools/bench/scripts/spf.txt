@@ -1,0 +1,28 @@
+frames 5
+loot Слиток
+message Проверка
+spf page
+spf widgets {"id":"loot_feed"}
+spf widgets
+spf feed {"limit":5}
+spf scale {"set":1.25}
+spf scale {"set":9}
+spf settings {"name":"cell_size"}
+spf settings {"name":"inventory.cell_size","value":80}
+spf settings {"name":"cell_size","value":900}
+spf settings {"name":"cell_size","value":"abc"}
+spf settings {"name":"snap_to_grid","value":false}
+spf settings {"name":"snap_to_grid","value":"maybe"}
+spf settings {"name":"toggle_hud","value":"F9"}
+spf settings {"name":"toggle_hud","value":"nokey"}
+spf settings {"name":"language","value":"xx"}
+spf settings {"name":"nothing"}
+spf settings
+spf skin {"windows":"nosuch"}
+spf skin {"windows":"verdigrisdepths"}
+spf preset {"set":"CopperForge"}
+spf bundle {"set":"AstralOrrery"}
+spf page {"open":"nothing"}
+frames 5
+cfg
+shot spf

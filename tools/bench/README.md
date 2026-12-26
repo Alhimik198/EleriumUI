@@ -33,5 +33,6 @@ A script is one word a line:
 | `preload` | the lists read ahead, as at the game's start |
 | `loot ...`, `message ...` | a line in the feed: a thing picked up, a message of the game |
 | `notes`, `report` | made-up notes for Diagnostics; its report saved |
+| `spf name {json}` | a command of `docs/SPF_BRIDGE.md` (windows, HUD, settings), its answer printed; not those that need the game |
 | `cfg`, `info`, `stages` | the settings, the preset, the drawing's stages printed |
 | `sleep ms` | waits |

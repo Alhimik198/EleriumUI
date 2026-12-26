@@ -1,0 +1,834 @@
+#include "API/SpfCommands.h"
+
+#include "API/EleriumApiServer.h"
+#include "Core/Config.h"
+#include "Core/SessionManager.h"
+#include "Game/AlchemyModel.h"
+#include "Game/CombatTracker.h"
+#include "Game/CompassTracker.h"
+#include "Game/CraftModel.h"
+#include "Game/GameTelemetry.h"
+#include "Game/TemperModel.h"
+#include "HUD/HudCanvasRenderer.h"
+#include "HUD/HudLayoutEngine.h"
+#include "HUD/ItemCapture.h"
+#include "HUD/SkinManager.h"
+#include "UI/Bundles.h"
+#include "UI/EditorWindow.h"
+#include "UI/HotkeyManager.h"
+#include "UI/InventoryLayout.h"
+#include "UI/InventoryMenu.h"
+#include "UI/InventoryWindow.h"
+#include "UI/Localization.h"
+#include "UI/LootPanel.h"
+#include "UI/MenuSkin.h"
+#include "UI/OverlayRenderer.h"
+#include "UI/SettingsCenter.h"
+#include "UI/SetupWizard.h"
+#include "Utils/FormUtils.h"
+
+// The windows, the crafting benches, the HUD and the settings for SPF's scripts (docs/SPF_BRIDGE.md).
+// Everything runs on the main thread, which also draws while a game is played: the windows' state is
+// read and set between two frames.
+
+namespace Elerium::API::SpfBridge
+{
+	namespace
+	{
+		using UI::EditorWindow;
+		using UI::InventoryMenu;
+		using UI::InventoryWindow;
+		using UI::OverlayRenderer;
+		using UI::SettingsCenter;
+		using UI::SettingsPage;
+
+		std::optional<std::string> Text(const json& a_args, const char* a_name)
+		{
+			const auto it = a_args.find(a_name);
+			if (it == a_args.end() || it->is_null()) return std::nullopt;
+			if (!it->is_string()) Fail("bad_args", std::format("'{}' must be a string", a_name));
+			return it->get<std::string>();
+		}
+
+		template <class C>
+		std::string Joined(const C& a_names)
+		{
+			std::string out;
+			for (const auto& n : a_names) out += (out.empty() ? "" : ", ") + std::string(n);
+			return out;
+		}
+
+		// the name as the list has it, whatever its case
+		std::string OneOf(const std::vector<std::string>& a_list, const std::string& a_name, const char* a_what)
+		{
+			const auto it = std::ranges::find_if(a_list, [&](const std::string& n) { return FormUtils::IEquals(n, a_name); });
+			if (it == a_list.end()) Fail("no_such", std::format("there is no {} '{}'", a_what, a_name));
+			return *it;
+		}
+
+		// waits off the main thread until a_done says so (asked on the main thread); false: it did not come to that
+		bool WaitFor(std::chrono::milliseconds a_most, const std::function<bool()>& a_done)
+		{
+			if (OnMainThread()) return OnMain([&]() { return json(a_done()); }).get<bool>();
+			const auto end = std::chrono::steady_clock::now() + a_most;
+			for (;;) {
+				if (OnMain([a_done]() { return json(a_done()); }).get<bool>()) return true;
+				if (std::chrono::steady_clock::now() >= end) return false;
+				std::this_thread::sleep_for(50ms);
+			}
+		}
+
+		// ------------------------------------------------------------------ page
+
+		constexpr const char* kSections[] = { "general", "inventory", "menus", "look", "keys", "advanced", "diagnostics", "simple" };
+		static_assert(std::size(kSections) == static_cast<std::size_t>(SettingsPage::COUNT));
+		constexpr const char* kViews[] = { "presets", "widget", "elements", "world" };
+
+		template <std::size_t N>
+		int IndexOf(const char* const (&a_names)[N], const std::string& a_name, const char* a_what)
+		{
+			for (std::size_t i = 0; i < N; ++i) {
+				if (FormUtils::IEquals(a_names[i], a_name)) return static_cast<int>(i);
+			}
+			Fail("bad_args", std::format("'{}' must be one of: {}", a_what, Joined(a_names)));
+		}
+
+		bool StudioOpen() { return OverlayRenderer::GetSingleton()->IsEditorOpen(); }
+
+		json PageState()
+		{
+			const bool studio = StudioOpen(), wizard = OverlayRenderer::GetSingleton()->IsSetupOpen(), open = InventoryMenu::IsOpen();
+			auto*      win = InventoryWindow::GetSingleton();
+			auto*      ed = EditorWindow::GetSingleton();
+			auto*      engine = HUD::HudLayoutEngine::GetSingleton();
+			const bool settings = studio ? ed->SettingsShown() : open && win->SettingsShown();
+			json       out{
+				{ "window", wizard ? "wizard" : studio ? "studio" : open ? "inventory" : "closed" },
+				{ "page", PageName() },
+				{ "tab", nullptr },
+				{ "side_tabs", json::array() },
+				{ "settings", settings ? json(kSections[static_cast<int>(SettingsCenter::GetSingleton()->GetPage())]) : json(nullptr) },
+				{ "view", studio ? json(kViews[static_cast<int>(ed->GetView())]) : json(nullptr) },
+				{ "widget", studio ? json(engine->GetSelectedWidgetId()) : json(nullptr) },
+				{ "preview", studio && engine->IsPreviewMode() },
+				{ "covered", open && InventoryMenu::OtherMenuOnTop() }
+			};
+			if (open && win->GetPage() <= InventoryWindow::Page::Magic) {
+				out["tab"] = win->Category() == Game::InvCategory::All ? "all" : CategoryKey(win->Category());
+				for (const auto t : win->ShownTabs()) out["side_tabs"].push_back(UI::InventoryLayouts::TabKey(t));
+			}
+			return out;
+		}
+
+		void CloseAll()
+		{
+			if (StudioOpen()) Core::SessionManager::GetSingleton()->CloseEditor();
+			if (InventoryMenu::IsOpen()) InventoryMenu::RequestClose();
+		}
+
+		void SetTab(const std::string& a_tab)
+		{
+			auto* win = InventoryWindow::GetSingleton();
+			if (!InventoryMenu::IsOpen()) Fail("window_closed", "Elerium's window is not open");
+			for (int i = 0; i < static_cast<int>(Game::InvCategory::COUNT); ++i) {
+				const auto c = static_cast<Game::InvCategory>(i);
+				if (a_tab != (c == Game::InvCategory::All ? "all" : CategoryKey(c))) continue;
+				if (win->GetPage() > InventoryWindow::Page::Magic) Fail("wrong_mode", "this page has no bag");
+				win->SetCategory(c);
+				return;
+			}
+			for (int i = 0; i < static_cast<int>(UI::InvTab::COUNT); ++i) {
+				const auto t = static_cast<UI::InvTab>(i);
+				if (a_tab != UI::InventoryLayouts::TabKey(t)) continue;
+				if (win->GetPage() > InventoryWindow::Page::Magic || !win->ShowTab(t)) Fail("not_available", std::format("the window has no tab '{}' now", a_tab));
+				return;
+			}
+			Fail("bad_args", std::format("no such tab '{}'", a_tab));
+		}
+
+		json Page(const json& a_args, std::size_t)
+		{
+			const auto open = Text(a_args, "open");
+			const auto section = Text(a_args, "section"), tab = Text(a_args, "tab"), view = Text(a_args, "view"), widget = Text(a_args, "widget");
+			const auto preview = Flag(a_args, "preview");
+			const int  sectionAt = section ? IndexOf(kSections, *section, "section") : -1;
+			const int  viewAt = view ? IndexOf(kViews, *view, "view") : -1;
+			std::string want = open.value_or("");
+			int         settings = sectionAt;
+			if (want == "diagnostics") {
+				want = "settings";
+				settings = static_cast<int>(SettingsPage::Diagnostics);
+			}
+			static constexpr const char* kOpen[] = { "items", "magic", "craft", "favorites", "settings", "diagnostics", "studio", "wizard", "closed" };
+			if (open) (void)IndexOf(kOpen, want, "open");
+
+			if (want == "closed") {
+				OnMain([]() -> json {
+					CloseAll();
+					return {};
+				});
+				WaitOpen(false);
+			} else if (want == "items" || want == "magic" || want == "favorites") {
+				// first what is in the way: Studio, or the window on a page that cannot become this one
+				const bool close = OnMain([want]() {
+					NeedGame();
+					if (OverlayRenderer::GetSingleton()->IsSetupOpen()) Fail("cannot_open", "the setup wizard is open");
+					if (StudioOpen()) Core::SessionManager::GetSingleton()->CloseEditor();
+					if (!InventoryMenu::IsOpen()) return json(false);
+					auto*      win = InventoryWindow::GetSingleton();
+					const auto now = win->GetPage();
+					if (want == PageName()) return json(false);
+					const bool light = now <= InventoryWindow::Page::Craft && want != "favorites" && !InventoryWindow::BenchLocksPage();
+					if (light) {
+						win->SetPage(want == "magic" ? InventoryWindow::Page::Magic : InventoryWindow::Page::Items);
+						return json(false);
+					}
+					InventoryMenu::RequestClose();
+					return json(true);
+				}).get<bool>();
+				if (close && OnMainThread()) return PageState();
+				if (close) WaitOpen(false);
+				WaitFor(1000ms, []() { return InventoryMenu::IsOpen() || InventoryMenu::CanOpenNow(); });
+				OnMain([want]() -> json {
+					if (InventoryMenu::IsOpen()) return {};
+					if (!InventoryMenu::CanOpenNow()) Fail("cannot_open", "another menu is open, or Elerium's inventory is switched off");
+					if (want == "magic") InventoryMenu::RequestOpenMagic();
+					else if (want == "favorites") InventoryMenu::RequestOpenFavorites();
+					else InventoryMenu::RequestOpen();
+					return {};
+				});
+				WaitOpen(true);
+			} else if (want == "craft") {
+				OnMain([]() -> json {
+					if (!InventoryMenu::IsOpen() || (!Game::CraftModel::GetSingleton()->HasBench() && !InventoryWindow::BenchLocksPage())) {
+						Fail("no_bench", "the crafting page opens when a workbench is used");
+					}
+					InventoryWindow::GetSingleton()->SetPage(InventoryWindow::Page::Craft);
+					return {};
+				});
+			} else if (want == "studio" || want == "wizard" || (want == "settings" && !OnMain([]() { return json(InventoryMenu::IsOpen()); }).get<bool>())) {
+				OnMain([]() -> json {
+					if (InventoryMenu::IsOpen()) InventoryMenu::RequestClose();
+					return {};
+				});
+				WaitOpen(false);
+				OnMain([want]() -> json {
+					if (InventoryMenu::IsOpen()) Fail("cannot_open", "Elerium's inventory did not close");
+					if (want == "wizard") {
+						if (StudioOpen()) Core::SessionManager::GetSingleton()->CloseEditor();
+						if (!OverlayRenderer::GetSingleton()->IsSetupOpen()) UI::SetupWizard::GetSingleton()->Open(false);
+						return {};
+					}
+					if (OverlayRenderer::GetSingleton()->IsSetupOpen()) Fail("cannot_open", "the setup wizard is open");
+					if (!StudioOpen()) Core::SessionManager::GetSingleton()->OpenEditor();
+					if (want == "studio") EditorWindow::GetSingleton()->ShowSettings(false);
+					return {};
+				});
+			}
+			return OnMain([=]() {
+				if (want == "settings" || settings >= 0) {
+					auto* center = SettingsCenter::GetSingleton();
+					if (StudioOpen()) EditorWindow::GetSingleton()->ShowSettings(true);
+					else if (InventoryMenu::IsOpen() && InventoryWindow::GetSingleton()->GetPage() <= InventoryWindow::Page::Craft) InventoryWindow::GetSingleton()->ShowSettings(true);
+					else Fail("window_closed", "the settings stand beside Studio or the inventory; ask with open: \"settings\"");
+					if (settings >= 0) center->SetPage(static_cast<SettingsPage>(settings));
+				} else if (InventoryMenu::IsOpen() && open) {
+					InventoryWindow::GetSingleton()->ShowSettings(false);
+				}
+				if (viewAt >= 0 || widget || preview) {
+					if (!StudioOpen()) Fail("window_closed", "'view', 'widget' and 'preview' are Studio's");
+					auto* engine = HUD::HudLayoutEngine::GetSingleton();
+					if (widget) {
+						const auto p = engine->GetPresetCopy();
+						if (std::ranges::find(p.widgets, *widget, &HUD::HudWidgetConfig::id) == p.widgets.end()) Fail("no_such", std::format("there is no widget '{}'", *widget));
+						engine->SetSelectedWidgetId(*widget);
+						EditorWindow::GetSingleton()->SetView(EditorWindow::View::Widget);
+					}
+					if (viewAt >= 0) EditorWindow::GetSingleton()->SetView(static_cast<EditorWindow::View>(viewAt));
+					if (preview) engine->SetPreviewMode(*preview);
+				}
+				if (tab) SetTab(*tab);
+				return PageState();
+			});
+		}
+
+		// ------------------------------------------------------------------ widgets
+
+		json RectJson(const HUD::WidgetRect& a_r)
+		{
+			return json::array({ Num(a_r.min.x), Num(a_r.min.y), Num(a_r.max.x - a_r.min.x), Num(a_r.max.y - a_r.min.y) });
+		}
+
+		// what a widget that is no bar shows
+		json Content(HUD::WidgetKind a_kind, const Game::HudTelemetrySnapshot& a_s)
+		{
+			using K = HUD::WidgetKind;
+			json out = json::object();
+			switch (a_kind) {
+			case K::CompassStrip: {
+				const auto c = Game::CompassTracker::GetSingleton()->GetSnapshotCopy();
+				out["heading"] = Num(c.headingDeg);
+				out["location"] = a_s.locationName;
+				out["focus"] = c.hasFocus ? json(c.focusedTitle) : json(nullptr);
+				out["markers"] = json::array();
+				for (const auto& m : c.markers) {
+					if (out["markers"].size() < 20) out["markers"].push_back({ { "label", m.label }, { "kind", static_cast<int>(m.kind) }, { "angle", Num(m.relAngleDeg) }, { "meters", Num(m.distanceMeters) } });
+				}
+				break;
+			}
+			case K::StealthIndicator:
+				out["sneaking"] = a_s.isSneaking;
+				out["detection"] = Num(a_s.stealthLevel);
+				break;
+			case K::ActiveEffectsList:
+				out["effects"] = json::array();
+				for (const auto& e : a_s.activeEffects) out["effects"].push_back({ { "name", e.name }, { "left", Num(e.remainingSec) }, { "harmful", e.isDetrimental } });
+				break;
+			case K::EquipmentSummary:
+			case K::EquipSlotWidget:
+				out["left"] = a_s.leftHandName;
+				out["right"] = a_s.rightHandName;
+				out["shout"] = a_s.shoutName;
+				out["ammo"] = a_s.ammoSlot.name;
+				out["ammo_count"] = a_s.ammoSlot.ammoCount;
+				break;
+			case K::PlayerInfoClock:
+				out["time"] = a_s.gameTimeStr;
+				out["date"] = a_s.gameDateStr;
+				out["level"] = a_s.playerLevel;
+				out["gold"] = a_s.goldAmount;
+				out["carry"] = Num(a_s.carryCur);
+				out["carry_max"] = Num(a_s.carryMax);
+				break;
+			case K::CompanionBars:
+				out["companions"] = json::array();
+				for (const auto& c : Game::CombatTracker::GetSingleton()->GetCompanionsCopy()) out["companions"].push_back({ { "name", c.name }, { "health", Num(c.hpCur) }, { "health_max", Num(c.hpMax) } });
+				break;
+			case K::NotificationFeed:
+				out["lines"] = json::array();
+				for (const auto& n : Game::CombatTracker::GetSingleton()->GetNotificationsCopy()) out["lines"].push_back({ { "text", n.text }, { "count", n.count } });
+				break;
+			default:
+				return nullptr;
+			}
+			return out;
+		}
+
+		// why the whole HUD is not being drawn; nullptr: it is
+		const char* CanvasOff()
+		{
+			if (HUD::HudCanvasRenderer::GetSingleton()->DrawnLately()) return nullptr;
+			if (!Core::ConfigManager::GetSingleton()->IsHudEnabledFast() && !StudioOpen()) return "hud_off";
+			if (OverlayRenderer::GetSingleton()->IsSetupOpen()) return "wizard_open";
+			if (InventoryMenu::IsOpen()) return "elerium_window";
+			if (EleriumApiServer::GetSingleton()->HudHiddenByApi()) return "hidden_by_plugin";
+			return "not_drawn";
+		}
+
+		json Widgets(const json& a_args, std::size_t)
+		{
+			const auto only = Text(a_args, "id");
+			return OnMain([only]() {
+				auto*       engine = HUD::HudLayoutEngine::GetSingleton();
+				auto*       canvas = HUD::HudCanvasRenderer::GetSingleton();
+				const auto  preset = engine->GetPresetCopy();
+				const auto& snap = Game::GameTelemetry::GetSingleton()->GetLatestSnapshot();
+				const char* off = CanvasOff();
+				const auto  screen = canvas->DrawnScreen();
+				json        list = json::array();
+				for (const auto& w : preset.widgets) {
+					if (only && w.id != *only) continue;
+					json line{
+						{ "id", w.id },
+						{ "name", HUD::WidgetLabel(w.label) },
+						{ "kind", HUD::WidgetKindName(w.kind) },
+						{ "enabled", w.enabled },
+						{ "visible", false },
+						{ "why", nullptr },
+						{ "alpha", 0.0 },
+						{ "rule", HUD::VisibilityModeName(w.visibility.mode) },
+						{ "rect", screen.x > 1.0f ? RectJson(HUD::ComputeWidgetRect(w, screen, preset.safeZoneMarginX, preset.safeZoneMarginY)) : json(nullptr) },
+						{ "value", nullptr }
+					};
+					const auto  it = canvas->LastDrawn().find(w.id);
+					const auto* d = it != canvas->LastDrawn().end() ? &it->second : nullptr;
+					if (!w.enabled) {
+						line["why"] = "disabled";
+					} else if (off) {
+						line["why"] = off;
+					} else if (!d) {
+						line["why"] = "not_drawn";
+					} else {
+						line["visible"] = d->alpha > 0.01f;
+						line["alpha"] = Num(d->alpha);
+						if (d->hidden) line["why"] = d->hidden;
+						else if (d->alpha <= 0.01f) line["why"] = w.visibility.maxOpacity <= 0.01f ? "opacity_zero" : "fading_in";
+					}
+					if (d && d->bar) {
+						line["value"] = json{ { "label", d->label }, { "text", d->text }, { "cur", Num(d->cur) }, { "max", Num(d->max) }, { "pct", Num(d->pct) }, { "sample", d->sample } };
+					} else if (w.enabled) {
+						line["value"] = Content(w.kind, snap);
+					}
+					list.push_back(std::move(line));
+				}
+				if (only && list.empty()) Fail("no_such", std::format("there is no widget '{}'", *only));
+				return json{
+					{ "preset", preset.name },
+					{ "drawn", off == nullptr },
+					{ "why", off ? json(off) : json(nullptr) },
+					{ "screen", json::array({ Num(screen.x), Num(screen.y) }) },
+					{ "widgets", std::move(list) }
+				};
+			});
+		}
+
+		// ------------------------------------------------------------------ craft
+
+		enum class Bench
+		{
+			None,
+			Recipes,
+			Temper,
+			Alchemy
+		};
+
+		Bench CurrentBench()
+		{
+			if (Game::TemperModel::GetSingleton()->Active()) return Bench::Temper;
+			if (Game::AlchemyModel::GetSingleton()->Active()) return Bench::Alchemy;
+			return Game::CraftModel::GetSingleton()->HasBench() ? Bench::Recipes : Bench::None;
+		}
+
+		template <class N>
+		json NeedsJson(const std::vector<N>& a_needs)
+		{
+			json out = json::array();
+			for (const auto& n : a_needs) out.push_back({ { "form_id", n.obj ? n.obj->GetFormID() : 0 }, { "name", n.name }, { "need", n.need }, { "have", n.have } });
+			return out;
+		}
+
+		template <class N>
+		std::string Missing(const std::vector<N>& a_needs)
+		{
+			std::vector<std::string> names;
+			for (const auto& n : a_needs) {
+				if (n.have < n.need) names.push_back(std::format("{} ({} of {})", n.name, n.have, n.need));
+			}
+			return Joined(names);
+		}
+
+		const char* WhyNot(const Game::TemperRow& a_r)
+		{
+			return !a_r.haveAll ? "materials" : !a_r.conditionsOk ? "conditions" : !a_r.enabled ? "game_refuses" : nullptr;
+		}
+
+		json OrNull(const char* a_why) { return a_why ? json(a_why) : json(nullptr); }
+
+		bool CraftBusy(Bench a_b)
+		{
+			switch (a_b) {
+			case Bench::Recipes: return Game::CraftModel::GetSingleton()->Snapshot()->busy;
+			case Bench::Temper: return Game::TemperModel::GetSingleton()->Busy();
+			case Bench::Alchemy: return Game::AlchemyModel::GetSingleton()->Busy();
+			default: return false;
+			}
+		}
+
+		// the bench, what came of the last craft; the lists are added by CraftList
+		json CraftState()
+		{
+			const auto b = CurrentBench();
+			json       out{
+				{ "kind", b == Bench::Recipes ? "recipes" : b == Bench::Temper ? "temper" : b == Bench::Alchemy ? "alchemy" : "none" },
+				{ "bench", "" },
+				{ "busy", CraftBusy(b) },
+				{ "message", "" },
+				// the game may ask first (its own message box)
+				{ "covered", InventoryMenu::IsOpen() && (InventoryMenu::OtherMenuOnTop() || OverlayRenderer::GameMessageBoxUp()) }
+			};
+			if (b == Bench::Recipes) {
+				const auto s = Game::CraftModel::GetSingleton()->Snapshot();
+				out["bench"] = s->benchName;
+				out["message"] = s->message;
+			} else if (b == Bench::Temper) {
+				out["bench"] = Game::TemperModel::GetSingleton()->BenchName();
+				out["message"] = Game::TemperModel::GetSingleton()->LastMessage();
+			} else if (b == Bench::Alchemy) {
+				const auto& s = Game::AlchemyModel::GetSingleton()->Get();
+				out["bench"] = s.benchName;
+				out["message"] = s.lastMessage;
+				out["chosen"] = s.chosen;
+				out["result"] = s.result;
+				out["result_effects"] = s.resultEffects;
+			}
+			return out;
+		}
+
+		void RefreshBench(Bench a_b)
+		{
+			if (a_b == Bench::Recipes) Game::CraftModel::GetSingleton()->Refresh(true);
+			else if (a_b == Bench::Temper) Game::TemperModel::GetSingleton()->Refresh(true);
+			else if (a_b == Bench::Alchemy) Game::AlchemyModel::GetSingleton()->Refresh(true);
+		}
+
+		json CraftList(const std::string& a_search, bool a_onlyCan, std::size_t a_offset, std::size_t a_limit, std::size_t a_room)
+		{
+			json              out = CraftState();
+			const auto        b = CurrentBench();
+			std::vector<json> rows;
+			const std::string search = FormUtils::ToLower(a_search);
+			const auto        fits = [&](const std::string& a_name, bool a_can) { return (!a_onlyCan || a_can) && (search.empty() || FormUtils::ToLower(a_name).find(search) != std::string::npos); };
+			if (b == Bench::Recipes) {
+				for (const auto& r : Game::CraftModel::GetSingleton()->Snapshot()->recipes) {
+					if (!r.cobj || !fits(r.name, r.canMake > 0)) continue;
+					rows.push_back({ { "id", r.cobj->GetFormID() }, { "item_id", r.item ? r.item->GetFormID() : 0 }, { "name", r.name }, { "group", r.group },
+						{ "category", Game::CraftModel::KindName(static_cast<Game::CraftKind>(r.kind)) },
+						{ "makes", r.count }, { "can_make", r.canMake }, { "why", OrNull(r.canMake > 0 ? nullptr : "materials") }, { "have", r.have }, { "value", r.value },
+						{ "weight", Num(r.weight) }, { "damage", Num(r.damage) }, { "armor", Num(r.armor) }, { "favorite", r.favorite }, { "needs", NeedsJson(r.needs) } });
+				}
+			} else if (b == Bench::Temper) {
+				for (const auto& r : *Game::TemperModel::GetSingleton()->Rows()) {
+					const char* why = WhyNot(r);
+					if (!fits(r.text, !why)) continue;
+					rows.push_back({ { "index", r.index }, { "item_id", r.item ? r.item->GetFormID() : 0 }, { "name", r.text }, { "worn", r.worn }, { "can_make", why ? 0 : 1 }, { "why", OrNull(why) },
+						{ "needs", NeedsJson(r.needs) } });
+				}
+			} else if (b == Bench::Alchemy) {
+				for (const auto& r : Game::AlchemyModel::GetSingleton()->Get().items) {
+					if (!fits(r.name, r.usable)) continue;
+					json fx = json::array();
+					for (const auto& e : r.effects) fx.push_back(e.known ? json(e.name) : json(nullptr));
+					rows.push_back({ { "index", r.index }, { "item_id", r.obj ? r.obj->GetFormID() : 0 }, { "name", r.name }, { "count", r.count }, { "chosen", r.selected },
+						{ "can_make", r.usable ? 1 : 0 }, { "why", OrNull(r.usable ? nullptr : "does_not_fit") }, { "effects", std::move(fx) } });
+				}
+			}
+			json        list = json::array();
+			std::size_t used = 2048, at = a_offset;
+			for (; at < rows.size() && list.size() < a_limit; ++at) {
+				used += Dump(rows[at]).size() + 1;
+				if (used > a_room && !list.empty()) break;
+				list.push_back(std::move(rows[at]));
+			}
+			out["total"] = rows.size();
+			out["offset"] = a_offset;
+			out["next_offset"] = at < rows.size() ? json(at) : json(nullptr);
+			out["items"] = std::move(list);
+			return out;
+		}
+
+		Bench NeedBench()
+		{
+			NeedGame();
+			const auto b = CurrentBench();
+			if (b == Bench::None) Fail("no_bench", "no workbench is in use, or its menu was left to the game");
+			if (!InventoryMenu::IsOpen()) Fail("window_closed", "Elerium's crafting page is not open");
+			return b;
+		}
+
+		json Craft(const json& a_args, std::size_t a_room)
+		{
+			const auto action = Text(a_args, "do").value_or("list");
+			const auto search = Text(a_args, "search").value_or("");
+			const bool onlyCan = Flag(a_args, "can_make").value_or(false);
+			const auto offset = static_cast<std::size_t>(Integer(a_args, "offset", 0, 0, 100000));
+			const auto limit = static_cast<std::size_t>(Integer(a_args, "limit", 100, 1, 100));
+			const auto id = static_cast<RE::FormID>(Integer(a_args, "id", 0, 0, std::numeric_limits<std::uint32_t>::max()));
+			const int  index = static_cast<int>(Integer(a_args, "index", -1, 0, 100000));
+			const int  count = static_cast<int>(Integer(a_args, "count", 1, 1, 99));
+
+			if (action == "list") {
+				return OnMain([=]() {
+					NeedGame();
+					RefreshBench(CurrentBench());
+					return CraftList(search, onlyCan, offset, limit, a_room);
+				});
+			}
+			if (action == "result") return OnMain([]() { return CraftState(); });
+			if (action == "choose") {
+				OnMain([=]() -> json {
+					if (NeedBench() != Bench::Alchemy) Fail("wrong_mode", "only ingredients are chosen; ask a recipe or an item with do: \"make\"");
+					NeedUncovered();
+					const auto& items = Game::AlchemyModel::GetSingleton()->Get().items;
+					const auto  it = std::ranges::find(items, index, &Game::AlchemyIngredient::index);
+					if (it == items.end()) Fail("no_item", std::format("there is no ingredient with index {}", index));
+					if (!it->selected && !it->usable) Fail("not_available", "it does not fit what is chosen");
+					Game::AlchemyModel::GetSingleton()->RequestToggle(index);
+					return {};
+				});
+				return OnMain([]() {  // behind it in the queue
+					RefreshBench(Bench::Alchemy);
+					return CraftState();
+				});
+			}
+			if (action != "make") Fail("bad_args", "'do' must be one of: list, make, choose, result");
+
+			const json asked = OnMain([=]() {
+				const auto b = NeedBench();
+				NeedUncovered();
+				if (CraftBusy(b)) Fail("busy", "the game is still making the last one");
+				RefreshBench(b);
+				RE::FormID item = 0;
+				if (b == Bench::Recipes) {
+					const auto  s = Game::CraftModel::GetSingleton()->Snapshot();
+					const auto  it = std::ranges::find_if(s->recipes, [&](const Game::CraftRecipe& r) { return r.cobj && r.cobj->GetFormID() == id; });
+					if (it == s->recipes.end()) Fail("no_item", std::format("there is no recipe {:08X} at this bench", id));
+					if (it->canMake < count) Fail("no_materials", std::format("enough for {}; missing: {}", it->canMake, it->canMake > 0 ? "for the rest" : Missing(it->needs)));
+					item = it->item ? it->item->GetFormID() : 0;
+					Game::CraftModel::GetSingleton()->RequestCraft(id, count);
+				} else if (b == Bench::Temper) {
+					const auto rows = Game::TemperModel::GetSingleton()->Rows();
+					const auto it = std::ranges::find(*rows, index, &Game::TemperRow::index);
+					if (it == rows->end()) Fail("no_item", std::format("there is no item with index {}", index));
+					if (!it->haveAll) Fail("no_materials", "missing: " + Missing(it->needs));
+					// perks and the limit of the skill: the game's own answer comes back in 'message'
+					Game::TemperModel::GetSingleton()->RequestImprove(index);
+				} else {
+					const auto& s = Game::AlchemyModel::GetSingleton()->Get();
+					if (s.chosen < 2 || s.result.empty()) Fail("not_available", "choose two or three ingredients that share an effect first");
+					Game::AlchemyModel::GetSingleton()->RequestCreate();
+				}
+				return json{ { "item", item }, { "before", item ? CountIn(RE::PlayerCharacter::GetSingleton(), item) : 0 } };
+			});
+			// the request is behind this in the queue: one turn lets it begin, then until the game is done
+			// (or asks something first)
+			OnMain([]() { return json(nullptr); });
+			WaitFor(4000ms, []() { return !CraftBusy(CurrentBench()) || OverlayRenderer::GameMessageBoxUp(); });
+			return OnMain([asked]() {
+				json       out = CraftState();
+				const auto item = asked["item"].get<RE::FormID>();
+				out["item_id"] = item;
+				out["made"] = item ? json(std::max(0, CountIn(RE::PlayerCharacter::GetSingleton(), item) - asked["before"].get<std::int32_t>())) : json(nullptr);
+				return out;
+			});
+		}
+
+		// ------------------------------------------------------------------ looks
+
+		void LoadPreset(const std::string& a_name)
+		{
+			auto*       engine = HUD::HudLayoutEngine::GetSingleton();
+			std::string msg;
+			const auto  name = OneOf(engine->ListPresets(), a_name, "HUD preset");
+			if (!engine->LoadPreset(name, msg)) Fail("failed", msg);
+		}
+
+		json Preset(const json& a_args, std::size_t)
+		{
+			const auto set = Text(a_args, "set");
+			return OnMain([set]() {
+				auto* engine = HUD::HudLayoutEngine::GetSingleton();
+				if (set) LoadPreset(*set);
+				const auto now = engine->GetPresetCopy();
+				json       list = json::array();
+				for (const auto& n : engine->ListPresets()) list.push_back({ { "name", n }, { "ready_made", engine->IsStockPreset(n) } });
+				return json{ { "active", now.name }, { "ready_made", now.stock }, { "based_on", now.basedOn }, { "presets", std::move(list) } };
+			});
+		}
+
+		void LoadWindowSkin(const std::string& a_name)
+		{
+			auto* m = UI::MenuSkinManager::GetSingleton();
+			if (!m->Load(OneOf(m->List(), a_name, "window skin"))) Fail("failed", std::format("the skin '{}' could not be read", a_name));
+		}
+
+		void LoadTabSkin(const std::string& a_name)
+		{
+			auto* m = UI::MenuSkinManager::GetSingleton();
+			if (!m->LoadTween(a_name.empty() ? a_name : OneOf(m->List(), a_name, "window skin"))) Fail("failed", std::format("the skin '{}' could not be read", a_name));
+		}
+
+		json Skin(const json& a_args, std::size_t)
+		{
+			const auto windows = Text(a_args, "windows"), tab = Text(a_args, "tab_menu"), hud = Text(a_args, "hud");
+			return OnMain([=]() {
+				auto* m = UI::MenuSkinManager::GetSingleton();
+				auto* skins = HUD::SkinManager::GetSingleton();
+				if (windows) LoadWindowSkin(*windows);
+				if (tab) LoadTabSkin(*tab);
+				if (hud) {
+					std::string msg;
+					if (!HUD::HudLayoutEngine::GetSingleton()->ApplySkinPack(OneOf(skins->ListSkins(), *hud, "HUD skin"), msg)) Fail("failed", msg);
+				}
+				const auto cfg = Core::ConfigManager::GetSingleton()->Get();
+				return json{
+					{ "windows", cfg.menuSkin },
+					{ "tab_menu", cfg.tweenSkin },
+					{ "hud", HUD::HudLayoutEngine::GetSingleton()->GetPresetCopy().activeSkin },
+					{ "window_skins", m->List() },
+					{ "hud_skins", skins->ListSkins() }
+				};
+			});
+		}
+
+		std::string ApplyBundle(const std::string& a_id)
+		{
+			auto*       b = UI::BundleManager::GetSingleton();
+			const auto  list = b->List();
+			const auto  it = std::ranges::find_if(list, [&](const UI::BundleInfo& i) { return FormUtils::IEquals(i.id, a_id); });
+			std::string msg;
+			if (it == list.end()) Fail("no_such", std::format("there is no bundle '{}'", a_id));
+			if (!b->Apply(*it, msg)) Fail("failed", msg);
+			return msg;
+		}
+
+		json Bundle(const json& a_args, std::size_t)
+		{
+			const auto set = Text(a_args, "set");
+			return OnMain([set]() {
+				const std::string msg = set ? ApplyBundle(*set) : std::string{};
+				json              list = json::array();
+				for (const auto& b : UI::BundleManager::GetSingleton()->List()) {
+					list.push_back({ { "id", b.id }, { "name", UI::Tr(b.nameEn.c_str(), b.nameRu.c_str()) }, { "preset", b.hudPreset }, { "hud_skin", b.hudSkin }, { "window_skin", b.menuSkin }, { "icon_pack", b.iconPack }, { "missing", b.missing } });
+				}
+				// "last": parts of it may have been changed since
+				return json{ { "last", Core::ConfigManager::GetSingleton()->Get().activeBundle }, { "message", msg }, { "bundles", std::move(list) } };
+			});
+		}
+
+		json Scale(const json& a_args, std::size_t)
+		{
+			std::optional<float> set;
+			if (const auto it = a_args.find("set"); it != a_args.end() && !it->is_null()) {
+				if (!it->is_number() || it->get<double>() < 0.6 || it->get<double>() > 2.5) Fail("bad_args", "'set' must be from 0.6 to 2.5");
+				set = it->get<float>();
+			}
+			return OnMain([set]() {
+				if (set) {
+					Core::ConfigManager::GetSingleton()->Update([&](Core::PluginConfig& c) { c.uiScale = *set; });
+					OverlayRenderer::GetSingleton()->RequestThemeApply();
+				}
+				return json{ { "scale", Num(Core::ConfigManager::GetSingleton()->Get().uiScale) }, { "min", 0.6 }, { "max", 2.5 } };
+			});
+		}
+
+		// ------------------------------------------------------------------ settings
+
+		// what a changed setting needs besides being stored, as Elerium's own windows do it
+		void AfterChange(const std::string& a_name, const Core::PluginConfig& a_old, const Core::PluginConfig& a_new)
+		{
+			if (a_old.uiScale != a_new.uiScale || a_old.uiTheme != a_new.uiTheme) OverlayRenderer::GetSingleton()->RequestThemeApply();
+			if (a_name.starts_with("[hotkeys]") || a_name.starts_with("[loot]")) UI::HotkeyManager::GetSingleton()->ReloadKeysFromConfig();
+			if (a_name.starts_with("[loot]")) UI::LootPanel::GetSingleton()->ApplyQuickLootMode();
+			if (a_name.starts_with("[inventory]")) {
+				auto* cap = HUD::ItemCapture::GetSingleton();
+				if (a_old.inventoryIconSize != a_new.inventoryIconSize) cap->SetIconSize(a_new.inventoryIconSize);
+				if (a_old.inventoryIconNormalize != a_new.inventoryIconNormalize || a_old.inventoryIconBrightness != a_new.inventoryIconBrightness) {
+					cap->SetBrightness(a_new.inventoryIconNormalize ? a_new.inventoryIconBrightness : 0.0f);
+				}
+				if (a_old.inventoryIconNative != a_new.inventoryIconNative) cap->SetNativeRenderer(a_new.inventoryIconNative);
+				UI::InventoryLayouts::GetSingleton()->Invalidate();
+				Game::InventoryModel::GetSingleton()->MarkDirty();
+			}
+			if (a_old.simpleMode != a_new.simpleMode) SettingsCenter::GetSingleton()->OpenFirstPage();
+		}
+
+		// those that name a file or a language are set by whoever reads it
+		bool SetByOwner(const std::string& a_name, const std::string& a_value)
+		{
+			if (a_name == "[general] active_preset") LoadPreset(a_value);
+			else if (a_name == "[general] active_bundle") ApplyBundle(a_value);
+			else if (a_name == "[inventory] menu_skin") LoadWindowSkin(a_value);
+			else if (a_name == "[inventory] tween_skin") LoadTabSkin(a_value);
+			else if (a_name == "[general] icon_pack") UI::BundleManager::SetIconPack(a_value.empty() ? a_value : OneOf(UI::BundleManager::IconPacks(), a_value, "icon pack"));
+			else if (a_name == "[general] language") {
+				std::vector<std::string> codes;
+				for (const auto& l : UI::AvailableLanguages()) codes.push_back(l.code);
+				UI::SetUiLanguageCode(OneOf(codes, a_value, "language"));
+			} else if (a_name == "[inventory] layout" && !a_value.empty()) {
+				(void)OneOf(UI::InventoryLayouts::GetSingleton()->List(), a_value, "inventory layout");
+				return false;
+			} else return false;
+			return true;
+		}
+
+		json Settings(const json& a_args, std::size_t)
+		{
+			auto                       name = FormUtils::ToLower(FormUtils::Trim(Text(a_args, "name").value_or("")));
+			std::optional<std::string> value;
+			if (const auto it = a_args.find("value"); it != a_args.end() && !it->is_null()) {
+				if (it->is_structured()) Fail("bad_args", "'value' must be a string, a number or true / false");
+				value = it->is_string() ? it->get<std::string>() : Dump(*it);
+				if (value->find_first_of(";#\r\n") != std::string::npos) Fail("bad_args", "'value' cannot have ; # or a new line in it");
+				if (name.empty()) Fail("bad_args", "'name' is missing");
+			}
+			return OnMain([name, value]() {
+				auto*      cm = Core::ConfigManager::GetSingleton();
+				const auto all = cm->Settings();
+				// "[inventory] cell_size", "inventory.cell_size" or "cell_size" when only one section has it
+				const auto dotted = [](const std::string& a_n) {
+					const auto c = a_n.find("] ");
+					return a_n.substr(1, c - 1) + "." + a_n.substr(c + 2);
+				};
+				if (name.empty()) {
+					json out = json::object();
+					for (const auto& [n, v] : all) out[dotted(n)] = v;
+					return json{ { "settings", std::move(out) } };
+				}
+				std::vector<std::string> found;
+				for (const auto& [n, v] : all) {
+					const auto d = dotted(n);
+					if (name == n || name == d) {
+						found = { n };
+						break;
+					}
+					if (d.ends_with("." + name)) found.push_back(n);
+				}
+				if (found.empty()) Fail("no_such", std::format("there is no setting '{}'", name));
+				if (found.size() > 1) Fail("bad_args", std::format("more than one: {}", Joined(found)));
+				const auto& full = found.front();
+				bool        exact = true;
+				const auto  valueNow = [&]() {
+					for (const auto& [n, v] : cm->Settings()) {
+						if (n == full) return v;
+					}
+					return std::string{};
+				};
+				const auto before = valueNow();
+				if (value && !SetByOwner(full, *value)) {
+					const auto old = cm->Get();
+					auto       probe = old;
+					if (!Core::ConfigManager::Read(probe, full, *value, exact)) Fail("bad_value", std::format("'{}' was not understood for {}; it stays {}", *value, dotted(full), before));
+					bool same = true;
+					cm->Update([&](Core::PluginConfig& c) { (void)Core::ConfigManager::Read(c, full, *value, same); });
+					AfterChange(full, old, cm->Get());
+				}
+				return json{ { "name", dotted(full) }, { "value", valueNow() }, { "before", before }, { "exact", exact } };
+			});
+		}
+
+		// ------------------------------------------------------------------ feed
+
+		json Feed(const json& a_args, std::size_t a_room)
+		{
+			const auto  limit = static_cast<std::size_t>(Integer(a_args, "limit", 20, 1, 100));
+			const auto  log = Game::CombatTracker::GetSingleton()->GetFeedLog();  // it has a lock of its own
+			const auto  now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+			json        lines = json::array();
+			std::size_t used = 1024;
+			for (auto it = log.rbegin(); it != log.rend() && lines.size() < limit; ++it) {
+				json line{ { "age", static_cast<double>(now - it->atMs) / 1000.0 }, { "source", it->source }, { "text", it->text }, { "count", it->count }, { "seconds", Num(it->seconds) },
+					{ "shown", it->dropped == nullptr }, { "why", OrNull(it->dropped) } };
+				used += Dump(line).size() + 1;
+				if (used > a_room) break;
+				lines.push_back(std::move(line));
+			}
+			return json{ { "total", log.size() }, { "lines", std::move(lines) } };
+		}
+
+		constexpr Command kCommands[] = {
+			{ "page", "Which Elerium window and page is open; open another one.",
+				R"({"open":"str?","section":"str?","tab":"str?","view":"str?","widget":"str?","preview":"bool?"})", &Page },
+			{ "widgets", "The widgets of the HUD preset: where they are, what they show, why one is not seen.", R"({"id":"str?"})", &Widgets },
+			{ "craft", "The workbench in use: what can be made and why not; make it.",
+				R"({"do":"str?","id":"int?","index":"int?","count":"int?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },
+			{ "preset", "The HUD presets; switch to one.", R"({"set":"str?"})", &Preset },
+			{ "skin", "The skins of the windows, the Tab menu and the HUD; put one on.", R"({"windows":"str?","tab_menu":"str?","hud":"str?"})", &Skin },
+			{ "bundle", "The ready-made bundles; apply one.", R"({"set":"str?"})", &Bundle },
+			{ "scale", "The interface scale; set it.", R"({"set":"float?"})", &Scale },
+			{ "settings", "Every setting of EleriumUI.ini, or one by name; change it.", R"({"name":"str?","value":"str?"})", &Settings },
+			{ "feed", "The last lines sent to the notification feed.", R"({"limit":"int?"})", &Feed },
+		};
+	}
+
+	std::span<const Command> UiCommands() { return kCommands; }
+}

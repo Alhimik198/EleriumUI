@@ -453,6 +453,13 @@ namespace Elerium::UI
 		QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 	}
 
+	void InventoryMenu::RequestOpenFavorites()
+	{
+		if (IsOpen() || !CanOpenNow()) return;
+		openOnFavorites_.store(true, std::memory_order_release);
+		QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
+	}
+
 	void InventoryMenu::RequestOpenTween()
 	{
 		if (IsOpen() || openOnTween_.exchange(true, std::memory_order_acq_rel)) return;

@@ -309,9 +309,7 @@ namespace Elerium::Game
 		const auto now = NowSteadyMs();
 		std::erase_if(recentGains_, [&](const auto& g) { return now - g.first > 5000; });
 		if (recentGains_.size() < 64) recentGains_.emplace_back(now, ln.text);
-		if (pendingLoots_.size() < 24) {
-			pendingLoots_.push_back(std::move(ln));
-		}
+		QueueLine(std::move(ln), "pickup");
 		return RE::BSEventNotifyControl::kContinue;
 	}
 
@@ -688,9 +686,23 @@ namespace Elerium::Game
 		ln.durationSec = std::clamp(a_durationSec, 0.5f, 30.0f);
 
 		std::scoped_lock lk(pendingMutex_);
-		if (pendingLoots_.size() < 24) {
-			pendingLoots_.push_back(std::move(ln));
-		}
+		QueueLine(std::move(ln), "plugin");
+	}
+
+	bool CombatTracker::QueueLine(LootNotification a_line, const char* a_source, const char* a_dropped)
+	{
+		if (!a_dropped && pendingLoots_.size() >= 24) a_dropped = "too many were waiting";
+		feedLog_.push_back({ NowSteadyMs(), a_source, a_line.text, a_line.count, a_line.durationSec, a_dropped });
+		if (feedLog_.size() > 100) feedLog_.pop_front();
+		if (a_dropped) return false;
+		pendingLoots_.push_back(std::move(a_line));
+		return true;
+	}
+
+	std::vector<FeedLine> CombatTracker::GetFeedLog() const
+	{
+		std::scoped_lock lk(pendingMutex_);
+		return { feedLog_.begin(), feedLog_.end() };
 	}
 
 	bool CombatTracker::PushMessage(std::string a_text, float a_durationSec, std::optional<ImVec4> a_color)
@@ -703,9 +715,7 @@ namespace Elerium::Game
 		ln.color = a_color;
 
 		std::scoped_lock lk(pendingMutex_);
-		if (pendingLoots_.size() >= 24) return false;
-		pendingLoots_.push_back(std::move(ln));
-		return true;
+		return QueueLine(std::move(ln), "script");
 	}
 
 	void CombatTracker::PushGameMessage(std::string_view a_text, std::string_view a_added)
@@ -738,10 +748,12 @@ namespace Elerium::Game
 		const auto now = NowSteadyMs();
 		if (!added.empty() && plain.find(added) != std::string::npos &&
 			std::ranges::any_of(recentGains_, [&](const auto& g) { return now - g.first <= 5000 && plain.find(g.second) != std::string::npos; })) {
+			ln.text = std::move(plain);
+			QueueLine(std::move(ln), "game", "the pickup has a line already");
 			return;
 		}
 		ln.text = std::move(plain);
-		if (pendingLoots_.size() < 24) pendingLoots_.push_back(std::move(ln));
+		QueueLine(std::move(ln), "game");
 	}
 
 	void CombatTracker::SpawnExternalDamage(

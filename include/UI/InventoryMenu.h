@@ -20,6 +20,8 @@ namespace Elerium::UI
 		static void RequestOpenForContainer(RE::ObjectRefHandle a_ref);
 		// Open on the magic page.
 		static void RequestOpenMagic();
+		// Open as the favourites panel.
+		static void RequestOpenFavorites();
 		// Open as the Tab menu over the hidden vanilla TweenMenu (main thread).
 		static void RequestOpenTween();
 		static bool TweenQueued() noexcept { return openOnTween_.load(std::memory_order_acquire); }

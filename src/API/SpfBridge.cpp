@@ -1,5 +1,6 @@
 #include "API/SpfBridge.h"
 
+#include "API/SpfCommands.h"
 #include "API/SpfPluginApi.h"
 #include "Core/Config.h"
 #include "Core/MainTask.h"
@@ -19,97 +20,168 @@
 
 namespace Elerium::API::SpfBridge
 {
+	using Game::InvCategory;
+	using Game::InventoryModel;
+	using Game::InvItem;
+	using UI::InventoryMenu;
+	using UI::InventoryWindow;
+
+	// ------------------------------------------------------------------ shared with SpfUiCommands.cpp
+
+	constexpr auto        kMenuWait = 2000ms;
+	constexpr auto        kFinishWait = 1500ms;
+	constexpr auto        kStartWait = 1500ms;
+	[[noreturn]] void Fail(std::string a_code, std::string a_text) { throw Error{ std::move(a_code), std::move(a_text) }; }
+
+	bool OnMainThread() { return ::GetCurrentThreadId() == Utils::MainThreadId().load(); }
+
+	std::string Dump(const json& a_json) { return a_json.dump(-1, ' ', false, json::error_handler_t::replace); }
+
+	// ------------------------------------------------------------------ the main thread
+
 	namespace
 	{
-		using json = nlohmann::json;
-		using Game::InvCategory;
-		using Game::InventoryModel;
-		using Game::InvItem;
-		using UI::InventoryMenu;
-		using UI::InventoryWindow;
+	enum JobState : int
+	{
+		kWaiting,
+		kRunning,
+		kGivenUp
+	};
+
+	struct Job
+	{
+		std::atomic<int>      state{ kWaiting };
+		std::promise<json>    result;
+		std::function<json()> fn;
+	};
+	}
+
+	// Runs on the main thread and brings back what it returned or threw. Given up before it began,
+	// it never runs: "timeout" means nothing was done.
+	json OnMain(std::function<json()> a_fn)
+	{
+		if (OnMainThread()) return a_fn();
+		auto job = std::make_shared<Job>();
+		job->fn = std::move(a_fn);
+		auto future = job->result.get_future();
+		Core::QueueMainTask([job]() {
+			int expected = kWaiting;
+			if (!job->state.compare_exchange_strong(expected, kRunning)) return;
+			try {
+				job->result.set_value(job->fn());
+			} catch (...) {
+				job->result.set_exception(std::current_exception());
+			}
+		});
+		if (future.wait_for(kStartWait) != std::future_status::ready) {
+			int expected = kWaiting;
+			if (job->state.compare_exchange_strong(expected, kGivenUp)) Fail("timeout", "the game did not answer in time; nothing was done");
+			if (future.wait_for(kFinishWait) != std::future_status::ready) Fail("no_answer", "it began but did not end in time; read the state again");
+		}
+		return future.get();
+	}
+
+	// ------------------------------------------------------------------ arguments
+
+	std::int64_t Integer(const json& a_args, const char* a_name, std::int64_t a_default, std::int64_t a_min, std::int64_t a_max)
+	{
+		const auto it = a_args.find(a_name);
+		if (it == a_args.end() || it->is_null()) return a_default;
+		if (!it->is_number_integer()) Fail("bad_args", std::format("'{}' must be a whole number", a_name));
+		// a number past int64 is unsigned here and would come out negative
+		const bool huge = it->is_number_unsigned() && it->get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+		const auto v = huge ? 0 : it->get<std::int64_t>();
+		if (huge || v < a_min || v > a_max) Fail("bad_args", std::format("'{}' must be from {} to {}", a_name, a_min, a_max));
+		return v;
+	}
+
+	std::optional<bool> Flag(const json& a_args, const char* a_name)
+	{
+		const auto it = a_args.find(a_name);
+		if (it == a_args.end() || it->is_null()) return std::nullopt;
+		if (!it->is_boolean()) Fail("bad_args", std::format("'{}' must be true or false", a_name));
+		return it->get<bool>();
+	}
+
+	// a fraction the game may hand over as inf / nan is not JSON
+	double Num(float a_v) { return std::isfinite(a_v) ? std::round(static_cast<double>(a_v) * 1000.0) / 1000.0 : 0.0; }
+
+	void NeedGame()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto* ui = RE::UI::GetSingleton();
+		if (!player || !ui || !player->Is3DLoaded() || ui->IsMenuOpen(RE::MainMenu::MENU_NAME) || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME)) {
+			Fail("not_in_game", "no game is being played");
+		}
+	}
+
+	// Another menu over ours has the player's attention (a question, a book): nothing moves under it.
+	void NeedUncovered()
+	{
+		if (InventoryMenu::IsOpen() && InventoryMenu::OtherMenuOnTop()) Fail("covered", "another menu is open over the window");
+	}
+
+	std::int32_t CountIn(RE::TESObjectREFR* a_ref, RE::FormID a_id)
+	{
+		std::int32_t n = 0;
+		if (a_ref) {
+			for (const auto& [obj, count] : a_ref->GetInventoryCounts([a_id](RE::TESBoundObject& a_o) { return a_id == 0 || a_o.GetFormID() == a_id; })) n += count;
+		}
+		return n;
+	}
+
+	const char* PageName()
+	{
+		if (!InventoryMenu::IsOpen()) return "closed";
+		switch (InventoryWindow::GetSingleton()->GetPage()) {
+		case InventoryWindow::Page::Items: return "items";
+		case InventoryWindow::Page::Magic: return "magic";
+		case InventoryWindow::Page::Craft: return "craft";
+		case InventoryWindow::Page::Favorites: return "favorites";
+		case InventoryWindow::Page::Tween: return "tween";
+		case InventoryWindow::Page::SleepWait: return "sleep_wait";
+		default: return "other";
+		}
+	}
+
+	const char* CategoryKey(InvCategory a_cat)
+	{
+		// not CategoryName: that one is in the player's language
+		switch (a_cat) {
+		case InvCategory::Weapons: return "weapons";
+		case InvCategory::Armor: return "armor";
+		case InvCategory::Clothing: return "clothing";
+		case InvCategory::Jewelry: return "jewelry";
+		case InvCategory::Potions: return "potions";
+		case InvCategory::Food: return "food";
+		case InvCategory::Ingredients: return "ingredients";
+		case InvCategory::Books: return "books";
+		case InvCategory::Scrolls: return "scrolls";
+		case InvCategory::SoulGems: return "soul_gems";
+		case InvCategory::Ammo: return "ammo";
+		case InvCategory::Keys: return "keys";
+		default: return "misc";
+		}
+	}
+
+	// Waits on the calling thread for the window to come or go (a menu message is handled later).
+	// On the main thread it cannot wait: the answer is how things are now.
+	bool WaitOpen(bool a_open)
+	{
+		if (!OnMainThread()) {
+			const auto end = std::chrono::steady_clock::now() + kMenuWait;
+			while (InventoryMenu::IsOpen() != a_open && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(20ms);
+		}
+		return InventoryMenu::IsOpen();
+	}
+
+	namespace
+	{
 
 		constexpr const char* kPluginId = "EleriumUI";
 		constexpr int         kProtocol = 1;
 		constexpr int         kPageLimit = 100;
 		constexpr std::size_t kReplyRoom = 1024;  // of the reply buffer: all but the items
-		constexpr auto        kStartWait = 1500ms;
-		constexpr auto        kFinishWait = 1500ms;
-		constexpr auto        kMenuWait = 2000ms;
-
-		struct Error
-		{
-			std::string code;
-			std::string text;
-		};
-
-		[[noreturn]] void Fail(std::string a_code, std::string a_text) { throw Error{ std::move(a_code), std::move(a_text) }; }
-
-		bool OnMainThread() { return ::GetCurrentThreadId() == Utils::MainThreadId().load(); }
-
-		std::string Dump(const json& a_json) { return a_json.dump(-1, ' ', false, json::error_handler_t::replace); }
-
-		// ------------------------------------------------------------------ the main thread
-
-		enum JobState : int
-		{
-			kWaiting,
-			kRunning,
-			kGivenUp
-		};
-
-		struct Job
-		{
-			std::atomic<int>      state{ kWaiting };
-			std::promise<json>    result;
-			std::function<json()> fn;
-		};
-
-		// Runs on the main thread and brings back what it returned or threw. Given up before it began,
-		// it never runs: "timeout" means nothing was done.
-		json OnMain(std::function<json()> a_fn)
-		{
-			if (OnMainThread()) return a_fn();
-			auto job = std::make_shared<Job>();
-			job->fn = std::move(a_fn);
-			auto future = job->result.get_future();
-			Core::QueueMainTask([job]() {
-				int expected = kWaiting;
-				if (!job->state.compare_exchange_strong(expected, kRunning)) return;
-				try {
-					job->result.set_value(job->fn());
-				} catch (...) {
-					job->result.set_exception(std::current_exception());
-				}
-			});
-			if (future.wait_for(kStartWait) != std::future_status::ready) {
-				int expected = kWaiting;
-				if (job->state.compare_exchange_strong(expected, kGivenUp)) Fail("timeout", "the game did not answer in time; nothing was done");
-				if (future.wait_for(kFinishWait) != std::future_status::ready) Fail("no_answer", "it began but did not end in time; read the state again");
-			}
-			return future.get();
-		}
-
-		// ------------------------------------------------------------------ arguments
-
-		std::int64_t Integer(const json& a_args, const char* a_name, std::int64_t a_default, std::int64_t a_min, std::int64_t a_max)
-		{
-			const auto it = a_args.find(a_name);
-			if (it == a_args.end() || it->is_null()) return a_default;
-			if (!it->is_number_integer()) Fail("bad_args", std::format("'{}' must be a whole number", a_name));
-			// a number past int64 is unsigned here and would come out negative
-			const bool huge = it->is_number_unsigned() && it->get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
-			const auto v = huge ? 0 : it->get<std::int64_t>();
-			if (huge || v < a_min || v > a_max) Fail("bad_args", std::format("'{}' must be from {} to {}", a_name, a_min, a_max));
-			return v;
-		}
-
-		std::optional<bool> Flag(const json& a_args, const char* a_name)
-		{
-			const auto it = a_args.find(a_name);
-			if (it == a_args.end() || it->is_null()) return std::nullopt;
-			if (!it->is_boolean()) Fail("bad_args", std::format("'{}' must be true or false", a_name));
-			return it->get<bool>();
-		}
 
 		constexpr std::int64_t kMaxU32 = std::numeric_limits<std::uint32_t>::max();
 
@@ -178,35 +250,6 @@ namespace Elerium::API::SpfBridge
 
 		bool HasOtherSide(Mode a_mode) { return a_mode != Mode::Closed && a_mode != Mode::Bag && a_mode != Mode::Other; }
 
-		const char* PageName()
-		{
-			if (!InventoryMenu::IsOpen()) return "closed";
-			switch (InventoryWindow::GetSingleton()->GetPage()) {
-			case InventoryWindow::Page::Items: return "items";
-			case InventoryWindow::Page::Magic: return "magic";
-			case InventoryWindow::Page::Craft: return "craft";
-			case InventoryWindow::Page::Favorites: return "favorites";
-			case InventoryWindow::Page::Tween: return "tween";
-			case InventoryWindow::Page::SleepWait: return "sleep_wait";
-			default: return "other";
-			}
-		}
-
-		void NeedGame()
-		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* ui = RE::UI::GetSingleton();
-			if (!player || !ui || !player->Is3DLoaded() || ui->IsMenuOpen(RE::MainMenu::MENU_NAME) || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME)) {
-				Fail("not_in_game", "no game is being played");
-			}
-		}
-
-		// Another menu over ours has the player's attention (a question, a book): nothing moves under it.
-		void NeedUncovered()
-		{
-			if (InventoryMenu::IsOpen() && InventoryMenu::OtherMenuOnTop()) Fail("covered", "another menu is open over the window");
-		}
-
 		Mode NeedMode(std::initializer_list<Mode> a_allowed)
 		{
 			const auto mode = CurrentMode();
@@ -220,35 +263,12 @@ namespace Elerium::API::SpfBridge
 
 		// ------------------------------------------------------------------ items (main thread)
 
-		const char* CategoryKey(InvCategory a_cat)
-		{
-			// not CategoryName: that one is in the player's language
-			switch (a_cat) {
-			case InvCategory::Weapons: return "weapons";
-			case InvCategory::Armor: return "armor";
-			case InvCategory::Clothing: return "clothing";
-			case InvCategory::Jewelry: return "jewelry";
-			case InvCategory::Potions: return "potions";
-			case InvCategory::Food: return "food";
-			case InvCategory::Ingredients: return "ingredients";
-			case InvCategory::Books: return "books";
-			case InvCategory::Scrolls: return "scrolls";
-			case InvCategory::SoulGems: return "soul_gems";
-			case InvCategory::Ammo: return "ammo";
-			case InvCategory::Keys: return "keys";
-			default: return "misc";
-			}
-		}
-
 		// Bag: neither worn nor kept for an outfit or a quick slot. Merchant: not their own clothes.
 		std::int32_t Available(const InvItem& a_item, bool a_bag, Mode a_mode)
 		{
 			if (a_bag) return InventoryModel::BagCount(a_item, false);
 			return a_mode == Mode::Barter ? std::max(0, a_item.count - a_item.wornCount) : a_item.count;
 		}
-
-		// a fraction the game may hand over as inf / nan is not JSON
-		double Num(float a_v) { return std::isfinite(a_v) ? std::round(static_cast<double>(a_v) * 1000.0) / 1000.0 : 0.0; }
 
 		json ItemJson(const InvItem& a_item, bool a_bag, Mode a_mode)
 		{
@@ -292,15 +312,6 @@ namespace Elerium::API::SpfBridge
 			return *found;
 		}
 
-		std::int32_t CountIn(RE::TESObjectREFR* a_ref, RE::FormID a_id)
-		{
-			std::int32_t n = 0;
-			if (a_ref) {
-				for (const auto& [obj, count] : a_ref->GetInventoryCounts([a_id](RE::TESBoundObject& a_o) { return a_id == 0 || a_o.GetFormID() == a_id; })) n += count;
-			}
-			return n;
-		}
-
 		// ------------------------------------------------------------------ commands
 
 		json State(const json&, std::size_t)
@@ -340,17 +351,6 @@ namespace Elerium::API::SpfBridge
 				}
 				return out;
 			});
-		}
-
-		// Waits on the calling thread for the window to come or go (a menu message is handled later).
-		// On the main thread it cannot wait: the answer is how things are now.
-		bool WaitOpen(bool a_open)
-		{
-			if (!OnMainThread()) {
-				const auto end = std::chrono::steady_clock::now() + kMenuWait;
-				while (InventoryMenu::IsOpen() != a_open && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(20ms);
-			}
-			return InventoryMenu::IsOpen();
 		}
 
 		json Open(const json& a_args, std::size_t)
@@ -635,16 +635,6 @@ namespace Elerium::API::SpfBridge
 
 		// ------------------------------------------------------------------ the table
 
-		using Handler = json (*)(const json& a_args, std::size_t a_room);
-
-		struct Command
-		{
-			const char* name;
-			const char* doc;
-			const char* signature;
-			Handler     run;
-		};
-
 #define ELERIUM_ITEM_ARGS R"("form_id":"int","sig":"int?","count":"int?")"
 		constexpr Command kCommands[] = {
 			{ "state", "What is open, whose container it is, and the gold on both sides.", "{}", &State },
@@ -718,11 +708,13 @@ namespace Elerium::API::SpfBridge
 		if (std::exchange(s_done, true)) return true;
 		std::size_t count = 0;
 		if (api->register_plugin(kPluginId, ELERIUM_VERSION_STRING)) {
-			for (const auto& c : kCommands) {
-				if (api->register_command(kPluginId, c.name, c.doc, c.signature, &Run, const_cast<Command*>(&c))) ++count;
+			for (const auto commands : { std::span<const Command>(kCommands), UiCommands() }) {
+				for (const auto& c : commands) {
+					if (api->register_command(kPluginId, c.name, c.doc, c.signature, &Run, const_cast<Command*>(&c))) ++count;
+				}
 			}
 		}
-		logger::info("[SPF] The Elder Python Scrolls found: {} of {} commands registered.", count, std::size(kCommands));
+		logger::info("[SPF] The Elder Python Scrolls found: {} of {} commands registered.", count, std::size(kCommands) + UiCommands().size());
 		return true;
 	}
 }

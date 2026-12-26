@@ -289,6 +289,47 @@ namespace Elerium::UI
 		return h + 6.0f;
 	}
 
+	std::vector<InvTab> InventoryWindow::ShownTabs() const
+	{
+		std::vector<InvTab> out;
+		const auto*         l = InventoryLayouts::GetSingleton()->Active();
+		if (!l || page_.load() > Page::Magic) return out;
+		for (int b = 0; b < 2; ++b) {
+			const bool there = b == 0 ? l->At(InvBlock::Stats).visible : !l->sideOnDemand || TransferMode() || page_.load() == Page::Magic;
+			if (there && (l->Tabs(b) & TabBit(blockTab_[b]))) out.push_back(blockTab_[b]);
+		}
+		return out;
+	}
+
+	bool InventoryWindow::ShowTab(InvTab a_t)
+	{
+		const auto* l = InventoryLayouts::GetSingleton()->Active();
+		if (!l || (a_t == InvTab::Loot && !TransferMode()) || (a_t == InvTab::Souls && !SoulsAvailable())) return false;
+		for (int b = 0; b < 2; ++b) {
+			if (!(l->Tabs(b) & TabBit(a_t))) continue;
+			if (b == 0 && !l->At(InvBlock::Stats).visible) continue;
+			if (b == 1 && l->sideOnDemand && a_t != InvTab::Magic && a_t != InvTab::Loot) return false;  // that block is not there now
+			// as a click on the tab
+			const InvTab old = std::exchange(blockTab_[b], a_t);
+			if (a_t == InvTab::Magic) {
+				page_ = Page::Magic;
+				wasMagicPage_ = true;
+			} else if (old == InvTab::Magic) {
+				page_ = Page::Items;
+				wasMagicPage_ = false;
+			}
+			return true;
+		}
+		return false;
+	}
+
+	void InventoryWindow::ShowSettings(bool a_on)
+	{
+		settingsPanel_ = a_on;
+		openSettings_ = false;
+		pendingPage_ = -1;
+	}
+
 	// Outfit and weapon sets (Game::Loadouts) as a pane: the profiles of each row, what the chosen one holds.
 	void InventoryWindow::RenderLoadoutsPane(float a_width, float a_height)
 	{
