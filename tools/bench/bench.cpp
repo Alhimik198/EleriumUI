@@ -40,17 +40,19 @@ static LONG WINAPI Crash(EXCEPTION_POINTERS* e)
 	TerminateProcess(GetCurrentProcess(), 3); return 0;
 }
 static std::atomic<int> g_step{ 0 };
+static std::atomic<int> g_beat{ 0 };  // frames drawn: a long "frames n" beside a running game is slow, not stuck
 static void Watch()
 {
-	int last = -1;
+	int last = -1, beat = -1;
 	for (;;) {
 		Sleep(6000);
-		if (g_step == last) {
+		if (g_step == last && g_beat == beat) {
 			std::cerr << "STUCK after step " << last << std::endl;
 			EnumWindows([](HWND h, LPARAM) -> BOOL { DWORD p; GetWindowThreadProcessId(h, &p); if (p == GetCurrentProcessId() && IsWindowVisible(h)) EnumChildWindows(h, [](HWND c, LPARAM) -> BOOL { char b[1500]{}; GetWindowTextA(c, b, 1500); std::cerr << "  [" << b << "]" << std::endl; return TRUE; }, 0); return TRUE; }, 0);
 			TerminateProcess(GetCurrentProcess(), 4);
 		}
 		last = g_step;
+		beat = g_beat;
 	}
 }
 // the bridge's commands as SPF gets them
@@ -94,6 +96,7 @@ int main(int argc, char** argv)
 	eng->SetPreviewMode(true);
 	float sky = 0.0f;
 	auto frame = [&]() {
+		++g_beat;
 		D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp);
 		const float c[4]{ .23f + sky * .62f, .27f + sky * .60f, .30f + sky * .60f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
 		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
