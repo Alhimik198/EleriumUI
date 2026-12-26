@@ -98,7 +98,7 @@ namespace Elerium::UI
 					TrP("Magic (P)", "Магия (P)"), TrP("Favourites (Q)", "Избранное (Q)"), TrP("Looting", "Лут"),
 					TrP("Loot window: container as a separate left pane", "Окно лута: контейнер отдельной панелью слева"), TrP("Containers and bodies", "Контейнеры и трупы"), TrP("Trading", "Торговля"),
 					TrP("Trade as a deal (offer, then confirm)", "Торговля сделкой (предложение, затем подтверждение)"), TrP("Pickpocketing", "Карманная кража"),
-					TrP("Crafting (forge, tanning, cooking)", "Крафт (кузня, дубильня, готовка)"), TrP("Tempering", "Заточка"), TrP("Alchemy (trial)", "Алхимия (проба)"),
+					TrP("Crafting (forge, tanning, cooking)", "Крафт (кузня, дубильня, готовка)"), TrP("Tempering", "Заточка"), TrP("Alchemy", "Алхимия"),
 					TrP("Leave benches to hand-crafting mods", "Уступать станки модам ручного крафта"), TrP("The Tab menu", "Меню Tab"), TrP("Sleep / wait", "Сон / ожидание") };
 			case SettingsPage::Look:
 				return { TrP("Window skin", "Скин окна"), TrP("Look of the Tab menu", "Вид меню Tab"), TrP("Look of sleep / wait", "Вид сна / ожидания") };
@@ -642,8 +642,8 @@ namespace Elerium::UI
 		ImGui::SeparatorText(Tr("Workbenches", "Верстаки"));
 		box(Tr("Crafting (forge, tanning, cooking)", "Крафт (кузня, дубильня, готовка)"), &cfg.replaceCraftingMenu);
 		box(Tr("Tempering", "Заточка"), &cfg.replaceTemperingMenu, Tr("Grindstone, armour workbench.", "Точильный круг, верстак для брони."));
-		box(Tr("Alchemy (trial)", "Алхимия (проба)"), &cfg.replaceAlchemyMenu,
-			Tr("The game mixes underneath, as with tempering. Off by default until it is tried in play.", "Смешивает сама игра под окном, как при заточке. Выключено, пока не проверено в игре."));
+		box(Tr("Alchemy", "Алхимия"), &cfg.replaceAlchemyMenu,
+			Tr("The game mixes underneath, as with tempering.", "Смешивает сама игра под окном, как при заточке."));
 		box(Tr("Enchanting (trial)", "Зачарование (проба)"), &cfg.replaceEnchantingMenu,
 			Tr("The game enchants underneath, as with tempering. Off by default until it is tried in play.", "Зачаровывает сама игра под окном, как при заточке. Выключено, пока не проверено в игре."));
 		box(Tr("Ask again before crafting", "Переспрашивать перед созданием"), &cfg.confirmCrafting,

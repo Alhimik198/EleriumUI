@@ -38,6 +38,8 @@ namespace Elerium::Game::CraftConfirm
 			return std::ranges::find(s_vtables, vtable) != s_vtables.end() ? Question::Craft : Question::Leave;
 		}
 
+		// Only the three menus' own calls come here (Install), and of those only the ones that wait for the answers
+		// above: a box another mod puts up is never seen by this.
 		using Queue_t = void (*)(RE::MessageBoxData*);
 		Queue_t g_queue = nullptr;
 
@@ -49,7 +51,7 @@ namespace Elerium::Game::CraftConfirm
 				g_queue(a_data);
 				return;
 			}
-			g_text = a_data->bodyText.c_str() ? FormUtils::Trim(a_data->bodyText.c_str()) : std::string{};
+			g_text = a_data->bodyText.c_str() ? FormUtils::PlainText(a_data->bodyText.c_str(), true) : std::string{};
 			logger::info("[Craft] the game asks '{}': answered for the player.", g_text);
 			// as the box does it: not inside the call that asks, the menu is still at it
 			Core::QueueMainTask([callback = a_data->callback, question]() {

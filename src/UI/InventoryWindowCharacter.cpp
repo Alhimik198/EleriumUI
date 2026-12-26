@@ -102,7 +102,7 @@ namespace Elerium::UI
 			}
 		} else {
 			const ImVec2 ts = ImGui::CalcTextSize(a_label);
-			dl->AddText(ImVec2(p0.x + (a_size.x - ts.x) * 0.5f, p0.y + (a_size.y - ts.y) * 0.5f), Col(Theme::kMuted, 0.7f), a_label);
+			dl->AddText(ImVec2(p0.x + (a_size.x - ts.x) * 0.5f, p0.y + (a_size.y - ts.y) * 0.5f), Col(Theme::kMuted, SkinIsLight() ? 1.0f : 0.7f), a_label);
 		}
 
 		// drag feedback: valid slots pulse, the rest dim out
@@ -259,7 +259,7 @@ namespace Elerium::UI
 			const ImVec2 p = ImGui::GetCursorScreenPos();
 			dl->AddText(ImVec2(p.x + 6, p.y), SkinCol(MS().label), a_label);
 			const ImVec2 ts = ImGui::CalcTextSize(a_value.c_str());
-			dl->AddText(ImVec2(p.x + cw - ts.x - 6, p.y), Col(a_col), a_value.c_str());
+			dl->AddText(ImVec2(p.x + cw - ts.x - 6, p.y), Col(SkinInk(a_col)), a_value.c_str());
 			ImGui::Dummy(ImVec2(cw, fs + 9));
 		};
 		row(Tr("Magicka", "Магия"), std::format("{:.0f} / {:.0f}", a_snap.magicka, a_snap.magickaMax), MS().magicka);
@@ -294,7 +294,7 @@ namespace Elerium::UI
 			const float  x = p.x + (a_i % 2) * half;
 			dl->AddText(ImVec2(x + 6, p.y), SkinCol(MS().label), a_label);
 			const ImVec2 ts = ImGui::CalcTextSize(a_value.c_str());
-			dl->AddText(ImVec2(x + half - ts.x - 8, p.y), Col(a_col), a_value.c_str());
+			dl->AddText(ImVec2(x + half - ts.x - 8, p.y), Col(SkinInk(a_col)), a_value.c_str());
 			if (a_i % 2 == 1) ImGui::Dummy(ImVec2(cw, fs + 7));
 		};
 		auto signCol = [](float a_v) { return a_v > 0.05f ? Theme::kGood : a_v < -0.05f ? Theme::kBad : Theme::kMuted; };
@@ -722,7 +722,7 @@ namespace Elerium::UI
 			const float  maxW = a_p1.x - a_p0.x - 4;
 			const ImVec2 ts = ImGui::CalcTextSize(a_label, nullptr, false, maxW);
 			a_dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(a_p0.x + std::max(2.0f, (a_p1.x - a_p0.x - ts.x) * 0.5f), a_p0.y + (a_p1.y - a_p0.y - ts.y) * 0.5f),
-				Col(Theme::kMuted, 0.7f), a_label, nullptr, maxW);
+				Col(Theme::kMuted, SkinIsLight() ? 1.0f : 0.7f), a_label, nullptr, maxW);
 		}
 	}
 

@@ -138,9 +138,9 @@ namespace Elerium::UI
 			{ TrP("Replace tempering (grindstone, armour workbench)", "Заменить заточку (точильный круг, верстак)"), &Core::PluginConfig::replaceTemperingMenu,
 				TrP("Grindstone and armour workbench in the Elerium window. The vanilla menu stays open underneath and does the improving.",
 					"Точильный круг и верстак в окне Elerium. Ванильное меню остаётся открытым под ним и само улучшает.") },
-			{ TrP("Replace alchemy (trial)", "Заменить алхимию (проба)"), &Core::PluginConfig::replaceAlchemyMenu,
-				TrP("Ingredients as cells with their known effects; the game mixes underneath, as with tempering. A trial: off until it is tried in play.",
-					"Ингредиенты ячейками с известными эффектами; смешивает игра под окном, как при заточке. Проба: выключено, пока не проверено в игре.") },
+			{ TrP("Replace alchemy", "Заменить алхимию"), &Core::PluginConfig::replaceAlchemyMenu,
+				TrP("Ingredients as cells with their known effects; the game mixes underneath, as with tempering.",
+					"Ингредиенты ячейками с известными эффектами; смешивает игра под окном, как при заточке.") },
 		};
 		constexpr int kMenuCount = static_cast<int>(std::size(kMenus));
 

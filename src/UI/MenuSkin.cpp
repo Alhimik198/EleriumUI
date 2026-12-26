@@ -148,6 +148,18 @@ namespace Elerium::UI
 		return SkinCol(ImVec4(MS().emptyTop.x, MS().emptyTop.y, MS().emptyTop.z, static_cast<float>(a_a) / 255.0f));
 	}
 
+	ImVec4 SkinInk(const ImVec4& a_c)
+	{
+		if (!SkinIsLight()) return a_c;
+		ImVec4 c = a_c;
+		for (int i = 0; i < 40 && 0.2126f * c.x * c.x + 0.7152f * c.y * c.y + 0.0722f * c.z * c.z > 0.085f; ++i) {
+			c.x *= 0.94f;
+			c.y *= 0.94f;
+			c.z *= 0.94f;
+		}
+		return c;
+	}
+
 	SkinScope::SkinScope() : on_(SkinIsLight())
 	{
 		if (!on_) return;

@@ -3,6 +3,9 @@
 namespace Elerium::FormUtils
 {
 	std::string              Trim(std::string_view a_str);
+	// the words of a text of the game's made for its movies: without <font ...>, <br> and the like; a_lines: line breaks
+	// kept (else spaces). A "<" that begins no tag stays
+	std::string              PlainText(std::string_view a_text, bool a_lines);
 	std::vector<std::string> Split(std::string_view a_str, std::string_view a_delim);
 	std::string              ToLower(std::string_view a_str);
 	bool                     IEquals(std::string_view a_a, std::string_view a_b);

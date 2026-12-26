@@ -180,6 +180,7 @@ namespace Elerium::UI
 	// fields, buttons) the skin's while a window is drawn. Dark skins are not touched by either.
 	bool  SkinIsLight();
 	ImU32 SkinDark(int a_r, int a_g, int a_b, int a_a);
+	ImVec4 SkinInk(const ImVec4& a_c);  // a word's or a mark's own bright colour, darkened until it reads on a light skin
 	class SkinScope
 	{
 	public:

@@ -3,6 +3,33 @@
 
 namespace Elerium::FormUtils
 {
+	std::string PlainText(std::string_view a_text, bool a_lines)
+	{
+		std::string out;
+		const auto  put = [&](char c) {
+			if (c == '\r' || c == '\t') c = ' ';
+			if (c == '\n' && !a_lines) c = ' ';
+			if (c == ' ' && (out.empty() || out.back() == ' ' || out.back() == '\n')) return;
+			if (c == '\n') {
+				while (!out.empty() && out.back() == ' ') out.pop_back();
+				if (out.empty() || out.ends_with("\n\n")) return;
+			}
+			out.push_back(c);
+		};
+		for (std::size_t i = 0; i < a_text.size(); ++i) {
+			if (a_text[i] == '<' && i + 1 < a_text.size() && (a_text[i + 1] == '/' || std::isalpha(static_cast<unsigned char>(a_text[i + 1])))) {
+				if (const auto end = a_text.find('>', i); end != std::string_view::npos) {
+					const auto tag = ToLower(a_text.substr(i + 1, 2));
+					if (tag == "br" || tag == "/p") put('\n');
+					i = end;
+					continue;
+				}
+			}
+			put(a_text[i]);
+		}
+		return Trim(out);
+	}
+
 	std::string Trim(std::string_view a_str)
 	{
 		const auto first = a_str.find_first_not_of(" \t\r\n");

@@ -545,7 +545,7 @@ namespace Elerium::Core
 		   << "; the vanilla magic menu (P, Tab -> Magic) opens the Elerium magic page\n"
 		   << "replace_magic_menu = " << (cfg.replaceMagicMenu ? "true" : "false") << "\n"
 		   << "replace_favorites_menu = " << (cfg.replaceFavoritesMenu ? "true" : "false") << "\n"
-		   << "; alchemy in the Elerium window (the game mixes, as with tempering) - a trial, off by default\n"
+		   << "; alchemy in the Elerium window (the game mixes, as with tempering)\n"
 		   << "replace_alchemy_menu = " << (cfg.replaceAlchemyMenu ? "true" : "false") << "\n"
 		   << "; the game's own \"Do you want to create this item?\" after every craft, improvement and potion in Elerium's window\n"
 		   << "; (off: enchanting and learning an enchantment are asked in Elerium's own window)\n"

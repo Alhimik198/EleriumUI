@@ -433,11 +433,11 @@ namespace Elerium::UI
 
 		// header
 		const char* title = cont.name.empty() ? Tr("Container", "Контейнер") : cont.name.c_str();
-		dl->AddText(nullptr, fs * 1.1f, ImVec2(p0.x + 12, p0.y + 6), IM_COL32(240, 232, 215, static_cast<int>(255 * a)), title);
+		dl->AddText(nullptr, fs * 1.1f, ImVec2(p0.x + 12, p0.y + 6), Col(SkinInk(ImVec4(0.94f, 0.91f, 0.84f, 1)), a), title);
 		if (cont.owned) {
 			const char*  st = Tr("STEAL", "КРАЖА");
 			const ImVec2 ts = ImGui::CalcTextSize(st);
-			dl->AddText(ImVec2(p1.x - ts.x - 10, p0.y + 8), IM_COL32(235, 90, 80, static_cast<int>(255 * a)), st);
+			dl->AddText(ImVec2(p1.x - ts.x - 10, p0.y + 8), Col(SkinInk(ImVec4(0.92f, 0.35f, 0.31f, 1)), a), st);
 		}
 		dl->AddLine(ImVec2(p0.x + 8, p0.y + headH), ImVec2(p1.x - 8, p0.y + headH), IM_COL32(120, 102, 76, static_cast<int>(110 * a)));
 
@@ -466,13 +466,13 @@ namespace Elerium::UI
 				dl->AddImage(spr->texId, i0, i1, spr->uv0, spr->uv1, IM_COL32(255, 255, 255, static_cast<int>(255 * a)));
 			} else {
 				const ImVec4 tint = HUD::DefaultIconTint(it.icon);
-				icons->DrawIcon(dl, it.icon, ImVec2(i0.x + 2, i0.y + 2), ImVec2(i1.x - 2, i1.y - 2), Col(tint, a), a);
+				icons->DrawIcon(dl, it.icon, ImVec2(i0.x + 2, i0.y + 2), ImVec2(i1.x - 2, i1.y - 2), Col(SkinInk(tint), a), a);
 			}
 			ImVec4 nameCol = it.quest ? ImVec4(1.0f, 0.78f, 0.30f, 1) : it.enchanted ? ImVec4(0.45f, 0.68f, 1.0f, 1) : ImVec4(0.93f, 0.91f, 0.86f, 1);
 			std::string label = it.name;
 			if (it.count > 1) label += std::format(" ({})", it.count);
 			dl->PushClipRect(r0, ImVec2(r1.x - 70, r1.y), true);
-			dl->AddText(ImVec2(i1.x + 8, y + (rowH - fs) * 0.5f - 1), Col(nameCol, a), label.c_str());
+			dl->AddText(ImVec2(i1.x + 8, y + (rowH - fs) * 0.5f - 1), Col(SkinInk(nameCol), a), label.c_str());
 			dl->PopClipRect();
 			// value / weight on the right
 			const std::string vw = it.formId == kGoldId ? std::string{} : std::format("{}  {:.1f}", it.value, it.weight);

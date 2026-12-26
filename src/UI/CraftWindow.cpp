@@ -242,7 +242,7 @@ namespace Elerium::UI
 			const bool hov = ImGui::IsItemHovered();
 			if (act || hov) dl->AddRectFilled(p0, ImVec2(p0.x + a_w, p0.y + rh), act ? Col(MS().select, 0.85f) : IM_COL32(255, 255, 255, 14), 3.0f);
 			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, KindIcon(k), ImVec2(p0.x + 6, p0.y + 5), ImVec2(p0.x + 26, p0.y + 25),
-				Col(act ? ImVec4(1, 0.93f, 0.85f, 1) : ImVec4(0.75f, 0.70f, 0.62f, 1)));
+				Col(SkinInk(act ? ImVec4(1, 0.93f, 0.85f, 1) : ImVec4(0.75f, 0.70f, 0.62f, 1))));
 			dl->AddText(ImVec2(p0.x + 34, p0.y + 7), Col(act ? Theme::kText : Theme::kMuted), CraftModel::KindName(k));
 			const std::string cnt = std::to_string(n);
 			const float       tw = ImGui::CalcTextSize(cnt.c_str()).x;

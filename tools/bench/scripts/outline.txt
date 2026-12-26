@@ -2,13 +2,8 @@ frames 5
 sky 1
 click 1420 31
 move 600 500
-spf settings {"name":"hud_text_outline","value":0}
-frames 10
-shot o0
-spf settings {"name":"hud_text_outline","value":0.7}
+frames 20
+shot day
+sky 0
 frames 5
-shot o7
-spf settings {"name":"hud_text_outline","value":1}
-frames 5
-shot o10
-page 0
+shot grey

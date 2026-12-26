@@ -281,7 +281,7 @@ namespace Elerium::UI
 			dl->AddRectFilled(p0, ImVec2(p0.x + b, p0.y + b), act ? SkinCol(MS().select, 0.9f) : SkinCol(hov ? MS().emptyTopHover : MS().emptyTop), MS().slotRounding);
 			dl->AddRect(p0, ImVec2(p0.x + b, p0.y + b), act ? Col(kGold, 0.9f) : SkinCol(MS().emptyEdge), MS().slotRounding, 0, MS().borderWidth);
 			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, CatIcon(c), ImVec2(p0.x + 6, p0.y + 6), ImVec2(p0.x + b - 6, p0.y + b - 6),
-				Col(act ? ImVec4(1, 0.93f, 0.85f, 1) : ImVec4(0.75f, 0.70f, 0.62f, 1)));
+				Col(SkinInk(act ? ImVec4(1, 0.93f, 0.85f, 1) : ImVec4(0.75f, 0.70f, 0.62f, 1))));
 			if (hov) ImGui::SetTooltip("%s (%d)", MagicModel::CategoryName(c), n);
 			ImGui::PopID();
 			x = ImGui::GetItemRectMax().x - x0 + 4;

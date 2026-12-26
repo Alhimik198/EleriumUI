@@ -109,6 +109,7 @@ namespace Elerium::HUD
 			const Game::ActiveEffectInfo*      a_effs,
 			std::size_t                        a_count)
 		{
+			const BarPrimitives::TextOnPanel plate(a_w.style.bgColor, a_alpha * 0.85f);
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * 0.85f), round);
 			if (a_w.style.borderThickness > 0.05f) {
@@ -749,6 +750,7 @@ namespace Elerium::HUD
 			std::size_t            a_badLine = SIZE_MAX,  // of this line, what is from a_badFrom on is red
 			std::size_t            a_badFrom = 0)
 		{
+			const BarPrimitives::TextOnPanel plate(a_w.style.bgColor, a_alpha);
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
 			if (a_w.style.borderThickness > 0.05f) {
@@ -855,6 +857,7 @@ namespace Elerium::HUD
 			const std::vector<Game::LootNotification>& a_notes,
 			bool                                   a_preview)
 		{
+			const BarPrimitives::TextOnPanel plate(a_w.style.bgColor, a_alpha * 0.82f);
 			std::vector<Game::LootNotification> list = a_notes;
 			if (list.empty() && a_preview) {
 				list.push_back({ "Ebony Ingot", 2, IconId::LootBag, 0, "", 0.2f, 4.5f });
@@ -951,6 +954,7 @@ namespace Elerium::HUD
 		// next level. No frame: a soft band and two lines, so that it reads over any view
 		void DrawEventBanner(ImDrawList* a_dl, const HudWidgetConfig& a_w, ImVec2 a_min, ImVec2 a_max, float a_alpha, float a_dt, bool a_preview)
 		{
+			const BarPrimitives::TextOnPanel plate(a_w.style.bgColor, a_alpha);
 			const auto& ko = a_w.kindOpts;
 			const unsigned kinds = (ko.evQuests ? 1u : 0u) | (ko.evSkills ? 2u : 0u) | (ko.evWords ? 4u : 0u) | (ko.evPlaces ? 8u : 0u);
 			auto           ev = Game::GameEvents::GetSingleton()->Current(a_alpha > 0.05f ? a_dt : 0.0f, kinds, ko.evSeconds);

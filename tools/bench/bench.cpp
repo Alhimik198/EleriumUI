@@ -214,6 +214,7 @@ int main(int argc, char** argv)
 		}
 		else if (op == "sky") { ss >> sky; frame(); }  // 0 the usual grey .. 1 a bright sky behind the HUD
 		else if (op == "missing") { eng->AddMissingWidgets(m); std::cout << m << "\n"; frame(); }
+		else if (op == "plain") { std::string t; std::getline(ss >> std::ws, t); for (std::size_t i; (i = t.find("\\n")) != std::string::npos;) t.replace(i, 2, "\n"); std::cout << "PLAIN [" << FormUtils::PlainText(t, true) << "] [" << FormUtils::PlainText(t, false) << "]\n"; }
 		else if (op == "clock") {
 			for (const char* s : { "Tirdas, 11:57 AM, 3rd of Sun's Dusk, 4E 201", "Тирдас, 9:05 PM, 3-й день", "11:57", "no time here", "A: 7:30 до полудня, x" }) {
 				for (const bool h12 : { false, true }) std::cout << "CLOCK " << s << " -> " << UI::Clock::InDate(s, 23.95f, h12) << "\n";

@@ -192,6 +192,20 @@ namespace Elerium::HUD::BarPrimitives
 		return ImGui::GetColorU32(c);
 	}
 
+	namespace
+	{
+		float g_edgeLeft = 1.0f;  // of the edge around words, on the panel being drawn (render thread)
+	}
+
+	TextOnPanel::TextOnPanel(const ImVec4& a_bg, float a_drawn) : before_(g_edgeLeft)
+	{
+		const float dark = 1.0f - (0.30f * a_bg.x + 0.59f * a_bg.y + 0.11f * a_bg.z);
+		const float cover = a_bg.w * std::clamp(a_drawn, 0.0f, 1.0f);
+		g_edgeLeft = dark < 0.6f ? 1.0f : 1.0f - std::clamp((cover - 0.35f) / 0.30f, 0.0f, 1.0f);
+	}
+
+	TextOnPanel::~TextOnPanel() { g_edgeLeft = before_; }
+
 	void DrawShadowText(
 		ImDrawList* a_dl,
 		ImFont*     a_font,
@@ -203,7 +217,7 @@ namespace Elerium::HUD::BarPrimitives
 	{
 		if (!a_text || a_text[0] == '\0') return;
 		// an edge all around: grey words without a backing were lost on snow and sky. Dark words get a light one
-		if (const float edge = Core::ConfigManager::GetSingleton()->GetHudTextOutlineFast(); edge > 0.01f) {
+		if (const float edge = Core::ConfigManager::GetSingleton()->GetHudTextOutlineFast() * g_edgeLeft; edge > 0.01f) {
 			const float r = static_cast<float>(a_col & 0xFF), g = static_cast<float>((a_col >> 8) & 0xFF), b = static_cast<float>((a_col >> 16) & 0xFF);
 			const bool  dark = 0.30f * r + 0.59f * g + 0.11f * b < 70.0f;
 			// whole pixels: a part of one blurs small letters. The words themselves stand on one too, else the edge
@@ -851,7 +865,9 @@ namespace Elerium::HUD::BarPrimitives
 		if (a_w.textLayout == TextLayout::None) return;
 		ImFont*     font = ImGui::GetFont();
 		const float fontSize = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale, 0.55f, 2.5f);
-		const ImU32 txtCol = ColWithAlpha(a_w.style.textColor, a_alpha);
+		// dimmed (out of combat, say) a bar still shows how full it is, but its words were lost: they dim less
+		const float dim = std::clamp(a_alpha, 0.0f, 1.0f);
+		const ImU32 txtCol = ColWithAlpha(a_w.style.textColor, dim * (2.0f - dim));
 		const bool  hasL = a_leftText && a_leftText[0] != '\0';
 		const bool  hasR = a_rightText && a_rightText[0] != '\0';
 		if (!hasL && !hasR) return;

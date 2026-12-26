@@ -725,17 +725,7 @@ namespace Elerium::Game
 			if (std::string t; SKSE::Translation::Translate(text, t) && !t.empty()) text = std::move(t);
 		}
 		// the movie's field takes HTML; here only the words are wanted
-		std::string plain;
-		for (std::size_t i = 0; i < text.size(); ++i) {
-			if (text[i] == '<' && i + 1 < text.size() && (text[i + 1] == '/' || std::isalpha(static_cast<unsigned char>(text[i + 1])))) {
-				if (const auto end = text.find('>', i); end != std::string::npos) {
-					i = end;
-					continue;
-				}
-			}
-			plain.push_back(text[i] == '\n' || text[i] == '\r' ? ' ' : text[i]);
-		}
-		plain = FormUtils::TruncateUtf8(FormUtils::Trim(plain), 400);
+		std::string plain = FormUtils::TruncateUtf8(FormUtils::PlainText(text, false), 400);
 		if (plain.empty()) return;
 
 		const std::string added = FormUtils::Trim(a_added);

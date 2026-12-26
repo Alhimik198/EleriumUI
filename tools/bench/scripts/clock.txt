@@ -6,3 +6,5 @@ spf page {"open":"nothing"}
 click 1220 31
 frames 5
 shot general
+plain <font color="#999999">Создано:  Зелье - Повышение здоровья\n\n\nОткрытые эффекты:\n<font color="#ffffff">Повышение здоровья</font> (<font color="#999999">Пшеница</font>)
+plain <b>a</b> < b, 5 <6, x<br>y
