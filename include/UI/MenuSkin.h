@@ -175,6 +175,25 @@ namespace Elerium::UI
 		mutable bool                     cacheValid_{ false };
 	};
 
+	// Is the window skin a light one (dark words on paper)? What the windows draw in colours of their own is dark:
+	// SkinDark() gives those fills, or the skin's own light one; SkinScope makes the general colours (text, muted,
+	// fields, buttons) the skin's while a window is drawn. Dark skins are not touched by either.
+	bool  SkinIsLight();
+	ImU32 SkinDark(int a_r, int a_g, int a_b, int a_a);
+	class SkinScope
+	{
+	public:
+		SkinScope();
+		~SkinScope();
+		SkinScope(const SkinScope&) = delete;
+		SkinScope& operator=(const SkinScope&) = delete;
+
+	private:
+		bool                on_{ false };
+		std::vector<ImVec4> theme_;
+		std::vector<ImVec4> style_;
+	};
+
 	// colour helpers for the windows
 	inline ImU32 SkinCol(const ImVec4& a_c, float a_alpha = 1.0f)
 	{

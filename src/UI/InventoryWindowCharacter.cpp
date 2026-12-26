@@ -59,7 +59,7 @@ namespace Elerium::UI
 				// how many are nocked
 				const std::string cnt = item->count >= 10000 ? std::format("{}k", item->count / 1000) : std::to_string(item->count);
 				const ImVec2      ts = ImGui::CalcTextSize(cnt.c_str());
-				TextShadowed(dl, ImVec2(p1.x - ts.x - 4, p1.y - ts.y - 3), IM_COL32(235, 235, 235, 255), cnt.c_str());
+				TextShadowed(dl, ImVec2(p1.x - ts.x - 4, p1.y - ts.y - 3), SkinCol(MS().label), cnt.c_str());
 			}
 			if (hovered && !drag) {
 				hoveredId_ = item->key;
@@ -651,7 +651,7 @@ namespace Elerium::UI
 					line = std::format("{} {:.0f}   ", weap ? Tr("Damage", "Урон") : Tr("Armor", "Броня"), a_focus->rating);
 				}
 				line += std::format("{} {:.1f}   {} {}", Tr("Weight", "Вес"), a_focus->weight, Tr("Value", "Цена"), a_focus->value);
-				dl->AddText(ImVec2(x0 + 4, y0 + ImGui::GetFontSize() + 3), IM_COL32(220, 215, 205, 255), line.c_str());
+				dl->AddText(ImVec2(x0 + 4, y0 + ImGui::GetFontSize() + 3), SkinCol(Theme::kText), line.c_str());
 				dl->PopClipRect();
 			}
 		}
@@ -895,7 +895,7 @@ namespace Elerium::UI
 		if (cell.row >= DollLayout::kSideRows) y0 = fanAnchor_.y - s - gap * 3;  // the bottom row opens upwards
 		const ImVec2 f0(x0, y0), f1(x0 + fw, y0 + s + gap * 2 + ImGui::GetFontSize());
 		auto*        dl = ImGui::GetWindowDrawList();
-		dl->AddRectFilled(f0, f1, IM_COL32(16, 14, 12, 245), 4.0f);
+		dl->AddRectFilled(f0, f1, SkinDark(16, 14, 12, 245), 4.0f);
 		dl->AddRect(f0, f1, Col(kFrame, 0.85f), 4.0f);
 
 		const DragPayload* drag = PeekDrag();
@@ -1083,7 +1083,7 @@ namespace Elerium::UI
 		const float rowH = fs + 12.0f;
 		const ImVec2 c0(a_s0.x + 6, a_s0.y + 4);
 		const ImVec2 c1(c0.x + cardW, c0.y + fs + 10 + shown * (rowH + 4) + (dollView_.offers.size() > 3 ? fs + 4 : 0));
-		dl->AddRectFilled(c0, c1, IM_COL32(18, 16, 14, 238), 4.0f);
+		dl->AddRectFilled(c0, c1, SkinDark(18, 16, 14, 238), 4.0f);
 		dl->AddRect(c0, c1, Col(kCanDrop, 0.75f), 4.0f, 0, 1.2f);
 		dl->AddText(ImVec2(c0.x + 8, c0.y + 5), Col(kGoldText), Tr("New body slots - drag onto the doll", "Новые слоты - перетащите на куклу"));
 		float y = c0.y + fs + 10;
@@ -1096,7 +1096,7 @@ namespace Elerium::UI
 			ImGui::SetCursorScreenPos(r0);
 			ImGui::InvisibleButton("##chip", ImVec2(chipW, rowH));
 			const bool hov = ImGui::IsItemHovered();
-			dl->AddRectFilled(r0, ImVec2(r0.x + chipW, r0.y + rowH), hov ? IM_COL32(70, 52, 30, 255) : IM_COL32(44, 36, 26, 255), 3.0f);
+			dl->AddRectFilled(r0, ImVec2(r0.x + chipW, r0.y + rowH), hov ? SkinDark(70, 52, 30, 255) : SkinDark(44, 36, 26, 255), 3.0f);
 			DrawItemImage(dl, *off.example, ImVec2(r0.x + 2, r0.y + 1), ImVec2(r0.x + rowH - 2, r0.y + rowH - 1), 1.0f, false);
 			const std::string txt = std::format("{}  {}", 30 + off.bit, DollLayout::SlotName(30 + off.bit));
 			dl->PushClipRect(r0, ImVec2(r0.x + chipW - 2, r0.y + rowH), true);
@@ -1187,7 +1187,7 @@ namespace Elerium::UI
 			const float       w = std::min(maxW, tw + 2 * h + 18.0f);
 			const float       x = a_right ? a_x - w : a_x;
 			const ImVec2      p0(x, y), p1(x + w, y + h);
-			dl->AddRectFilled(p0, p1, IM_COL32(16, 14, 12, 225), 4.0f);
+			dl->AddRectFilled(p0, p1, SkinDark(16, 14, 12, 225), 4.0f);
 			dl->AddRect(p0, p1, Col(kFrame, 0.85f), 4.0f);
 			ImGui::PushID(static_cast<int>(a_row) + 7000);
 			ImGui::SetCursorScreenPos(p0);
@@ -1395,8 +1395,8 @@ namespace Elerium::UI
 			} else {
 				const ImVec2 p = ImGui::GetCursorScreenPos();
 				ImGui::Dummy(ImVec2(cell, cell));
-				dl->AddRectFilled(p, ImVec2(p.x + cell, p.y + cell), IM_COL32(14, 13, 12, 255), 2.0f);
-				dl->AddRect(p, ImVec2(p.x + cell, p.y + cell), IM_COL32(48, 43, 37, 255), 2.0f);
+				dl->AddRectFilled(p, ImVec2(p.x + cell, p.y + cell), SkinDark(14, 13, 12, 255), 2.0f);
+				dl->AddRect(p, ImVec2(p.x + cell, p.y + cell), SkinDark(48, 43, 37, 255), 2.0f);
 			}
 		}
 		ImGui::SetCursorScreenPos(ImVec2(a_max.x - arrow, y + (cell - 24.0f) * 0.5f));

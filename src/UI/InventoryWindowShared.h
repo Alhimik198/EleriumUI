@@ -88,7 +88,7 @@ namespace Elerium::UI
 
 		inline void TextShadowed(ImDrawList* a_dl, ImVec2 a_pos, ImU32 a_col, const char* a_txt)
 		{
-			a_dl->AddText(ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), IM_COL32(0, 0, 0, 200), a_txt);
+			a_dl->AddText(ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), SkinIsLight() ? IM_COL32(255, 252, 244, 150) : IM_COL32(0, 0, 0, 200), a_txt);
 			a_dl->AddText(a_pos, a_col, a_txt);
 		}
 

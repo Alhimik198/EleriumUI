@@ -106,6 +106,7 @@ namespace Elerium::Core
 		bool          replaceCraftingMenu{ true };      // workbench recipes (forge, tanning, cooking...) -> the Elerium crafting page
 		bool          replacePickpocketMenu{ true };    // pickpocketing -> the Elerium loot window (the game rolls every attempt)
 		bool          replaceTemperingMenu{ true };
+		bool          confirmCrafting{ false };          // the game's own "create this item?" after every craft, improvement and potion
 		bool          yieldToHandcraftMods{ true };     // a bench a hand-crafting mod (Hearthcooking...) plays at stays vanilla
 		bool          replaceFavoritesMenu{ true };
 		bool          replaceAlchemyMenu{ false };

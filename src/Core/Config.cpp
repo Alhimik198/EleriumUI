@@ -255,6 +255,7 @@ namespace Elerium::Core
 			else if (key == "replace_magic_menu") loaded.replaceMagicMenu = ParseBool(val, loaded.replaceMagicMenu);
 			else if (key == "replace_favorites_menu") loaded.replaceFavoritesMenu = ParseBool(val, loaded.replaceFavoritesMenu);
 			else if (key == "replace_alchemy_menu") loaded.replaceAlchemyMenu = ParseBool(val, loaded.replaceAlchemyMenu);
+			else if (key == "confirm_crafting") loaded.confirmCrafting = ParseBool(val, loaded.confirmCrafting);
 			else if (key == "replace_enchanting_menu") loaded.replaceEnchantingMenu = ParseBool(val, loaded.replaceEnchantingMenu);
 			else if (key == "replace_follower_menu") loaded.replaceFollowerMenu = ParseBool(val, loaded.replaceFollowerMenu);
 			else if (key == "replace_sleep_wait_menu") loaded.replaceSleepWaitMenu = ParseBool(val, loaded.replaceSleepWaitMenu);
@@ -541,6 +542,9 @@ namespace Elerium::Core
 		   << "replace_favorites_menu = " << (cfg.replaceFavoritesMenu ? "true" : "false") << "\n"
 		   << "; alchemy in the Elerium window (the game mixes, as with tempering) - a trial, off by default\n"
 		   << "replace_alchemy_menu = " << (cfg.replaceAlchemyMenu ? "true" : "false") << "\n"
+		   << "; the game's own \"Do you want to create this item?\" after every craft, improvement and potion in Elerium's window\n"
+		   << "; (enchanting always asks)\n"
+		   << "confirm_crafting = " << (cfg.confirmCrafting ? "true" : "false") << "\n"
 		   << "; enchanting in the Elerium window (the game enchants, as with tempering) - a trial, off by default\n"
 		   << "replace_enchanting_menu = " << (cfg.replaceEnchantingMenu ? "true" : "false") << "\n"
 		   << "replace_follower_menu = " << (cfg.replaceFollowerMenu ? "true" : "false") << "\n"

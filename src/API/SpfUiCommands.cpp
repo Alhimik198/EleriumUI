@@ -832,12 +832,13 @@ namespace Elerium::API::SpfBridge
 			// the request is behind this in the queue: one turn lets it begin, then until the game is done
 			// (or asks something first)
 			OnMain([]() { return json(nullptr); });
-			WaitFor(4000ms, []() { return !CraftBusy(CurrentBench()) || OverlayRenderer::GameMessageBoxUp(); });
+			WaitFor(4000ms, []() { return !CraftBusy(CurrentBench()); });
 			return OnMain([asked]() {
 				json       out = CraftState();
 				const auto item = asked["item"].get<RE::FormID>();
 				out["item_id"] = item;
-				out["made"] = item ? json(std::max(0, CountIn(RE::PlayerCharacter::GetSingleton(), item) - asked["before"].get<std::int32_t>())) : json(nullptr);
+				// still at it (the game's question is up): nothing to count yet, ask "result" later
+				out["made"] = item && !CraftBusy(CurrentBench()) ? json(std::max(0, CountIn(RE::PlayerCharacter::GetSingleton(), item) - asked["before"].get<std::int32_t>())) : json(nullptr);
 				return out;
 			});
 		}
@@ -921,7 +922,7 @@ namespace Elerium::API::SpfBridge
 					list.push_back({ { "id", b.id }, { "name", UI::Tr(b.nameEn.c_str(), b.nameRu.c_str()) }, { "preset", b.hudPreset }, { "hud_skin", b.hudSkin }, { "window_skin", b.menuSkin }, { "icon_pack", b.iconPack }, { "missing", b.missing } });
 				}
 				// "last": parts of it may have been changed since
-				return json{ { "last", Core::ConfigManager::GetSingleton()->Get().activeBundle }, { "message", msg }, { "bundles", std::move(list) } };
+				return json{ { "active", OrNull(UI::BundleManager::GetSingleton()->Current().empty() ? nullptr : UI::BundleManager::GetSingleton()->Current().c_str()) }, { "last", Core::ConfigManager::GetSingleton()->Get().activeBundle }, { "message", msg }, { "bundles", std::move(list) } };
 			});
 		}
 
@@ -966,7 +967,10 @@ namespace Elerium::API::SpfBridge
 		bool SetByOwner(const std::string& a_name, const std::string& a_value)
 		{
 			if (a_name == "[general] active_preset") LoadPreset(a_value);
-			else if (a_name == "[general] active_bundle") ApplyBundle(a_value);
+			else if (a_name == "[general] active_bundle") {
+				if (a_value.empty()) return false;  // no bundle: only the name goes
+				ApplyBundle(a_value);
+			}
 			else if (a_name == "[inventory] menu_skin") LoadWindowSkin(a_value);
 			else if (a_name == "[inventory] tween_skin") LoadTabSkin(a_value);
 			else if (a_name == "[general] icon_pack") UI::BundleManager::SetIconPack(a_value.empty() ? a_value : OneOf(UI::BundleManager::IconPacks(), a_value, "icon pack"));

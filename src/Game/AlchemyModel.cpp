@@ -1,7 +1,9 @@
 #include "Game/AlchemyModel.h"
 #include "API/EleriumApiServer.h"
 #include "Core/MainTask.h"
+#include "Game/CraftConfirm.h"
 #include "UI/Localization.h"
+#include "UI/OverlayRenderer.h"
 #include "Utils/FormUtils.h"
 
 namespace Elerium::Game
@@ -177,9 +179,11 @@ namespace Elerium::Game
 		// after "Create": the chosen ingredients were used up -> a potion was made
 		bool retryCraft = false;
 		std::unique_lock lk(mtx_);
+		if (pendingCount_ >= 0 && UI::OverlayRenderer::GameMessageBoxUp()) pendingAt_ = now;  // it asks or tells first
 		if (pendingCount_ >= 0 && now - pendingAt_ >= 300) {
 			if (chosenCount < pendingCount_ || s.chosen == 0) {
-				lastMessage_ = std::format("{}", UI::Tr("Made a potion.", "Зелье создано."));
+				lastMessage_ = CraftConfirm::TakeText();  // what the game's box said (made, learnt)
+				if (lastMessage_.empty()) lastMessage_ = UI::Tr("Made a potion.", "Зелье создано.");
 				logger::info("[Alchemy] made a potion ({} -> {} ingredient(s) chosen).", pendingCount_, chosenCount);
 				API::EmitUiEvent(EleriumAPI::UiEventType::ItemCrafted, pendingPotion_, -1, 1);
 				pendingCount_ = -1;

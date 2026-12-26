@@ -216,6 +216,7 @@ namespace Elerium::UI
 		selPending_ = selAnchor_ = 0;
 		marquee_ = false;
 		groupSelected_.store(false, std::memory_order_release);
+		settingsPanel_ = skinEditor_ = false;  // opened again, the window stands alone
 		ClearOffer();  // a deal not confirmed: nothing moved, everything is back
 		if (layCellDirty_) {  // the cells of a layout with its own size, changed from the bag's menu
 			layCellDirty_ = false;
@@ -676,6 +677,7 @@ namespace Elerium::UI
 
 	void InventoryWindow::Render(float a_dt)
 	{
+		const SkinScope colours;
 		pulse_ += a_dt;
 		{
 			// the grids' cells: the layout in use, else [Inventory]; Ctrl + the wheel changed them a moment ago: saved now
@@ -894,7 +896,7 @@ namespace Elerium::UI
 		const char*  lbl = it->quest ? Tr("Quest item: can't be dropped", "Квестовый предмет: нельзя выбросить") : Tr("Release to drop", "Отпустите - выбросить");
 		const ImVec2 ts = ImGui::CalcTextSize(lbl);
 		const ImVec2 p(m.x + 18, m.y + 22);
-		fg->AddRectFilled(ImVec2(p.x - 8, p.y - 5), ImVec2(p.x + ts.x + 8, p.y + ts.y + 5), IM_COL32(16, 12, 10, 230), 3.0f);
+		fg->AddRectFilled(ImVec2(p.x - 8, p.y - 5), ImVec2(p.x + ts.x + 8, p.y + ts.y + 5), SkinDark(16, 12, 10, 230), 3.0f);
 		fg->AddRect(ImVec2(p.x - 8, p.y - 5), ImVec2(p.x + ts.x + 8, p.y + ts.y + 5), Col(it->quest ? Theme::kMuted : Theme::kBad, 0.9f), 3.0f, 0, 1.2f);
 		fg->AddText(p, Col(it->quest ? Theme::kMuted : Theme::kBad), lbl);
 

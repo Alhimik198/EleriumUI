@@ -3,6 +3,7 @@
 #include "Core/MainTask.h"
 #include "Utils/FormUtils.h"
 #include "UI/Localization.h"
+#include "UI/OverlayRenderer.h"
 
 namespace Elerium::Game
 {
@@ -164,9 +165,15 @@ namespace Elerium::Game
 		}
 		rows_ = std::move(out);
 		// after an "Improve": did the game change the item's line (a better quality)?
-		if (pendingIndex_ >= 0 && now - pendingAt_ >= 250) {
-			const bool changed = pendingIndex_ >= static_cast<int>(rows_.size()) || rows_[pendingIndex_].text != pendingText_;
-			if (!changed && pendingTry_ == 0) {
+		if (pendingIndex_ >= 0 && UI::OverlayRenderer::GameMessageBoxUp()) {
+			pendingAsked_ = true;  // it asks first: nothing is judged, and nothing pressed again, before the answer
+			pendingAt_ = now;
+		}
+		if (pendingIndex_ >= 0 && now - pendingAt_ >= 350) {
+			std::int32_t mats = 0;
+			for (auto* o : pendingNeeds_) mats += have(o);
+			const bool changed = pendingNeeds_.empty() ? pendingIndex_ >= static_cast<int>(rows_.size()) || rows_[pendingIndex_].text != pendingText_ : mats < pendingMats_;
+			if (!changed && pendingTry_ == 0 && !pendingAsked_) {
 				// not improved by the direct call: press the movie's own craft button as the player would
 				pendingTry_ = 1;
 				pendingAt_ = now;
@@ -176,13 +183,17 @@ namespace Elerium::Game
 				Publish();
 				return;
 			}
-			std::string msg = changed ? std::format("{}: {}", UI::Tr("Improved", "Улучшено"), pendingIndex_ < static_cast<int>(rows_.size()) ? rows_[pendingIndex_].text : pendingText_)
+			// the line that was not there before: one of a stack improved stands apart from it
+			std::string now_ = pendingText_;
+			for (const auto& r : rows_) {
+				if (r.item == pendingItem_ && std::ranges::find(pendingTexts_, r.text) == pendingTexts_.end()) now_ = r.text;
+			}
+			std::string msg = changed ? std::format("{}: {}", UI::Tr("Improved", "Улучшено"), now_)
+			                       : pendingAsked_ ? std::string(UI::Tr("Not improved.", "Не улучшено."))
 			                       : std::string(UI::Tr("The game did not improve it (a perk is missing, or it is as good as your skill allows).",
 			                                            "Игра не улучшила предмет (не хватает перка или качество уже предельное для вашего навыка)."));
 			logger::info("[Temper] result: {}", msg);
-			if (changed && pendingIndex_ < static_cast<int>(rows_.size()) && rows_[pendingIndex_].item) {
-				API::EmitUiEvent(EleriumAPI::UiEventType::ItemTempered, rows_[pendingIndex_].item->GetFormID());
-			}
+			if (changed && pendingItem_) API::EmitUiEvent(EleriumAPI::UiEventType::ItemTempered, pendingItem_->GetFormID());
 			{
 				std::scoped_lock lk(mtx_);
 				lastMessage_ = std::move(msg);
@@ -212,7 +223,7 @@ namespace Elerium::Game
 	{
 		auto* sm = Menu();
 		auto* menu = VanillaMenu();
-		if (!sm || !menu || !menu->uiMovie || a_index < 0 || static_cast<std::uint32_t>(a_index) >= sm->recipes.size()) return;
+		if (Busy() || !sm || !menu || !menu->uiMovie || a_index < 0 || static_cast<std::uint32_t>(a_index) >= sm->recipes.size()) return;
 		// what the vanilla movie does when the player picks the item and presses the craft button
 		sm->selectedIndex = a_index;
 		sm->currentIndex = static_cast<std::uint32_t>(a_index);
@@ -227,6 +238,20 @@ namespace Elerium::Game
 		pendingAt_ = ::GetTickCount64();
 		pendingText_ = a_index < static_cast<int>(rows_.size()) ? rows_[a_index].text : std::string{};
 		pendingTry_ = 0;
+		pendingAsked_ = false;
+		pendingItem_ = nullptr;
+		pendingTexts_.clear();
+		pendingNeeds_.clear();
+		pendingMats_ = 0;
+		for (const auto& r : rows_) pendingTexts_.push_back(r.text);
+		if (a_index < static_cast<int>(rows_.size())) {
+			pendingItem_ = rows_[a_index].item;
+			auto* p = RE::PlayerCharacter::GetSingleton();
+			for (const auto& n : rows_[a_index].needs) {
+				pendingNeeds_.push_back(n.obj);
+				if (p) pendingMats_ += p->GetItemCount(n.obj);
+			}
+		}
 		const bool chose = call("ChooseItem", { static_cast<double>(a_index) });
 		const bool made = call("CraftSelectedItem", {});
 		logger::info("[Temper] improve #{} '{}': choose {}, craft {}.", a_index, a_index < static_cast<int>(rows_.size()) ? rows_[a_index].text : std::string{}, chose, made);

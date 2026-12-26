@@ -67,16 +67,19 @@ namespace Elerium::Game
 		static constexpr std::size_t kSlotCount = 18;
 		struct CachedSlot
 		{
-			std::array<RE::GFxValue, 4> clips{};
+			static constexpr std::size_t kMost = 24;
+			std::array<RE::GFxValue, kMost> clips{};
+			std::array<std::string, kMost>  names{};  // the path of each: a clip found again keeps what it was like
 			std::uint8_t                count{ 0 };
 			bool                        resolved{ false };
 			// how each clip was before we hid it, given back when it is shown again
-			std::array<bool, 4>         origVisible{};
-			std::array<double, 4>       origAlpha{};
-			std::array<bool, 4>         haveOrig{};
+			std::array<bool, kMost>     origVisible{};
+			std::array<double, kMost>   origAlpha{};
+			std::array<bool, kMost>     haveOrig{};
 		};
 
 		static void ShowSlot(CachedSlot& a_slot);
+		static void FindClips(RE::GFxValue& a_root, std::span<const char* const> a_paths, CachedSlot& a_slot);
 
 		RE::GFxMovieView*                  lastMovie_{ nullptr };
 		HUD::VanillaHudFlags               lastApplied_{};

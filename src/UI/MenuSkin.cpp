@@ -125,6 +125,73 @@ namespace Elerium::UI
 	MenuSkin& MS() { return g_skin; }
 	MenuSkin& TS() { return MenuSkinManager::GetSingleton()->TweenSkinName().empty() ? g_skin : g_tweenSkin; }
 
+	namespace
+	{
+		ImVec4 Between(const ImVec4& a_a, const ImVec4& a_b, float a_t) { return { a_a.x + (a_b.x - a_a.x) * a_t, a_a.y + (a_b.y - a_a.y) * a_t, a_a.z + (a_b.z - a_a.z) * a_t, 1.0f }; }
+
+		std::array<ImVec4*, 13> ThemeColours()
+		{
+			return { &Theme::kText, &Theme::kMuted, &Theme::kAccent, &Theme::kAccentHover, &Theme::kAccentActive, &Theme::kGood, &Theme::kBad, &Theme::kWarn, &Theme::kAmber,
+				&Theme::kSelect, &Theme::kSelectHover, &Theme::kFrameBg, &Theme::kFrameHover };
+		}
+	}
+
+	bool SkinIsLight()
+	{
+		const auto& c = MS().panelBg;
+		return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z > 0.45f;
+	}
+
+	ImU32 SkinDark(int a_r, int a_g, int a_b, int a_a)
+	{
+		if (!SkinIsLight()) return IM_COL32(a_r, a_g, a_b, a_a);
+		return SkinCol(ImVec4(MS().emptyTop.x, MS().emptyTop.y, MS().emptyTop.z, static_cast<float>(a_a) / 255.0f));
+	}
+
+	SkinScope::SkinScope() : on_(SkinIsLight())
+	{
+		if (!on_) return;
+		const auto& s = MS();
+		auto&       c = ImGui::GetStyle().Colors;
+		for (const auto* t : ThemeColours()) theme_.push_back(*t);
+		style_.assign(std::begin(c), std::end(c));
+		Theme::kText = s.label;
+		Theme::kMuted = Between(s.label, s.panelBg, 0.28f);
+		Theme::kAccent = Theme::kAccentHover = Theme::kAccentActive = s.gold;
+		Theme::kGood = s.good;
+		Theme::kBad = s.bad;
+		Theme::kWarn = Theme::kAmber = s.quest;
+		Theme::kSelect = Theme::kSelectHover = s.select;
+		Theme::kFrameBg = s.emptyTop;
+		Theme::kFrameHover = s.emptyTopHover;
+		const auto set = [&](std::initializer_list<ImGuiCol> a_which, const ImVec4& a_v) {
+			for (const auto i : a_which) c[i] = a_v;
+		};
+		set({ ImGuiCol_Text }, s.label);
+		set({ ImGuiCol_TextDisabled }, Theme::kMuted);
+		set({ ImGuiCol_WindowBg }, s.panelBg);
+		set({ ImGuiCol_ChildBg }, s.paneBg);
+		set({ ImGuiCol_PopupBg }, s.popupTop);
+		set({ ImGuiCol_TitleBg, ImGuiCol_TitleBgActive, ImGuiCol_TitleBgCollapsed, ImGuiCol_MenuBarBg }, s.tabIdleTop);
+		set({ ImGuiCol_FrameBg }, s.emptyTop);
+		set({ ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive }, s.emptyTopHover);
+		set({ ImGuiCol_Button, ImGuiCol_Tab }, s.tabIdleTop);
+		set({ ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive, ImGuiCol_Header, ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive, ImGuiCol_TabHovered, ImGuiCol_TabSelected }, s.select);
+		set({ ImGuiCol_CheckMark, ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive, ImGuiCol_NavCursor, ImGuiCol_DragDropTarget }, s.gold);
+		set({ ImGuiCol_Border, ImGuiCol_Separator }, ImVec4(s.frame.x, s.frame.y, s.frame.z, 0.55f));
+		set({ ImGuiCol_ScrollbarBg }, ImVec4(s.paneBg.x, s.paneBg.y, s.paneBg.z, 0.5f));
+		set({ ImGuiCol_ScrollbarGrab, ImGuiCol_ScrollbarGrabHovered, ImGuiCol_ScrollbarGrabActive }, ImVec4(s.frame.x, s.frame.y, s.frame.z, 0.75f));
+		set({ ImGuiCol_TextSelectedBg }, ImVec4(s.gold.x, s.gold.y, s.gold.z, 0.30f));
+	}
+
+	SkinScope::~SkinScope()
+	{
+		if (!on_) return;
+		const auto t = ThemeColours();
+		for (std::size_t i = 0; i < t.size(); ++i) *t[i] = theme_[i];
+		std::ranges::copy(style_, ImGui::GetStyle().Colors);
+	}
+
 	MenuSkinManager* MenuSkinManager::GetSingleton()
 	{
 		static MenuSkinManager instance;

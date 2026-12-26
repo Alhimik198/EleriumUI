@@ -54,7 +54,7 @@ namespace Elerium::Game
 			{ &HUD::VanillaHudFlags::hideActivatePrompt, { "ActivateButton_tf", "RolloverNameInstance", "RolloverInfoInstance" } },
 			{ &HUD::VanillaHudFlags::hideSubtitles, { "SubtitleTextHolder" } },
 			{ &HUD::VanillaHudFlags::hideNotifications, { "MessagesBlock" } },
-			{ &HUD::VanillaHudFlags::hideQuestUpdates, { "QuestUpdateBaseInstance.ObjectiveLineInstance", "QuestUpdateBaseInstance.AnimatedLetter_mc", "QuestUpdateBaseInstance.LevelUpTextInstance", "QuestUpdateBaseInstance.ShoutAnimatedLetter" } },
+			{ &HUD::VanillaHudFlags::hideQuestUpdates, { "QuestUpdateBaseInstance.*" } },  // all but the level meter: SkyHUD and Norden UI have clips of their own names there, and letters come and go
 			{ &HUD::VanillaHudFlags::hideLevelMeter, { "QuestUpdateBaseInstance.LevelMeterBaseInstance" } },
 			{ &HUD::VanillaHudFlags::hideLocationName, { "LocationLockBase" } },
 			{ &HUD::VanillaHudFlags::hideArrowCount, { "ArrowInfoInstance" } },
@@ -305,6 +305,46 @@ namespace Elerium::Game
 			ApplyExternal(movie, menus, false);
 		}
 		if (!bases_.empty()) ApplyTransforms(movie, {});
+	}
+
+	void VanillaHudSuppressor::FindClips(RE::GFxValue& a_root, std::span<const char* const> a_paths, CachedSlot& a_slot)
+	{
+		CachedSlot found;
+		const auto add = [&](std::string a_name, const RE::GFxValue& a_clip) {
+			if (found.count >= CachedSlot::kMost || !a_clip.IsDisplayObject()) return;
+			const auto k = found.count++;
+			for (std::uint8_t o = 0; o < a_slot.count; ++o) {
+				if (a_slot.names[o] != a_name) continue;
+				found.origVisible[k] = a_slot.origVisible[o];
+				found.origAlpha[k] = a_slot.origAlpha[o];
+				found.haveOrig[k] = a_slot.haveOrig[o];
+			}
+			found.clips[k] = a_clip;
+			found.names[k] = std::move(a_name);
+		};
+		for (const char* p : a_paths) {
+			if (!p) continue;
+			const std::string_view path = p;
+			RE::GFxValue           clip;
+			if (!path.ends_with(".*")) {
+				if (ResolveClipPath(a_root, path, clip)) add(std::string(path), clip);
+				continue;
+			}
+			// every clip inside, but for the level meter (it has a switch of its own)
+			const auto inside = path.substr(0, path.size() - 2);
+			if (!ResolveClipPath(a_root, inside, clip) || !clip.IsDisplayObject()) continue;
+			RE::GFxValue own;
+			const std::string at = clip.GetMember("_target", &own) && own.IsString() && own.GetString() ? std::string(own.GetString()) + "/" : std::string{};
+			clip.VisitMembers([&](const char* a_name, const RE::GFxValue& a_v) {
+				if (!a_name || !a_v.IsDisplayObject() || std::string_view(a_name).starts_with("LevelMeter")) return;
+				RE::GFxValue v = a_v, target;  // a variable may point at a clip elsewhere: only the ones that lie inside
+				if (!at.empty() && v.GetMember("_target", &target) && target.IsString() && target.GetString() && !std::string_view(target.GetString()).starts_with(at)) return;
+				if (std::string_view(target.IsString() && target.GetString() ? target.GetString() : "").contains("LevelMeter")) return;
+				add(std::string(inside) + "." + a_name, a_v);
+			});
+		}
+		found.resolved = true;
+		a_slot = std::move(found);
 	}
 
 	void VanillaHudSuppressor::ShowSlot(CachedSlot& a_slot)
@@ -741,18 +781,13 @@ namespace Elerium::Game
 				// found again now and then while hidden: a mod (Infinity UI, Compass Navigation Overhaul) may
 				// put its own clip in the place after we first looked, and the old one is gone
 				if (!slot.resolved || (hide && periodicReassert)) {
-					slot.count = 0;
-					for (const char* p : kClips[i].paths) {
-						if (!p || slot.count >= slot.clips.size()) continue;
-						if (ResolveClipPath(root, p, slot.clips[slot.count]) && slot.clips[slot.count].IsDisplayObject()) ++slot.count;
-					}
-					slot.resolved = true;
+					FindClips(root, kClips[i].paths, slot);
 				}
 				if (!hide) ShowSlot(slot);
 				for (std::uint8_t k = 0; hide && k < slot.count; ++k) {
 					auto& clip = slot.clips[k];
 					if (!clip.IsDisplayObject()) continue;
-					if (!was && !slot.haveOrig[k]) {
+					if (!slot.haveOrig[k]) {
 						RE::GFxValue v, a;
 						slot.origVisible[k] = !clip.GetMember("_visible", &v) || !v.IsBool() || v.GetBool();
 						slot.origAlpha[k] = clip.GetMember("_alpha", &a) && a.IsNumber() ? a.GetNumber() : 100.0;

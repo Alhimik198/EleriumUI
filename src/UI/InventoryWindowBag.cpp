@@ -55,7 +55,7 @@ namespace Elerium::UI
 				auto* dl = ImGui::GetWindowDrawList();
 				for (int i = show - 1; i >= 0; --i) {
 					const ImVec2 q(p.x + 8.0f * i, p.y + 8.0f * i);
-					dl->AddRectFilled(q, ImVec2(q.x + 56, q.y + 56), IM_COL32(20, 18, 16, 230), 3.0f);
+					dl->AddRectFilled(q, ImVec2(q.x + 56, q.y + 56), SkinDark(20, 18, 16, 230), 3.0f);
 					dl->AddRect(q, ImVec2(q.x + 56, q.y + 56), Col(Theme::kAccent, 0.8f), 3.0f);
 					DrawItemImage(dl, *items[static_cast<std::size_t>(i)], q, ImVec2(q.x + 56, q.y + 56), 1.0f, false);
 				}
@@ -781,14 +781,14 @@ namespace Elerium::UI
 			const std::string cnt = std::string("×") + (a_count >= 10000 ? std::format("{}k", a_count / 1000) : std::to_string(a_count));
 			ImGui::PushFont(nullptr, ImGui::GetFontSize() * 0.9f);
 			const ImVec2 ts = ImGui::CalcTextSize(cnt.c_str());
-			TextShadowed(dl, ImVec2(p1.x - ts.x - 4, p0.y + 3), IM_COL32(235, 235, 235, 200), cnt.c_str());
+			TextShadowed(dl, ImVec2(p1.x - ts.x - 4, p0.y + 3), SkinCol(MS().label, 0.9f), cnt.c_str());
 			ImGui::PopFont();
 		}
 		if (InventoryModel::GetSingleton()->IsBarter() && (a_src == Src::Container || a_src == Src::Bag)) {
 			if (a_src == Src::Bag && !a_item.tradable) {
 				// this merchant does not buy it: greyed out and struck through (a plain black veil read as a
 				// dark icon), no price
-				dl->AddRectFilled(p0, p1, IM_COL32(24, 22, 20, 120), rnd);
+				dl->AddRectFilled(p0, p1, SkinDark(24, 22, 20, 120), rnd);
 				dl->AddLine(ImVec2(p0.x + 5, p1.y - 5), ImVec2(p1.x - 5, p0.y + 5), IM_COL32(150, 60, 50, 150), 1.5f);
 				if (a_size >= 40.0f) {
 					const char*  t = Tr("not bought", "не купит");
@@ -1127,8 +1127,8 @@ namespace Elerium::UI
 							const ImVec2 p0 = ImGui::GetCursorScreenPos();
 							ImGui::PushID(static_cast<int>(idx));
 							ImGui::InvisibleButton("##empty", ImVec2(cell, cell));
-							dl->AddRectFilled(p0, ImVec2(p0.x + cell, p0.y + cell), IM_COL32(14, 13, 12, 255), 2.0f);
-							dl->AddRect(p0, ImVec2(p0.x + cell, p0.y + cell), IM_COL32(40, 37, 33, 255), 2.0f);
+							dl->AddRectFilled(p0, ImVec2(p0.x + cell, p0.y + cell), SkinDark(14, 13, 12, 255), 2.0f);
+							dl->AddRect(p0, ImVec2(p0.x + cell, p0.y + cell), SkinDark(40, 37, 33, 255), 2.0f);
 							BagCellDropTarget(idx);  // an empty cell: it goes exactly here
 							ImGui::PopID();
 						}
@@ -1207,7 +1207,7 @@ namespace Elerium::UI
 		const float h = 26.0f;
 		const ImVec2 f0 = ImGui::GetCursorScreenPos();
 		const float  fw = ImGui::GetContentRegionAvail().x;
-		dl->AddRectFilled(f0, ImVec2(f0.x + fw, f0.y + h), IM_COL32(18, 17, 16, 255), 3.0f);
+		dl->AddRectFilled(f0, ImVec2(f0.x + fw, f0.y + h), SkinDark(18, 17, 16, 255), 3.0f);
 		Frame(dl, f0, ImVec2(f0.x + fw, f0.y + h), 0.7f);
 		auto* icons = HUD::IconRenderer::GetSingleton();
 
@@ -1216,7 +1216,7 @@ namespace Elerium::UI
 		icons->DrawIcon(dl, HUD::IconId::Gold, ImVec2(x, f0.y + 4), ImVec2(x + 18, f0.y + 22), Col(kGoldText));
 		x += 24;
 		const std::string gold = std::format("{}", a_snap.gold);
-		dl->AddText(ImVec2(x, f0.y + (h - ImGui::GetFontSize()) * 0.5f), IM_COL32(235, 230, 220, 255), gold.c_str());
+		dl->AddText(ImVec2(x, f0.y + (h - ImGui::GetFontSize()) * 0.5f), SkinCol(Theme::kText), gold.c_str());
 		x += ImGui::CalcTextSize(gold.c_str()).x + 22;
 
 		// carry weight

@@ -198,11 +198,16 @@ int main(int argc, char** argv)
 			for (int k = 0; k < 4; ++k) {
 				D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp); const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
 				UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
-				ImGui::SetNextWindowPos({ 300, 120 }); ImGui::SetNextWindowSize({ 1240, 780 }); ImGui::Begin("Bench"); UI::CraftWindow::GetSingleton()->RenderEnchant(); ImGui::End();
+				ImGui::SetNextWindowPos({ 300, 120 }); ImGui::SetNextWindowSize({ 1240, 780 }); { const UI::SkinScope colours; ImGui::Begin("Bench"); UI::CraftWindow::GetSingleton()->RenderEnchant(); ImGui::End(); }
 				ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
 			}
 			std::string n; ss >> n; ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
 			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0);
+		}
+		else if (op == "others") {  // hide an element of another mod; what is hidden
+			std::string k; std::getline(ss >> std::ws, k); if (!k.empty()) eng->WithPresetWrite([&](HUD::HudPreset& p) { p.vanillaHud.hiddenExternal.push_back(k); });
+			std::cout << "OTHERS " << eng->GetPresetCopy().name << " stock=" << eng->GetPresetCopy().stock << ":"; for (auto& h : eng->GetVanillaFlags().hiddenExternal) std::cout << " " << h; std::cout << "\n"; Sleep(300);
+			std::ifstream f("User/other_huds.json"); std::string l, all; while (std::getline(f, l)) all += FormUtils::Trim(l); std::cout << "FILE " << all << "\n";
 		}
 		else if (op == "missing") { eng->AddMissingWidgets(m); std::cout << m << "\n"; frame(); }
 		else if (op == "clock") {

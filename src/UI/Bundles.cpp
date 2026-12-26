@@ -189,10 +189,24 @@ namespace Elerium::UI
 		return ok;
 	}
 
+	std::string BundleManager::Current()
+	{
+		const auto  cfg = Core::ConfigManager::GetSingleton()->Get();
+		const auto& list = List();
+		const auto  it = std::ranges::find(list, cfg.activeBundle, &BundleInfo::id);
+		if (cfg.activeBundle.empty() || it == list.end()) return {};
+		if (!it->menuSkin.empty() && !FormUtils::IEquals(it->menuSkin, cfg.menuSkin)) return {};
+		if (!it->hudPreset.empty()) {
+			const auto pub = HUD::HudLayoutEngine::GetSingleton()->GetPublished();
+			if (!pub || (!FormUtils::IEquals(pub->preset.name, it->hudPreset) && !FormUtils::IEquals(pub->preset.basedOn, it->hudPreset))) return {};
+		}
+		return it->id;
+	}
+
 	void BundleManager::DrawTiles()
 	{
 		const auto& list = List();
-		const auto  active = Core::ConfigManager::GetSingleton()->Get().activeBundle;
+		const auto  active = Current();
 		const bool  ru = Ru();
 		const float gap = ImGui::GetStyle().ItemSpacing.x;
 		const float avail = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ScrollbarSize;
@@ -262,10 +276,11 @@ namespace Elerium::UI
 		}
 		ImGui::Separator();
 		const bool ru = Ru();
+		const auto current = Current();
 		ImGui::BeginChild("##bundles", ImVec2(0, 330.0f * unit), ImGuiChildFlags_ResizeY);
 		for (const auto& b : list) {
 			ImGui::PushID(b.id.c_str());
-			const bool active = b.id == cfg.activeBundle;
+			const bool active = b.id == current;
 			ImGui::BeginGroup();
 			if (!b.preview.empty()) {
 				const auto tex = HUD::TextureManager::GetSingleton()->GetIfReady(b.preview);

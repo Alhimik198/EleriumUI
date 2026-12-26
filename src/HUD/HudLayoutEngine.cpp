@@ -1344,6 +1344,7 @@ namespace Elerium::HUD
 		if (!LoadPreset(cfg.activePreset, msg)) {
 			std::unique_lock lk(mutex_);
 			preset_ = CreateDefaultPreset();
+			PutOthersLocked();
 			PublishLocked();
 		}
 		// 0.5: the default preset moves once from the cyan Obsidian skin to Hearth, the inventory's
@@ -1404,8 +1405,75 @@ namespace Elerium::HUD
 		return pub;
 	}
 
+	namespace
+	{
+		std::filesystem::path OthersFile() { return UserFiles::Own("other_huds.json"); }
+
+		void WriteOthers(const std::vector<std::string>& a_hidden, const std::vector<ExternalTransform>& a_moved)
+		{
+			nlohmann::json moved = nlohmann::json::array();
+			for (const auto& t : a_moved) moved.push_back({ { "key", t.key }, { "x", t.x }, { "y", t.y }, { "scale", t.scale } });
+			FormUtils::WriteTextFileAtomicAsync(OthersFile(), nlohmann::json{ { "hiddenExternal", a_hidden }, { "movedExternal", std::move(moved) } }.dump(2));
+		}
+
+		bool OthersOf(const std::filesystem::path& a_file, std::vector<std::string>& a_hidden, std::vector<ExternalTransform>& a_moved)
+		{
+			std::ifstream in(a_file, std::ios::binary);
+			if (!in.is_open()) return false;
+			const auto j = nlohmann::json::parse(in, nullptr, false, true);
+			if (!j.is_object()) return false;
+			// read as a preset's own part: the same names and limits
+			const auto p = PresetFromJson({ { "vanillaHud", j.contains("vanillaHud") ? j["vanillaHud"] : j } }, "");
+			a_hidden = p.vanillaHud.hiddenExternal;
+			a_moved = p.vanillaHud.movedExternal;
+			return true;
+		}
+	}
+
+	void HudLayoutEngine::PutOthersLocked()
+	{
+		if (!std::exchange(othersRead_, true)) {
+			try {
+				if (!OthersOf(OthersFile(), othersHidden_, othersMoved_)) {
+					// the first time: from the preset in use, else from the player's preset changed last that has any
+					othersHidden_ = preset_.vanillaHud.hiddenExternal;
+					othersMoved_ = preset_.vanillaHud.movedExternal;
+					std::error_code                 ec;
+					std::filesystem::file_time_type newest{};
+					if (othersHidden_.empty() && othersMoved_.empty()) {
+						for (std::filesystem::directory_iterator it(UserFiles::Own("Presets"), ec), end; !ec && it != end; it.increment(ec)) {
+							std::vector<std::string>       h;
+							std::vector<ExternalTransform> m;
+							std::error_code                te;
+							const auto                     at = it->last_write_time(te);
+							if (te || at <= newest || !FormUtils::EndsWithIgnoreCase(FormUtils::PathToUtf8(it->path().extension()), ".json") || !OthersOf(it->path(), h, m) || (h.empty() && m.empty())) continue;
+							newest = at;
+							othersHidden_ = std::move(h);
+							othersMoved_ = std::move(m);
+						}
+					}
+					logger::info("[HudLayoutEngine] other mods' HUD: {} hidden, {} moved, kept apart from the presets from now on.", othersHidden_.size(), othersMoved_.size());
+					WriteOthers(othersHidden_, othersMoved_);
+				}
+			} catch (const std::exception& e) {
+				logger::warn("[HudLayoutEngine] other_huds.json: {}", e.what());
+			}
+		}
+		preset_.vanillaHud.hiddenExternal = othersHidden_;
+		preset_.vanillaHud.movedExternal = othersMoved_;
+	}
+
+	void HudLayoutEngine::KeepOthersLocked()
+	{
+		if (!othersRead_ || (preset_.vanillaHud.hiddenExternal == othersHidden_ && preset_.vanillaHud.movedExternal == othersMoved_)) return;
+		othersHidden_ = preset_.vanillaHud.hiddenExternal;
+		othersMoved_ = preset_.vanillaHud.movedExternal;
+		WriteOthers(othersHidden_, othersMoved_);
+	}
+
 	void HudLayoutEngine::PublishLocked()
 	{
+		KeepOthersLocked();
 		cachedCustomEdids_.clear();
 		auto pub = std::make_shared<PublishedPreset>();
 		pub->preset = preset_;
@@ -1465,7 +1533,12 @@ namespace Elerium::HUD
 				// a write that changes nothing must not make a copy of a ready-made preset
 				HudPreset next = preset_;
 				a_mutator(next);
-				if (PresetToJson(next) == PresetToJson(preset_)) return;
+				if (PresetToJson(next) == PresetToJson(preset_)) {
+					// other mods' elements are not the preset's: kept, and it stays as it is
+					preset_.vanillaHud = std::move(next.vanillaHud);
+					PublishLocked();
+					return;
+				}
 				if (a_pushUndo) PushUndoLocked();
 				preset_ = std::move(next);
 			} else {
@@ -2080,6 +2153,7 @@ namespace Elerium::HUD
 				redoStack_.clear();
 			}
 			preset_ = std::move(loaded);
+			PutOthersLocked();
 			selectedId_.clear();
 			copyBase_.clear();
 			copyName_.clear();

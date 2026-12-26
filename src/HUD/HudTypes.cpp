@@ -333,6 +333,26 @@ namespace Elerium::HUD
 			UI::TrP("Character Info", "Сведения о персонаже"),
 			UI::TrP("Performance", "Производительность"),
 			UI::TrP("Events", "События"),
+			UI::TrP("Well Fed", "Сытость"),
+			UI::TrP("Peckish", "Лёгкий голод"),
+			UI::TrP("Hungry", "Голоден"),
+			UI::TrP("Famished", "Сильный голод"),
+			UI::TrP("Starving", "Истощение от голода"),
+			UI::TrP("Warm", "Тепло"),
+			UI::TrP("Chilly", "Прохладно"),
+			UI::TrP("Cold", "Холодно"),
+			UI::TrP("Freezing", "Мороз"),
+			UI::TrP("Numb", "Окоченение"),
+			UI::TrP("Rested", "Бодрость"),
+			UI::TrP("Drained", "Усталость"),
+			UI::TrP("Tired", "Сильная усталость"),
+			UI::TrP("Exhausted", "Изнеможение"),
+			UI::TrP("Quenched", "Жажды нет"),
+			UI::TrP("Parched", "Жажда"),
+			UI::TrP("Dehydrated", "Обезвоживание"),
+			UI::TrP("Exposed", "Без защиты от холода"),
+			UI::TrP("Insulated", "Утеплён"),
+			UI::TrP("Cozy", "Уютно"),
 			UI::TrP("Hunger", "Голод"),
 			UI::TrP("Weapon Charge", "Заряд оружия"),
 			UI::TrP("Oxygen", "Воздух"),
@@ -1115,13 +1135,8 @@ namespace Elerium::HUD
 				{ "hideLocationName", a_p.vanillaHud.hideLocationName },
 				{ "hideArrowCount", a_p.vanillaHud.hideArrowCount },
 				{ "hideQuestMarker", a_p.vanillaHud.hideQuestMarker },
-				{ "hideTutorials", a_p.vanillaHud.hideTutorials },
-				{ "hiddenExternal", a_p.vanillaHud.hiddenExternal },
-				{ "movedExternal", [&] {
-					 nlohmann::json arr = nlohmann::json::array();
-					 for (const auto& t : a_p.vanillaHud.movedExternal) arr.push_back({ { "key", t.key }, { "x", t.x }, { "y", t.y }, { "scale", t.scale } });
-					 return arr;
-				 }() }
+				// what of other mods is hidden or moved is the player's, not the preset's: HudLayoutEngine keeps it apart
+				{ "hideTutorials", a_p.vanillaHud.hideTutorials }
 			}},
 			{ "worldHud", WorldHudToJson(a_p.worldHud) },
 			{ "tweenMenu", TweenLayoutToJson(a_p.tween) },

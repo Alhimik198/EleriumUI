@@ -1,0 +1,12 @@
+frames 3
+others menu:goldWidget
+load CopperForge
+others
+others menu:STBActiveEffects
+undo
+others
+load BrassAutomaton
+others
+spf settings {"name":"active_bundle","value":""}
+spf bundle {"set":"AstralOrrery"}
+spf settings {"name":"active_bundle","value":""}

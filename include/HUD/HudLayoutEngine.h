@@ -128,6 +128,13 @@ namespace Elerium::HUD
 		HudLayoutEngine() = default;
 
 		void PushUndoLocked();
+		// What of other mods is hidden or moved: the player's choice, the same with every preset. Kept in
+		// other_huds.json in the player's folder; taken once from the presets, which carried it before.
+		void PutOthersLocked();   // into preset_, after another preset has come
+		void KeepOthersLocked();  // out of preset_, when it was changed there
+		std::vector<std::string>       othersHidden_;
+		std::vector<ExternalTransform> othersMoved_;
+		bool                           othersRead_{ false };
 		void PublishLocked();
 		void ScheduleSave();
 		void AfterStep(const HudPreset& a_from);  // an undo / redo step was taken

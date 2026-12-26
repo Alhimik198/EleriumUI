@@ -79,6 +79,11 @@ namespace Elerium::Game
 		std::string            lastMessage_;        // what came of the last "Improve"
 		std::string            pendingText_;        // the line of the item being improved, to see if it changed
 		int                    pendingIndex_{ -1 };
+		RE::TESBoundObject*    pendingItem_{ nullptr };
+		std::vector<std::string> pendingTexts_;  // every line there was: the improved one may leave a stack and stand elsewhere
+		std::int32_t           pendingMats_{ 0 };   // the materials carried: gone once the game has improved it
+		std::vector<RE::TESBoundObject*> pendingNeeds_;
+		bool                   pendingAsked_{ false };  // the game's question was up
 		std::uint64_t          pendingAt_{ 0 };   // the movie rebuilds its list a moment later: judge after that
 		int                    pendingTry_{ 0 };  // 0: CraftSelectedItem was asked; 1: then CraftButtonPress (the movie's own button)
 		bool                   Call(const char* a_name, std::initializer_list<double> a_args);

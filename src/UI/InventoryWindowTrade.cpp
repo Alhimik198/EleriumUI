@@ -268,7 +268,7 @@ namespace Elerium::UI
 				if (l.n > 1) {
 					const std::string c = std::format("×{}", l.n);
 					const ImVec2      ts = ImGui::CalcTextSize(c.c_str());
-					TextShadowed(cdl, ImVec2(p1.x - ts.x - 4, p0.y + 3), IM_COL32(235, 235, 235, 210), c.c_str());
+					TextShadowed(cdl, ImVec2(p1.x - ts.x - 4, p0.y + 3), SkinCol(MS().label, 0.9f), c.c_str());
 				}
 				if (hov) {
 					const std::int32_t v = a_from == Src::Container ? InventoryModel::BuyTotal(*l.it, l.n) : InventoryModel::SellTotal(*l.it, l.n);

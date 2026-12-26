@@ -550,18 +550,18 @@ namespace Elerium::Game
 			std::snprintf(a_outBuf, a_bufCap, "%.0f%%", a_val.pct * 100.0f);
 			break;
 		case HUD::ValueFormat::StageName:
-			std::snprintf(a_outBuf, a_bufCap, "%s", a_val.stageLabel.empty() ? "-" : a_val.stageLabel.c_str());
+			std::snprintf(a_outBuf, a_bufCap, "%s", a_val.stageLabel.empty() ? "-" : HUD::WidgetLabel(a_val.stageLabel));
 			break;
 		case HUD::ValueFormat::StageAndPercent:
 			if (!a_val.stageLabel.empty()) {
-				std::snprintf(a_outBuf, a_bufCap, "%s (%.0f%%)", a_val.stageLabel.c_str(), a_val.pct * 100.0f);
+				std::snprintf(a_outBuf, a_bufCap, "%s (%.0f%%)", HUD::WidgetLabel(a_val.stageLabel), a_val.pct * 100.0f);
 			} else {
 				std::snprintf(a_outBuf, a_bufCap, "%.0f%%", a_val.pct * 100.0f);
 			}
 			break;
 		case HUD::ValueFormat::StageAndValue:
 			if (!a_val.stageLabel.empty()) {
-				std::snprintf(a_outBuf, a_bufCap, "%s (%.0f)", a_val.stageLabel.c_str(), a_val.cur);
+				std::snprintf(a_outBuf, a_bufCap, "%s (%.0f)", HUD::WidgetLabel(a_val.stageLabel), a_val.cur);
 			} else {
 				std::snprintf(a_outBuf, a_bufCap, "%.0f", a_val.cur);
 			}

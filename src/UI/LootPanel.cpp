@@ -6,6 +6,7 @@
 #include "HUD/ItemCapture.h"
 #include "UI/InventoryMenu.h"
 #include "UI/Localization.h"
+#include "UI/MenuSkin.h"
 #include "UI/Theme.h"
 #include "Utils/KeyCodes.h"
 
@@ -404,6 +405,7 @@ namespace Elerium::UI
 	void LootPanel::Render(ImVec2 a_display)
 	{
 		if (!visible_.load(std::memory_order_acquire)) return;
+		const SkinScope colours;
 		const auto& cont = Game::InventoryModel::GetSingleton()->Container();
 		const auto  cfg = Core::ConfigManager::GetSingleton()->Get();
 		auto*       dl = ImGui::GetForegroundDrawList();
@@ -424,8 +426,8 @@ namespace Elerium::UI
 		const ImVec2 p1(p0.x + w, p0.y + h);
 
 		// panel: dark glass with a warm frame
-		dl->AddRectFilledMultiColor(p0, p1, IM_COL32(16, 15, 14, static_cast<int>(225 * a)), IM_COL32(16, 15, 14, static_cast<int>(225 * a)),
-			IM_COL32(8, 7, 7, static_cast<int>(235 * a)), IM_COL32(8, 7, 7, static_cast<int>(235 * a)));
+		dl->AddRectFilledMultiColor(p0, p1, SkinDark(16, 15, 14, static_cast<int>(225 * a)), SkinDark(16, 15, 14, static_cast<int>(225 * a)),
+			SkinDark(8, 7, 7, static_cast<int>(235 * a)), SkinDark(8, 7, 7, static_cast<int>(235 * a)));
 		dl->AddRect(p0, p1, IM_COL32(120, 102, 76, static_cast<int>(160 * a)), 3.0f);
 		dl->AddRectFilled(p0, ImVec2(p0.x + 3, p1.y), cont.owned ? IM_COL32(210, 70, 60, static_cast<int>(230 * a)) : IM_COL32(200, 160, 90, static_cast<int>(230 * a)));
 

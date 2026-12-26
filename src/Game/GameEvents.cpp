@@ -1,4 +1,5 @@
 #include "Game/GameEvents.h"
+#include "Game/VanillaHudSuppressor.h"
 #include "HUD/HudLayoutEngine.h"
 #include "Utils/FormUtils.h"
 #include "Utils/SafeStage.h"
@@ -83,6 +84,7 @@ namespace Elerium::Game
 				const auto had = before.empty() ? 0u : a_this->queue.size();
 				orig(a_this);
 				if (before.empty() || a_this->queue.size() >= had) return;
+				VanillaHudSuppressor::GetSingleton()->HideAgain();  // the movie has just brought its clips up
 				// the one that is gone from the queue has just been shown
 				for (auto& h : before) {
 					if (std::ranges::any_of(a_this->queue, [&](const Entry& e) { return e.text.c_str() == h.key; })) continue;
