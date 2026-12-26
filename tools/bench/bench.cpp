@@ -13,6 +13,7 @@
 #include "UI/Bundles.h"
 #include "UI/EditorWindow.h"
 #include "UI/SettingsCenter.h"
+#include "UI/OverlayRenderer.h"
 #include "UI/ScreenElements.h"
 #include "UI/FastImGuiDX11.h"
 #include "UI/Localization.h"
@@ -90,11 +91,11 @@ int main(int argc, char** argv)
 	auto frame = [&]() {
 		D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp);
 		const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
-		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
+		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
 		UI::EditorWindow::GetSingleton()->Render();
 		const bool drag = !UI::EditorWindow::GetSingleton()->ShouldSuppressCanvasDrag();
 		HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1 / 60.f, true, drag);
-		ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
+		UI::OverlayRenderer::GetSingleton()->ReadPointer(); ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
 	};
 	auto feed = [&]() { Game::CombatTracker::GetSingleton()->UpdateOnMainThread(0.0f, eng->GetPublished()->preset.worldHud, 0, true, false, false, false, false); };
 	std::ifstream in(argv[1]); std::string line;
@@ -140,7 +141,7 @@ int main(int argc, char** argv)
 				eng->WithPresetWrite([&](HUD::HudPreset& p) { p = full; p.name = "Bench"; p.stock = false; std::erase_if(p.widgets, [&](const HUD::HudWidgetConfig& o) { return o.id != w.id; }); }, false);
 				ImVec2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f);
 				for (int f = 0; f < 3; ++f) {
-					UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
+					UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
 					HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1.0f, true, false);
 					auto* dl = ImGui::GetBackgroundDrawList();
 					if (f == 2) for (const auto& c : dl->CmdBuffer) for (unsigned i = 0; i + 2 < c.ElemCount; i += 3) {
@@ -167,6 +168,7 @@ int main(int argc, char** argv)
 		else if (op == "spf") {
 			std::string name, args; ss >> name; std::getline(ss >> std::ws, args);
 			Utils::MainThreadId().store(GetCurrentThreadId());
+			UI::OverlayRenderer::GetSingleton()->SetEditorOpen(true);
 			for (const auto& c : API::SpfBridge::UiCommands()) {
 				if (name != c.name) continue;
 				try { std::cout << "SPF " << line << "\n    " << API::SpfBridge::Dump(c.run(args.empty() ? nlohmann::json::object() : nlohmann::json::parse(args), 65536)).substr(0, 700) << "\n"; }

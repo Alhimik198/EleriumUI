@@ -252,6 +252,111 @@ namespace Elerium::API::SpfBridge
 			});
 		}
 
+		// ------------------------------------------------------------------ pointer
+
+		// The mouse and the keys for Elerium's own windows, and for nothing else: the events go into their ImGui.
+		json Pointer(const json& a_args, std::size_t)
+		{
+			using Step = OverlayRenderer::PointerStep;
+			const auto share = [&](const char* a_x, const char* a_y) -> std::optional<ImVec2> {
+				const auto x = a_args.find(a_x), y = a_args.find(a_y);
+				const bool hx = x != a_args.end() && !x->is_null(), hy = y != a_args.end() && !y->is_null();
+				if (!hx && !hy) return std::nullopt;
+				if (!hx || !hy || !x->is_number() || !y->is_number()) Fail("bad_args", std::format("'{}' and '{}' must both be numbers", a_x, a_y));
+				const ImVec2 p(x->get<float>(), y->get<float>());
+				if (!(p.x >= 0.0f && p.x <= 1.0f && p.y >= 0.0f && p.y <= 1.0f)) Fail("bad_args", std::format("'{}' and '{}' are shares of the screen, from 0 to 1", a_x, a_y));
+				return p;
+			};
+			const auto pos = share("x", "y"), to = share("to_x", "to_y");
+			const auto text = Text(a_args, "text"), keyName = Text(a_args, "key");
+			const auto action = Text(a_args, "action").value_or(pos ? "move" : "read");
+			const auto amount = static_cast<int>(Integer(a_args, "amount", -1, -50, 50));
+			int        mods = 0;
+			{
+				std::istringstream in(FormUtils::ToLower(Text(a_args, "mods").value_or("")));
+				for (std::string m; std::getline(in, m, '+');) {
+					m = FormUtils::Trim(m);
+					if (m.empty()) continue;
+					if (m == "ctrl") mods |= ImGuiMod_Ctrl;
+					else if (m == "shift") mods |= ImGuiMod_Shift;
+					else if (m == "alt") mods |= ImGuiMod_Alt;
+					else Fail("bad_args", "'mods' is made of ctrl, shift and alt, as \"ctrl+shift\"");
+				}
+			}
+			ImGuiKey key = ImGuiKey_None;
+			if (keyName) {
+				for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k) {
+					if (FormUtils::IEquals(ImGui::GetKeyName(static_cast<ImGuiKey>(k)), *keyName)) key = static_cast<ImGuiKey>(k);
+				}
+				if (key == ImGuiKey_None || key >= ImGuiKey_MouseLeft) Fail("bad_args", std::format("no such key '{}' (ImGui's names: Enter, Escape, Delete, LeftArrow, F5, A...)", *keyName));
+			}
+
+			std::vector<Step> steps;
+			steps.push_back({ .pos = pos, .mods = mods });  // it is there a frame before anything is pressed
+			steps.push_back({});
+			const auto press = [&](int a_button, bool a_down) { steps.push_back({ .button = a_button, .down = a_down }); };
+			const auto click = [&](int a_button) {
+				press(a_button, true);
+				press(a_button, false);
+			};
+			if (action == "click") click(0);
+			else if (action == "double") {
+				click(0);
+				click(0);
+			} else if (action == "right") click(1);
+			else if (action == "middle") click(2);
+			else if (action == "down") press(0, true);
+			else if (action == "up") press(0, false);
+			else if (action == "wheel") {
+				for (int i = 0; i < std::abs(amount); ++i) steps.push_back({ .wheel = amount > 0 ? 1.0f : -1.0f });
+			} else if (action == "drag") {
+				if (!pos || !to) Fail("bad_args", "'drag' goes from x, y to to_x, to_y");
+				press(0, true);
+				for (int i = 1; i <= 8; ++i) {
+					const float t = static_cast<float>(i) / 8.0f;
+					steps.push_back({ .pos = ImVec2(pos->x + (to->x - pos->x) * t, pos->y + (to->y - pos->y) * t) });
+				}
+				steps.push_back({});
+				press(0, false);
+			} else if (action != "move" && action != "read") {
+				Fail("bad_args", "'action' must be one of: move, click, double, right, middle, down, up, wheel, drag, read");
+			}
+			if (text && !text->empty()) {
+				steps.push_back({});
+				steps.push_back({ .text = *text });
+			}
+			if (key != ImGuiKey_None) {
+				steps.push_back({ .down = true, .key = key });
+				steps.push_back({ .down = false, .key = key });
+			}
+			if (mods && action != "down") steps.push_back({ .mods = 0 });
+
+			const bool only = action == "read" && !text && !keyName;
+			OnMain([steps = std::move(steps), only]() -> json {
+				auto* r = OverlayRenderer::GetSingleton();
+				if (only) return {};
+				if (!r->IsInteractive()) Fail("window_closed", "no window of Elerium's takes the mouse now");
+				if (InventoryMenu::IsOpen() && !StudioOpen()) NeedUncovered();
+				if (r->PointerBusy()) Fail("busy", "the last pointer command is still going on");
+				r->QueuePointer(steps);
+				return {};
+			});
+			// one step a frame
+			const bool done = only || WaitFor(3000ms, []() { return !OverlayRenderer::GetSingleton()->PointerBusy(); });
+			return OnMain([done]() {
+				const auto& p = OverlayRenderer::GetSingleton()->GetPointer();
+				json        out = PageState();
+				const auto  clean = [](const std::string& a_n) {
+					const auto at = a_n.find("###");
+					return at == 0 ? a_n.substr(3) : a_n.substr(0, at);
+				};
+				out["done"] = done;
+				out["pointer"] = json{ { "x", Num(p.pos.x) }, { "y", Num(p.pos.y) }, { "held", p.held }, { "window", clean(p.root) }, { "child", p.window }, { "item", p.item }, { "active", p.active },
+					{ "text_field", p.textField }, { "popup", p.popup } };
+				return out;
+			});
+		}
+
 		// ------------------------------------------------------------------ widgets
 
 		json RectJson(const HUD::WidgetRect& a_r)
@@ -818,6 +923,8 @@ namespace Elerium::API::SpfBridge
 		constexpr Command kCommands[] = {
 			{ "page", "Which Elerium window and page is open; open another one.",
 				R"({"open":"str?","section":"str?","tab":"str?","view":"str?","widget":"str?","preview":"bool?"})", &Page },
+			{ "pointer", "The mouse and keys for Elerium's own windows: move, click, double, right, middle, down, up, wheel, drag, read.",
+				R"({"action":"str?","x":"float?","y":"float?","to_x":"float?","to_y":"float?","amount":"int?","text":"str?","key":"str?","mods":"str?"})", &Pointer },
 			{ "widgets", "The widgets of the HUD preset: where they are, what they show, why one is not seen.", R"({"id":"str?"})", &Widgets },
 			{ "craft", "The workbench in use: what can be made and why not; make it.",
 				R"({"do":"str?","id":"int?","index":"int?","count":"int?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },

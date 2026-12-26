@@ -31,6 +31,11 @@ namespace Elerium::UI
 		RE::FormID      selected_{ 0 };  // the recipe (COBJ)
 		std::string     search_;
 		int             times_{ 1 };
+		// the order of the rows: groups and recipes that can be made first. Kept while the page is open, so that
+		// rows do not jump away under the pointer when materials run out
+		void                                    OrderRows();
+		std::vector<RE::FormID>                 order_;
+		std::vector<const Game::CraftRecipe*>   rows_;  // this frame's, in that order
 		int             temperSel_{ -1 };
 		std::string     temperSearch_;
 		std::string     alchSearch_;

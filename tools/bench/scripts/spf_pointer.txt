@@ -1,0 +1,19 @@
+frames 5
+spf pointer {"action":"click","x":0.6354,"y":0.0287}
+frames 12
+spf pointer
+spf page
+shot settings
+spf pointer {"action":"click","x":0.33,"y":0.2475,"text":"Масштаб"}
+frames 16
+spf pointer
+shot search
+spf pointer {"action":"click","key":"Escape"}
+frames 12
+spf page {"open":"nothing"}
+spf pointer {"action":"drag","x":0.5,"y":0.2,"to_x":0.3,"to_y":0.4}
+frames 20
+shot dragged
+spf pointer {"x":2,"y":0}
+spf pointer {"action":"jump"}
+spf pointer {"key":"nokey"}

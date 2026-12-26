@@ -57,6 +57,7 @@ namespace Elerium::UI
 
 	void CraftWindow::OnOpen()
 	{
+		order_.clear();
 		search_.clear();
 		selected_ = 0;
 		times_ = 1;
@@ -242,8 +243,54 @@ namespace Elerium::UI
 		ImGui::EndChild();
 	}
 
+	void CraftWindow::OrderRows()
+	{
+		rows_.clear();
+		std::unordered_map<RE::FormID, const CraftRecipe*> byId;
+		for (const auto& r : snap_->recipes) byId.emplace(r.cobj->GetFormID(), &r);
+		const bool same = order_.size() == byId.size() && std::ranges::all_of(order_, [&](RE::FormID id) { return byId.contains(id); });
+		if (!same) {
+			std::set<std::pair<int, std::string>> open;  // groups with something to make
+			for (const auto& r : snap_->recipes) {
+				if (r.canMake > 0) open.emplace(r.kind, r.group);
+			}
+			std::vector<const CraftRecipe*> all;
+			for (const auto& r : snap_->recipes) all.push_back(&r);
+			// otherwise as the model has them: by kind, group, value
+			std::ranges::stable_sort(all, [&](const CraftRecipe* a, const CraftRecipe* b) {
+				const std::pair<int, std::string> ga{ a->kind, a->group }, gb{ b->kind, b->group };
+				if (ga != gb) {
+					const bool oa = open.contains(ga), ob = open.contains(gb);
+					return oa != ob ? oa : ga < gb;
+				}
+				return (a->canMake > 0) > (b->canMake > 0);
+			});
+			order_.clear();
+			for (const auto* r : all) order_.push_back(r->cobj->GetFormID());
+		}
+		for (const auto id : order_) {
+			if (const auto it = byId.find(id); it != byId.end()) rows_.push_back(it->second);
+		}
+	}
+
 	void CraftWindow::RenderList(float a_w, float a_h)
 	{
+		OrderRows();
+		if (!Selected()) {  // nothing chosen yet: the first that can be made, else the first
+			const CraftRecipe* first = nullptr;
+			for (const auto* r : rows_) {
+				if (!Shows(*r, kind_, search_)) continue;
+				if (!first) first = r;
+				if (r->canMake > 0) {
+					first = r;
+					break;
+				}
+			}
+			if (first) {
+				selected_ = first->cobj->GetFormID();
+				times_ = 1;
+			}
+		}
 		auto* m = CraftModel::GetSingleton();
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, MS().paneBg);
 		ImGui::BeginChild("##crlist", ImVec2(a_w, a_h), ImGuiChildFlags_Borders);
@@ -251,7 +298,8 @@ namespace Elerium::UI
 		const float w = ImGui::GetContentRegionAvail().x;
 		std::string lastGroup = "\x01";
 		int         shown = 0;
-		for (const auto& r : snap_->recipes) {
+		for (const auto* row : rows_) {
+			const auto& r = *row;
 			if (!Shows(r, kind_, search_)) continue;
 			++shown;
 			if (r.group != lastGroup) {
@@ -278,11 +326,20 @@ namespace Elerium::UI
 			DrawIcon(dl, r.item, ImVec2(p0.x + 4, p0.y + 3), ImVec2(p0.x + 38, p0.y + 37), !can);
 			const std::string nm = r.count > 1 ? std::format("{} ({})", r.name, r.count) : r.name;
 			dl->AddText(ImVec2(p0.x + 46, p0.y + 4), Col(can ? Theme::kText : Theme::kMuted), nm.c_str());
-			std::string sub;
-			for (std::size_t i = 0; i < r.needs.size() && i < 3; ++i) sub += std::format("{}{} {}/{}", i ? ", " : "", r.needs[i].name, r.needs[i].have, r.needs[i].need);
-			if (r.needs.size() > 3) sub += " ...";
 			dl->PushClipRect(ImVec2(p0.x + 46, p0.y), ImVec2(p0.x + w - 40, p0.y + rh), true);
-			dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.85f, ImVec2(p0.x + 46, p0.y + 21), Col(can ? Theme::kMuted : kLack, 0.9f), sub.c_str());
+			// what is short first and in red, the rest as usual: three fit
+			std::vector<const Game::CraftNeed*> needs;
+			for (const auto& n : r.needs) needs.push_back(&n);
+			std::ranges::stable_sort(needs, std::ranges::greater{}, [](const Game::CraftNeed* n) { return n->have < n->need; });
+			const float subSize = ImGui::GetFontSize() * 0.85f;
+			float       nx = p0.x + 46;
+			for (std::size_t i = 0; i < needs.size(); ++i) {
+				const bool        more = i == 3;
+				const std::string part = more ? std::string("...") : std::format("{} {}/{}{}", needs[i]->name, needs[i]->have, needs[i]->need, i + 1 < needs.size() ? ", " : "");
+				dl->AddText(ImGui::GetFont(), subSize, ImVec2(nx, p0.y + 21), Col(!more && needs[i]->have < needs[i]->need ? kLack : Theme::kMuted, 0.9f), part.c_str());
+				if (more) break;
+				nx += ImGui::GetFont()->CalcTextSizeA(subSize, FLT_MAX, 0.0f, part.c_str()).x;
+			}
 			dl->PopClipRect();
 			float rx = p0.x + w - 6;
 			if (can) {

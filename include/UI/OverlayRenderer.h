@@ -35,6 +35,35 @@ namespace Elerium::UI
 		// must not touch ImGui: it has no ImGui context of its own)
 		bool WantsTextInput() const noexcept { return wantsTextInput_.load(std::memory_order_acquire); }
 
+		// A pointer of ours for scripts (SPF): events for ImGui alone, one step a frame, only while a window of
+		// Elerium's is up. Windows' own cursor is neither moved nor pressed; the player's mouse has the pointer
+		// back once it moves, or after half a minute. Main thread.
+		struct PointerStep
+		{
+			std::optional<ImVec2> pos;           // of the screen, 0..1
+			int                   button{ -1 };  // 0 left, 1 right, 2 middle
+			bool                  down{ false };
+			float                 wheel{ 0.0f };
+			std::string           text;
+			ImGuiKey              key{ ImGuiKey_None };  // down as `down` says
+			std::optional<int>    mods;  // ImGuiMod_ bits held from this step on
+		};
+		struct PointerState
+		{
+			ImVec2        pos{};  // 0..1
+			bool          held{ false };  // it is ours now
+			std::string   window, root;   // under the pointer; empty: none of ours
+			std::uint32_t item{ 0 }, active{ 0 };  // ImGui's ids
+			bool          textField{ false };
+			bool          popup{ false };
+		};
+		void                QueuePointer(std::vector<PointerStep> a_steps);
+		bool                PointerBusy() const noexcept { return !pointerSteps_.empty() || pointerSettle_ > 0; }
+		const PointerState& GetPointer() const noexcept { return pointer_; }
+		// the frame's part of it, before ImGui::NewFrame and before ImGui::Render (the bench calls them too)
+		bool DrivePointer(ImGuiIO& a_io, bool a_interactive, bool a_inventory);  // true: the pointer is ours this frame
+		void ReadPointer();
+
 		// the window style ([General] ui_theme) put on again at the start of the next frame of ours
 		void RequestThemeApply() noexcept { themeApply_.store(true, std::memory_order_release); }
 
@@ -52,6 +81,7 @@ namespace Elerium::UI
 		static LRESULT CALLBACK WndProcHook(HWND a_hwnd, UINT a_msg, WPARAM a_wParam, LPARAM a_lParam);
 
 		bool InitImGui();
+		void ReleasePointer(ImGuiIO& a_io);
 		// a_mainThread false: the frame is drawn by the loading-screen thread (main menu, loading, the first
 		// frame after it): only our own windows, nothing that reads the game
 		void RenderFrame(bool a_editorOpen, bool a_hudEnabled, bool a_mainThread);
@@ -97,6 +127,14 @@ namespace Elerium::UI
 		std::atomic<float> pendingWheel_{ 0.0f };
 		std::uint32_t      disabledControlFlags_{ 0 };
 		float              ctrlWheel_{ 0.0f };
+		std::deque<PointerStep> pointerSteps_;
+		PointerState            pointer_{};
+		int                     pointerSettle_{ 0 };  // frames still to draw before the answer is read
+		int                     pointerMods_{ 0 };
+		std::array<bool, 3>     pointerDown_{};
+		std::vector<ImGuiKey>   pointerKeys_;
+		POINT                   pointerReal_{};  // where the player's cursor was
+		std::chrono::steady_clock::time_point pointerUntil_{};
 
 		UINT                    targetWidth_{ 0 };
 		UINT                    targetHeight_{ 0 };

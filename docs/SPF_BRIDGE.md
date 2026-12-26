@@ -58,6 +58,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 | Command | Arguments | Answer |
 |---|---|---|
 | `page` | `open?`, `section?`, `tab?`, `view?`, `widget?`, `preview?` | `window`, `page`, `tab`, `side_tabs`, `settings`, `view`, `widget`, `preview`, `covered` |
+| `pointer` | `action?`, `x?`, `y?`, `to_x?`, `to_y?`, `amount?`, `text?`, `key?`, `mods?` | the answer of `page`, `done`, `pointer` |
 | `widgets` | `id?` | `preset`, `drawn`, `why`, `screen` [w, h], `widgets` |
 | `craft` | `do?`, `id?`, `index?`, `count?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
@@ -78,6 +79,17 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
   `loadouts`, `loot`, `souls`), `not_available` when the layout has none now.
 - Studio only: `view` (`presets`, `widget`, `elements`, `world`), `widget` (an id: chosen and shown), `preview` (sample values).
 - `window`: `closed`, `inventory`, `studio`, `wizard`.
+
+### pointer
+
+- The mouse and the keys for Elerium's own windows and nothing else: the events go into their ImGui, one a frame. Windows' cursor is neither moved
+  nor pressed, the game and its menus see nothing. Only while a window of Elerium's takes the mouse (`window_closed`) and nothing covers it.
+- `x`, `y`: shares of the screen, 0 to 1; without them where it stands. `action`: `move`, `click`, `double`, `right`, `middle`, `down`, `up`, `wheel` (`amount`: -1 is one
+  notch down), `drag` (from `x`, `y` to `to_x`, `to_y`), `read`. `text` is typed after it (click the field first), then `key` is pressed: ImGui's names, `Enter`,
+  `Delete`, `LeftArrow`, `F5`, `A`. `mods`: `ctrl`, `shift`, `alt`, joined with `+`.
+- `pointer`: `x`, `y`, `held`, `window`, `child`, `item` and `active` (ImGui's ids; 0 none), `text_field` (the keyboard is a text field's), `popup`. `done` false: still going on.
+- It stays where it was put, so that tooltips can be looked at, until the player moves the real mouse, the window closes, or 30 s pass. A button left `down`
+  is let go then too. `Escape` and `Tab` do not close the windows from here (that is the game's input): `page` with `open: "closed"`.
 
 ### widgets
 

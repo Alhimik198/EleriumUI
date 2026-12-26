@@ -7,6 +7,7 @@
 #include "UI/MenuSkin.h"
 #include "UI/LootPanel.h"
 #include "UI/OverlayRenderer.h"
+#include <imgui_internal.h>
 #include "UI/InventoryMenu.h"
 #include "UI/TweenWindow.h"
 #include "HUD/ItemCapture.h"
@@ -408,7 +409,9 @@ namespace Elerium::UI
 			ImGui_ImplWin32_NewFrame();
 			io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
 
-			if (interactive && hasFocus) {
+			if (DrivePointer(io, interactive, inventoryOpen && !a_editorOpen)) {
+				pendingWheel_.store(0.0f, std::memory_order_relaxed);
+			} else if (interactive && hasFocus) {
 				POINT cursor{};
 				RECT  client{};
 				if (::GetCursorPos(&cursor) && ::ScreenToClient(hwnd_, &cursor) && ::GetClientRect(hwnd_, &client)) {
@@ -485,6 +488,7 @@ namespace Elerium::UI
 				lootUs += static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - lr0).count());
 			}
 
+			ReadPointer();
 			ImGui::Render();
 			wantsTextInput_.store(io.WantTextInput, std::memory_order_release);
 
@@ -584,6 +588,87 @@ namespace Elerium::UI
 				}
 			}
 		}
+	}
+
+	void OverlayRenderer::QueuePointer(std::vector<PointerStep> a_steps)
+	{
+		if (!pointer_.held) ::GetCursorPos(&pointerReal_);
+		pointer_.held = true;
+		pointerUntil_ = std::chrono::steady_clock::now() + 30s;
+		pointerSettle_ = 3;  // what a click did shows a frame or two later
+		for (auto& s : a_steps) pointerSteps_.push_back(std::move(s));
+	}
+
+	void OverlayRenderer::ReleasePointer(ImGuiIO& a_io)
+	{
+		for (int b = 0; b < 3; ++b) {
+			if (std::exchange(pointerDown_[static_cast<std::size_t>(b)], false)) a_io.AddMouseButtonEvent(b, false);
+		}
+		for (const auto k : pointerKeys_) a_io.AddKeyEvent(k, false);
+		pointerKeys_.clear();
+		for (const auto m : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt }) {
+			if (pointerMods_ & m) a_io.AddKeyEvent(m, false);
+		}
+		pointerMods_ = 0;
+		pointerSteps_.clear();
+		pointerSettle_ = 0;
+		pointer_.held = false;
+	}
+
+	bool OverlayRenderer::DrivePointer(ImGuiIO& a_io, bool a_interactive, bool a_inventory)
+	{
+		if (!pointer_.held) return false;
+		POINT real{};
+		const bool moved = pointerSteps_.empty() && ::GetForegroundWindow() == hwnd_ && ::GetCursorPos(&real) &&
+		                   (std::abs(real.x - pointerReal_.x) > 3 || std::abs(real.y - pointerReal_.y) > 3);
+		if (!a_interactive || moved || std::chrono::steady_clock::now() > pointerUntil_) {
+			ReleasePointer(a_io);
+			return false;
+		}
+		ctrlWheel_ = 0.0f;
+		PointerStep s;
+		if (!pointerSteps_.empty()) {
+			s = std::move(pointerSteps_.front());
+			pointerSteps_.pop_front();
+			::GetCursorPos(&pointerReal_);  // a mouse pushed while we click takes over only by moving on
+		} else if (pointerSettle_ > 0) {
+			--pointerSettle_;
+		}
+		if (s.pos) pointer_.pos = *s.pos;
+		a_io.AddMousePosEvent(pointer_.pos.x * a_io.DisplaySize.x, pointer_.pos.y * a_io.DisplaySize.y);
+		if (s.mods) {
+			for (const auto m : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt }) {
+				if ((*s.mods & m) != (pointerMods_ & m)) a_io.AddKeyEvent(m, (*s.mods & m) != 0);
+			}
+			pointerMods_ = *s.mods;
+		}
+		if (s.button >= 0 && s.button < 3) {
+			pointerDown_[static_cast<std::size_t>(s.button)] = s.down;
+			a_io.AddMouseButtonEvent(s.button, s.down);
+		}
+		if (s.wheel != 0.0f) {
+			if (a_inventory && (pointerMods_ & ImGuiMod_Ctrl)) ctrlWheel_ = s.wheel;  // the cells' size, as with the real one
+			else a_io.AddMouseWheelEvent(0.0f, s.wheel);
+		}
+		if (s.key != ImGuiKey_None) {
+			a_io.AddKeyEvent(s.key, s.down);
+			std::erase(pointerKeys_, s.key);
+			if (s.down) pointerKeys_.push_back(s.key);
+		}
+		if (!s.text.empty()) a_io.AddInputCharactersUTF8(s.text.c_str());
+		return true;
+	}
+
+	void OverlayRenderer::ReadPointer()
+	{
+		if (!pointer_.held) return;
+		const auto& g = *ImGui::GetCurrentContext();
+		pointer_.window = g.HoveredWindow ? g.HoveredWindow->Name : "";
+		pointer_.root = g.HoveredWindow && g.HoveredWindow->RootWindow ? g.HoveredWindow->RootWindow->Name : "";
+		pointer_.item = g.HoveredId ? g.HoveredId : g.HoveredIdPreviousFrame;
+		pointer_.active = g.ActiveId;
+		pointer_.textField = g.IO.WantTextInput;
+		pointer_.popup = g.OpenPopupStack.Size > 0;
 	}
 
 	std::string OverlayRenderer::TelemetryParts() const
