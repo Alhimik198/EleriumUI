@@ -1,6 +1,7 @@
 #include "UI/InventoryMenu.h"
 #include "Utils/ThreadLog.h"
 #include "Game/AlchemyModel.h"
+#include "Game/EnchantModel.h"
 #include "API/EleriumApiServer.h"
 #include "Core/Config.h"
 #include "Game/InventoryModel.h"
@@ -122,7 +123,7 @@ namespace Elerium::UI
 				if (a_event->opening) {
 					const auto cfg = Core::ConfigManager::GetSingleton()->Get();
 					// each bench kind has its own switch: turning the forge page off leaves tempering / alchemy replaced
-					if (cfg.inventoryEnabled && (cfg.replaceCraftingMenu || cfg.replaceTemperingMenu || cfg.replaceAlchemyMenu) && !InventoryMenu::IsOpen()) {
+					if (cfg.inventoryEnabled && (cfg.replaceCraftingMenu || cfg.replaceTemperingMenu || cfg.replaceAlchemyMenu || cfg.replaceEnchantingMenu) && !InventoryMenu::IsOpen()) {
 						auto  menu = RE::UI::GetSingleton()->GetMenu<RE::CraftingMenu>();
 						auto* sub = menu ? menu->GetCraftingSubMenu() : nullptr;
 						auto* bench = sub ? sub->furniture : nullptr;
@@ -163,6 +164,16 @@ namespace Elerium::UI
 							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
 							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 							logger::info("[InventoryMenu] alchemy at {:08X} -> Elerium page over the hidden vanilla menu.", bench->GetFormID());
+						} else if (bench && cfg.replaceEnchantingMenu && menu && menu->uiMovie &&
+						           (bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kEnchanting ||
+						            bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kEnchantingExperiment)) {
+							// enchanting: as tempering, the vanilla menu does it underneath, unseen
+							TutorialHints::Replaced(TutorialHints::Menu::Crafting);
+							menu->uiMovie->SetVisible(false);
+							pendingEnchant_ = true;
+							Diagnostics::GetSingleton()->Note(a_event->menuName.c_str(), Diagnostics::Menu::Ours);
+							QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
+							logger::info("[InventoryMenu] enchanting at {:08X} -> Elerium page over the hidden vanilla menu.", bench->GetFormID());
 						} else if (bench && cfg.replaceTemperingMenu && menu && menu->uiMovie &&
 						           (bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kSmithingWeapon ||
 						            bench->workBenchData.benchType.get() == RE::TESFurniture::WorkBenchData::BenchType::kSmithingArmor)) {
@@ -179,7 +190,7 @@ namespace Elerium::UI
 					}
 				} else if (pendingCraftAfterVanilla_.exchange(false, std::memory_order_acq_rel)) {
 					QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
-				} else if (temperOpen_.load(std::memory_order_acquire) || alchemyOpen_.load(std::memory_order_acquire) || craftHiddenOpen_.load(std::memory_order_acquire)) {
+				} else if (temperOpen_.load(std::memory_order_acquire) || alchemyOpen_.load(std::memory_order_acquire) || enchantOpen_.load(std::memory_order_acquire) || craftHiddenOpen_.load(std::memory_order_acquire)) {
 					// the vanilla tempering menu went away under ours (a script, the game): ours goes too
 					InventoryMenu::RequestClose();
 				}
@@ -382,7 +393,7 @@ namespace Elerium::UI
 		pendingContainer_ = {};
 		pendingMerchant_ = {};
 		pendingPickpocket_ = pendingFollower_ = false;
-		pendingTemper_ = pendingAlchemy_ = pendingCraftHidden_ = false;
+		pendingTemper_ = pendingAlchemy_ = pendingEnchant_ = pendingCraftHidden_ = false;
 		pendingGift_.reset();
 		pendingBench_ = 0;
 		TutorialHints::Replaced(TutorialHints::Menu::None);
@@ -656,10 +667,11 @@ namespace Elerium::UI
 		cap->SetBrightness(cfg.inventoryIconNormalize ? cfg.inventoryIconBrightness : 0.0f);
 		const bool temper = std::exchange(pendingTemper_, false);
 		const bool alchemy = std::exchange(pendingAlchemy_, false);
+		const bool enchant = std::exchange(pendingEnchant_, false);
 		const bool craftHidden = std::exchange(pendingCraftHidden_, false);
 		// a hidden vanilla crafting menu underneath owns the 3D item scene; our icons come from the disk cache only
 		// the hidden vanilla gift menu owns the 3D item scene too
-		if (cfg.inventory3DIcons && !temper && !alchemy && !craftHidden && !gift_) {
+		if (cfg.inventory3DIcons && !temper && !alchemy && !enchant && !craftHidden && !gift_) {
 			cap->OnMenuOpen();
 			// while the window is open and nothing on screen waits: icons for what is around (loot panel,
 			// workbenches - neither can capture its own)
@@ -694,10 +706,14 @@ namespace Elerium::UI
 					craft_ = true;
 					alchemyOpen_ = true;
 				}
-				if ((temper && !temperOpen_) || (alchemy && !alchemyOpen_)) {
+				if (enchant && !barter_ && Game::EnchantModel::GetSingleton()->Attach()) {
+					craft_ = true;
+					enchantOpen_ = true;
+				}
+				if ((temper && !temperOpen_) || (alchemy && !alchemyOpen_) || (enchant && !enchantOpen_)) {
 					// could not take the bench over: the vanilla menu comes back, ours goes
 					if (auto menu = RE::UI::GetSingleton()->GetMenu<RE::CraftingMenu>(); menu && menu->uiMovie) menu->uiMovie->SetVisible(true);
-					logger::warn("[InventoryMenu] could not attach to the {} menu: it stays vanilla.", temper ? "tempering" : "alchemy");
+					logger::warn("[InventoryMenu] could not attach to the {} menu: it stays vanilla.", temper ? "tempering" : alchemy ? "alchemy" : "enchanting");
 					craft_ = true;  // at a bench all the same: no character view while ours goes
 					RequestClose();
 				}
@@ -784,7 +800,8 @@ namespace Elerium::UI
 		// (CraftingMenu::QuitMenu - it also gets the player up from the bench). A raw hide message
 		// left the player seated, and the next key opened the bench again.
 		const bool atBench = craftHiddenOpen_.exchange(false, std::memory_order_acq_rel) | alchemyOpen_.exchange(false, std::memory_order_acq_rel) |
-		                     temperOpen_.exchange(false, std::memory_order_acq_rel);
+		                     temperOpen_.exchange(false, std::memory_order_acq_rel) | enchantOpen_.exchange(false, std::memory_order_acq_rel);
+		Game::EnchantModel::GetSingleton()->Detach();
 		Game::AlchemyModel::GetSingleton()->Detach();
 		Game::TemperModel::GetSingleton()->Detach();
 		if (atBench) QuitVanillaCrafting();
@@ -817,7 +834,7 @@ namespace Elerium::UI
 		if (auto* cm = RE::ControlMap::GetSingleton(); cm && !OtherMenuOnTop()) {
 			const bool on = cm->IsMenuControlsEnabled();
 			if (menuControlsOn_ && !on && !sleep_ && !tween_ && !gift_ && !craft_ && !temperOpen_.load(std::memory_order_relaxed) &&
-			    !alchemyOpen_.load(std::memory_order_relaxed) && !craftHiddenOpen_.load(std::memory_order_relaxed) &&
+			    !alchemyOpen_.load(std::memory_order_relaxed) && !enchantOpen_.load(std::memory_order_relaxed) && !craftHiddenOpen_.load(std::memory_order_relaxed) &&
 			    !OverlayRenderer::GetSingleton()->IsEditorOpen() && !OverlayRenderer::GetSingleton()->IsSetupOpen()) {
 				logger::info("[InventoryMenu] the menu controls were turned off (a script): closing, as the vanilla menu does.");
 				RequestClose();
@@ -848,6 +865,7 @@ namespace Elerium::UI
 		if (craft_) Game::CraftModel::GetSingleton()->Refresh(false);
 		if (temperOpen_.load(std::memory_order_relaxed)) Game::TemperModel::GetSingleton()->Refresh(false);
 		if (alchemyOpen_.load(std::memory_order_relaxed)) Game::AlchemyModel::GetSingleton()->Refresh(false);
+		if (enchantOpen_.load(std::memory_order_relaxed)) Game::EnchantModel::GetSingleton()->Refresh(false);
 		if (!OtherMenuOnTop()) Game::PlayerPreview::GetSingleton()->Tick(a_interval);  // the camera is left alone under another menu
 		RE::IMenu::AdvanceMovie(a_interval, a_currentTime);
 	}

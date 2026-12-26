@@ -1006,7 +1006,7 @@ namespace Elerium::UI
 				ImGui::EndPopup();
 			}
 			ImGui::SameLine(0, 6);
-			if ((Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active())) {
+			if ((Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active())) {
 				if (ImGui::Button("⚒##invcraft", ImVec2(34, 0))) page_ = Page::Craft;
 			} else {
 				const bool magicOn = page_.load() == Page::Magic && !TransferMode();
@@ -1015,7 +1015,7 @@ namespace Elerium::UI
 				if (magicOn) Theme::PopActiveButtonStyle();
 			}
 			if (ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("%s", (Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active()) ? Tr("Back to the workbench", "Назад к верстаку") : Tr("Magic  (P)", "Магия  (P)"));
+				ImGui::SetTooltip("%s", (Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active()) ? Tr("Back to the workbench", "Назад к верстаку") : Tr("Magic  (P)", "Магия  (P)"));
 			}
 			ImGui::SameLine(0, 6);
 			if (ImGui::Button("⚙##invcfg", ImVec2(34, 0))) openSettings_ = true;

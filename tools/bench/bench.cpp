@@ -9,7 +9,9 @@
 #include "HUD/HudCanvasRenderer.h"
 #include "HUD/TextureManager.h"
 #include "Game/CombatTracker.h"
+#include "Game/EnchantModel.h"
 #include "Game/GameEvents.h"
+#include "UI/CraftWindow.h"
 #include "Game/GameTelemetry.h"
 #include "UI/Bundles.h"
 #include "UI/Clock.h"
@@ -183,6 +185,24 @@ int main(int argc, char** argv)
 			Game::GameEvent e; e.kind = static_cast<Game::GameEvent::Kind>(std::stoi(p[0])); e.title = p[1]; e.status = p[2];
 			for (std::size_t i = 3; i < p.size(); ++i) { if (p[i].starts_with("%")) { e.pct = std::stof(p[i].substr(1)); e.levelUp = e.pct >= 1.0f; } else { const auto c = p[i].find(';'); e.lines.emplace_back(p[i].substr(0, c), c == std::string::npos ? "" : p[i].substr(c + 1)); } }
 			Game::GameEvents::GetSingleton()->Push(e);
+		}
+		else if (op == "enchant") {  // the page alone, in a window, with a made-up bench; 1 = all chosen, 2 = nothing chosen
+			int how; ss >> how; using R = Game::EnchantRow; Game::EnchantSnapshot s; s.benchName = "Пентаграмма душ"; int i = 0;
+			auto add = [&](R::Kind k, const char* n, bool c, bool u, float mag = 0, float mx = 0, const char* soul = "") { R r; r.index = i++; r.kind = k; r.name = n; r.chosen = c && how == 1; r.usable = u || how != 1; r.magnitude = mag; r.maxMagnitude = mx; r.soul = soul; s.rows.push_back(r); };
+			for (const char* n : { "Стальной меч (отличный)", "Эбонитовый боевой топор", "Лук Фалкрита", "Кольчужный капюшон", "Серебряное кольцо с сапфиром и очень длинным названием" }) add(R::Kind::Item, n, i == 0, true);
+			for (const char* n : { "Огненный урон", "Захват души", "Поглощение здоровья", "Повышение запаса сил", "Сопротивление магии" }) add(R::Kind::Effect, n, i == 5, i < 8, 14, i == 6 ? 0.0f : 25.0f);
+			add(R::Kind::SoulGem, "Великий камень душ", true, true, 0, 0, "Великая"); add(R::Kind::SoulGem, "Малый камень душ", false, true, 0, 0, "Малая");
+			add(R::Kind::Learn, "Железный кинжал холода", false, true); add(R::Kind::Learn, "Сапоги мула", false, false);
+			if (how == 1) { s.hasItem = s.hasGem = s.weapon = true; s.effects = 1; s.effectsAllowed = 2; s.resultName = "Стальной меч огня"; s.resultEffects = { "Огненный урон 14" }; s.resultValue = 612; s.charge = 3000; s.cost = 21; s.message = "Зачаровано: Железный кинжал"; }
+			Game::EnchantModel::GetSingleton()->Show(s);
+			for (int k = 0; k < 4; ++k) {
+				D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp); const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
+				UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame();
+				ImGui::SetNextWindowPos({ 300, 120 }); ImGui::SetNextWindowSize({ 1240, 780 }); ImGui::Begin("Bench"); UI::CraftWindow::GetSingleton()->RenderEnchant(); ImGui::End();
+				ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
+			}
+			std::string n; ss >> n; ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
+			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0);
 		}
 		else if (op == "missing") { eng->AddMissingWidgets(m); std::cout << m << "\n"; frame(); }
 		else if (op == "clock") {

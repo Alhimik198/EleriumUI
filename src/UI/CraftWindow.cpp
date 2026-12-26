@@ -58,6 +58,11 @@ namespace Elerium::UI
 	void CraftWindow::OnOpen()
 	{
 		order_.clear();
+		enchTab_ = 0;
+		enchLearn_ = enchNameFor_ = -1;
+		enchSearch_.clear();
+		enchNaming_ = false;
+		enchSliding_.clear();
 		search_.clear();
 		selected_ = 0;
 		times_ = 1;
@@ -189,6 +194,10 @@ namespace Elerium::UI
 		}
 		if (Game::AlchemyModel::GetSingleton()->Active()) {
 			RenderAlchemy();
+			return;
+		}
+		if (Game::EnchantModel::GetSingleton()->Active()) {
+			RenderEnchant();
 			return;
 		}
 		auto*       m = CraftModel::GetSingleton();

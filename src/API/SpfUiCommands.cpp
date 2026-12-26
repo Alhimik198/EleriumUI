@@ -7,6 +7,7 @@
 #include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
 #include "Game/CraftModel.h"
+#include "Game/EnchantModel.h"
 #include "Game/GameEvents.h"
 #include "Game/GameTelemetry.h"
 #include "Game/TemperModel.h"
@@ -555,13 +556,15 @@ namespace Elerium::API::SpfBridge
 			None,
 			Recipes,
 			Temper,
-			Alchemy
+			Alchemy,
+			Enchant
 		};
 
 		Bench CurrentBench()
 		{
 			if (Game::TemperModel::GetSingleton()->Active()) return Bench::Temper;
 			if (Game::AlchemyModel::GetSingleton()->Active()) return Bench::Alchemy;
+			if (Game::EnchantModel::GetSingleton()->Active()) return Bench::Enchant;
 			return Game::CraftModel::GetSingleton()->HasBench() ? Bench::Recipes : Bench::None;
 		}
 
@@ -596,6 +599,7 @@ namespace Elerium::API::SpfBridge
 			case Bench::Recipes: return Game::CraftModel::GetSingleton()->Snapshot()->busy;
 			case Bench::Temper: return Game::TemperModel::GetSingleton()->Busy();
 			case Bench::Alchemy: return Game::AlchemyModel::GetSingleton()->Busy();
+			case Bench::Enchant: return Game::EnchantModel::GetSingleton()->Busy();
 			default: return false;
 			}
 		}
@@ -605,7 +609,7 @@ namespace Elerium::API::SpfBridge
 		{
 			const auto b = CurrentBench();
 			json       out{
-				{ "kind", b == Bench::Recipes ? "recipes" : b == Bench::Temper ? "temper" : b == Bench::Alchemy ? "alchemy" : "none" },
+				{ "kind", b == Bench::Recipes ? "recipes" : b == Bench::Temper ? "temper" : b == Bench::Alchemy ? "alchemy" : b == Bench::Enchant ? "enchant" : "none" },
 				{ "bench", "" },
 				{ "busy", CraftBusy(b) },
 				{ "message", "" },
@@ -626,6 +630,17 @@ namespace Elerium::API::SpfBridge
 				out["chosen"] = s.chosen;
 				out["result"] = s.result;
 				out["result_effects"] = s.resultEffects;
+			} else if (b == Bench::Enchant) {
+				const auto s = Game::EnchantModel::GetSingleton()->Snapshot();
+				out["bench"] = s->benchName;
+				out["message"] = s->message;
+				out["ready"] = s->Ready();
+				out["result"] = s->resultName;
+				out["result_effects"] = s->resultEffects;
+				out["charge"] = Num(s->charge);
+				out["cost"] = Num(s->cost);
+				out["effects"] = s->effects;
+				out["effects_allowed"] = s->effectsAllowed;
 			}
 			return out;
 		}
@@ -635,6 +650,7 @@ namespace Elerium::API::SpfBridge
 			if (a_b == Bench::Recipes) Game::CraftModel::GetSingleton()->Refresh(true);
 			else if (a_b == Bench::Temper) Game::TemperModel::GetSingleton()->Refresh(true);
 			else if (a_b == Bench::Alchemy) Game::AlchemyModel::GetSingleton()->Refresh(true);
+			else if (a_b == Bench::Enchant) Game::EnchantModel::GetSingleton()->Refresh(true);
 		}
 
 		json CraftList(const std::string& a_search, bool a_onlyCan, std::size_t a_offset, std::size_t a_limit, std::size_t a_room)
@@ -666,6 +682,14 @@ namespace Elerium::API::SpfBridge
 					for (const auto& e : r.effects) fx.push_back(e.known ? json(e.name) : json(nullptr));
 					rows.push_back({ { "index", r.index }, { "item_id", r.obj ? r.obj->GetFormID() : 0 }, { "name", r.name }, { "count", r.count }, { "chosen", r.selected },
 						{ "can_make", r.usable ? 1 : 0 }, { "why", OrNull(r.usable ? nullptr : "does_not_fit") }, { "effects", std::move(fx) } });
+				}
+			}
+			if (b == Bench::Enchant) {
+				static constexpr const char* kKinds[] = { "item", "effect", "soul_gem", "learn" };
+				for (const auto& r : Game::EnchantModel::GetSingleton()->Snapshot()->rows) {
+					if (!fits(r.name, r.usable)) continue;
+					rows.push_back({ { "index", r.index }, { "category", kKinds[static_cast<int>(r.kind)] }, { "item_id", r.obj ? r.obj->GetFormID() : 0 }, { "name", r.name }, { "soul", r.soul }, { "chosen", r.chosen },
+						{ "can_make", r.usable ? 1 : 0 }, { "why", OrNull(r.usable ? nullptr : r.kind == Game::EnchantRow::Kind::Learn ? "known" : "does_not_fit") }, { "power", Num(r.magnitude) }, { "power_max", Num(r.maxMagnitude) } });
 				}
 			}
 			json        list = json::array();
@@ -710,6 +734,44 @@ namespace Elerium::API::SpfBridge
 				});
 			}
 			if (action == "result") return OnMain([]() { return CraftState(); });
+			if (action == "choose" && OnMain([]() { return json(CurrentBench() == Bench::Enchant); }).get<bool>()) {
+				const auto name = Text(a_args, "name");
+				std::optional<float> power;
+				if (const auto it = a_args.find("power"); it != a_args.end() && !it->is_null()) {
+					if (!it->is_number()) Fail("bad_args", "'power' must be a number");
+					power = it->get<float>();
+				}
+				OnMain([=]() -> json {
+					NeedBench();
+					NeedUncovered();
+					auto* em = Game::EnchantModel::GetSingleton();
+					if (em->Busy()) Fail("busy", "the game is still at the last one");
+					if (name) {
+						if (em->Snapshot()->resultName.empty()) Fail("not_available", "nothing to name yet: choose an item first");
+						em->RequestName(*name);
+					}
+					if (index < 0) {
+						if (!name) Fail("bad_args", "'index' is missing");
+						return {};
+					}
+					const auto  s = em->Snapshot();
+					const auto  it = std::ranges::find(s->rows, index, &Game::EnchantRow::index);
+					if (it == s->rows.end()) Fail("no_item", std::format("there is no row with index {}", index));
+					if (it->kind == Game::EnchantRow::Kind::Learn) Fail("wrong_mode", "an item is learnt from with do: \"make\" and its index; it is destroyed");
+					if (power && it->chosen) {
+						em->RequestMagnitude(index, *power);
+						return {};
+					}
+					if (!it->chosen && !it->usable) Fail("not_available", "it does not go with what is chosen");
+					em->RequestChoose(index);
+					if (power) em->RequestMagnitude(index, *power);
+					return {};
+				});
+				return OnMain([]() {
+					RefreshBench(Bench::Enchant);
+					return CraftState();
+				});
+			}
 			if (action == "choose") {
 				OnMain([=]() -> json {
 					if (NeedBench() != Bench::Alchemy) Fail("wrong_mode", "only ingredients are chosen; ask a recipe or an item with do: \"make\"");
@@ -748,6 +810,18 @@ namespace Elerium::API::SpfBridge
 					if (!it->haveAll) Fail("no_materials", "missing: " + Missing(it->needs));
 					// perks and the limit of the skill: the game's own answer comes back in 'message'
 					Game::TemperModel::GetSingleton()->RequestImprove(index);
+				} else if (b == Bench::Enchant) {
+					auto*      em = Game::EnchantModel::GetSingleton();
+					const auto s = em->Snapshot();
+					if (index >= 0) {
+						const auto it = std::ranges::find(s->rows, index, &Game::EnchantRow::index);
+						if (it == s->rows.end() || it->kind != Game::EnchantRow::Kind::Learn) Fail("no_item", "with an index only an item to learn from is taken; the rest is chosen with do: \"choose\"");
+						if (!it->usable) Fail("not_available", "its enchantment is known already");
+						em->RequestChoose(index);
+					} else {
+						if (!s->Ready()) Fail("not_available", "choose an item, an enchantment and a soul gem first");
+						em->RequestEnchant();
+					}
 				} else {
 					const auto& s = Game::AlchemyModel::GetSingleton()->Get();
 					if (s.chosen < 2 || s.result.empty()) Fail("not_available", "choose two or three ingredients that share an effect first");
@@ -990,7 +1064,7 @@ namespace Elerium::API::SpfBridge
 				R"({"window":"str?","search":"str?","texts":"bool?","offset":"int?","limit":"int?"})", &Ui },
 			{ "widgets", "The widgets of the HUD preset: where they are, what they show, why one is not seen.", R"({"id":"str?"})", &Widgets },
 			{ "craft", "The workbench in use: what can be made and why not; make it.",
-				R"({"do":"str?","id":"int?","index":"int?","count":"int?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },
+				R"({"do":"str?","id":"int?","index":"int?","count":"int?","name":"str?","power":"float?","can_make":"bool?","search":"str?","offset":"int?","limit":"int?"})", &Craft },
 			{ "preset", "The HUD presets; switch to one.", R"({"set":"str?"})", &Preset },
 			{ "skin", "The skins of the windows, the Tab menu and the HUD; put one on.", R"({"windows":"str?","tab_menu":"str?","hud":"str?"})", &Skin },
 			{ "bundle", "The ready-made bundles; apply one.", R"({"set":"str?"})", &Bundle },

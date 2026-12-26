@@ -255,6 +255,7 @@ namespace Elerium::Core
 			else if (key == "replace_magic_menu") loaded.replaceMagicMenu = ParseBool(val, loaded.replaceMagicMenu);
 			else if (key == "replace_favorites_menu") loaded.replaceFavoritesMenu = ParseBool(val, loaded.replaceFavoritesMenu);
 			else if (key == "replace_alchemy_menu") loaded.replaceAlchemyMenu = ParseBool(val, loaded.replaceAlchemyMenu);
+			else if (key == "replace_enchanting_menu") loaded.replaceEnchantingMenu = ParseBool(val, loaded.replaceEnchantingMenu);
 			else if (key == "replace_follower_menu") loaded.replaceFollowerMenu = ParseBool(val, loaded.replaceFollowerMenu);
 			else if (key == "replace_sleep_wait_menu") loaded.replaceSleepWaitMenu = ParseBool(val, loaded.replaceSleepWaitMenu);
 			else if (key == "replace_gift_menu") loaded.replaceGiftMenu = ParseBool(val, loaded.replaceGiftMenu);
@@ -540,6 +541,8 @@ namespace Elerium::Core
 		   << "replace_favorites_menu = " << (cfg.replaceFavoritesMenu ? "true" : "false") << "\n"
 		   << "; alchemy in the Elerium window (the game mixes, as with tempering) - a trial, off by default\n"
 		   << "replace_alchemy_menu = " << (cfg.replaceAlchemyMenu ? "true" : "false") << "\n"
+		   << "; enchanting in the Elerium window (the game enchants, as with tempering) - a trial, off by default\n"
+		   << "replace_enchanting_menu = " << (cfg.replaceEnchantingMenu ? "true" : "false") << "\n"
 		   << "replace_follower_menu = " << (cfg.replaceFollowerMenu ? "true" : "false") << "\n"
 		   << "; sleep / wait: an Elerium panel (the game still sleeps and waits its own way)\n"
 		   << "replace_sleep_wait_menu = " << (cfg.replaceSleepWaitMenu ? "true" : "false") << "\n"

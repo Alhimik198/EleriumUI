@@ -365,6 +365,7 @@ namespace Elerium::UI::Smf
 			Check("craft", T("Crafting (forge, tanning, cooking)", "Крафт (кузня, дубильня, готовка)"), &Cfg::replaceCraftingMenu);
 			Check("temper", T("Tempering", "Заточка"), &Cfg::replaceTemperingMenu);
 			Check("alch", T("Alchemy (trial)", "Алхимия (проба)"), &Cfg::replaceAlchemyMenu);
+			Check("ench", T("Enchanting (trial)", "Зачарование (проба)"), &Cfg::replaceEnchantingMenu);
 			Check("yield", T("Leave benches to hand-crafting mods", "Уступать станки модам ручного крафта"), &Cfg::yieldToHandcraftMods,
 				T("Hearthcooking, Hearthbrew, Hearthedging: where one is installed, its bench stays vanilla.", "Hearthcooking, Hearthbrew, Hearthedging: если мод установлен, его станок остаётся ванильным."));
 

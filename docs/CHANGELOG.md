@@ -18,6 +18,7 @@
 - **Right-click menu on a widget** in Studio: hide, lock, duplicate, copy / paste the look, to the front / back, as it was in the ready-made preset, delete.
 
 - **The game's own notifications in Elerium's feed.** With the game's block hidden and the feed on, its messages ("You are carrying too much...", mods' messages, Elerium's own) were lost; the feed shows them now, in several lines if need be. "X added" is left out when the feed has that item already.
+- **Enchanting in the Elerium window** (a trial, off by default: `[Inventory] replace_enchanting_menu`, Settings > Menus and looting): item, enchantments and soul gem side by side, the result with its strength, uses, value and name; *Learn* destroys an item for its enchantment. The game does it all underneath and asks before anything is spent.
 - **Event widget**: quests begun, completed and failed with their objectives, skills (with the way to the next level), words of power, places found - in the skin's look, one after another, the texts and the order the game's own. In *Who draws what* choose Elerium for *Quest updates*: the widget is added and the game's own is hidden. What it shows, how long and where: in Studio. Ready-made presets do not have it yet.
 - **`tools/bench`**: Studio, the settings and the HUD drawn without the game, by a script (for development).
 

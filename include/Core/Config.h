@@ -109,6 +109,7 @@ namespace Elerium::Core
 		bool          yieldToHandcraftMods{ true };     // a bench a hand-crafting mod (Hearthcooking...) plays at stays vanilla
 		bool          replaceFavoritesMenu{ true };
 		bool          replaceAlchemyMenu{ false };
+		bool          replaceEnchantingMenu{ false };  // arcane enchanter -> the Elerium page over the hidden vanilla menu (trial: off by default)
 		bool          replaceFollowerMenu{ true };
 		bool          replaceSleepWaitMenu{ true };  // sleep / wait: an Elerium panel over the hidden vanilla menu
 		bool          replaceGiftMenu{ true };       // giving / taking gifts (scripts' gift menu) in the transfer window

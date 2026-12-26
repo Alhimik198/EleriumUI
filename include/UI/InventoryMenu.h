@@ -90,6 +90,8 @@ namespace Elerium::UI
 		static inline std::atomic<std::uint64_t> getUpCheckAt_{ 0 };   // after a bench: check the player got up
 		static inline std::uint64_t       lastWatch_{ 0 };
 		static inline std::atomic<bool>   alchemyOpen_{ false };        // ours is up over a hidden vanilla alchemy menu
+		static inline bool                pendingEnchant_{ false };     // main thread only
+		static inline std::atomic<bool>   enchantOpen_{ false };        // ours is up over a hidden vanilla enchanting menu
 		static inline std::atomic<bool> pendingBarterAfterVanilla_{ false };
 		static inline RE::ActorHandle     pendingMerchant_{};   // main thread only
 		static inline std::atomic<bool> pendingMagicAfterVanilla_{ false };

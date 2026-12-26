@@ -368,7 +368,7 @@ namespace Elerium::UI
 
 	bool InventoryWindow::BenchLocksPage()
 	{
-		return Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active();
+		return Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active();
 	}
 
 	void InventoryWindow::RenderPageSwitch(Page a_page)
@@ -381,7 +381,7 @@ namespace Elerium::UI
 			if (act) Theme::PopActiveButtonStyle();
 			ImGui::SameLine(0, 6);
 		};
-		if ((Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active())) tab(Page::Craft, Tr("Crafting", "Крафт"));
+		if ((Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active())) tab(Page::Craft, Tr("Crafting", "Крафт"));
 		if (!BenchLocksPage()) {
 			tab(Page::Items, Tr("Items", "Предметы"));
 			tab(Page::Magic, Tr("Magic  (P)", "Магия  (P)"));
@@ -718,7 +718,7 @@ namespace Elerium::UI
 		// A tall character sheet docked to the right edge of the screen. In the loot window the
 		// container gets its own pane on the left of the same panel.
 		Page pg = TransferMode() ? Page::Items : page_.load();
-		if (pg == Page::Craft && !(Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active())) pg = Page::Items;
+		if (pg == Page::Craft && !(Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active())) pg = Page::Items;
 		// over a hidden vanilla tempering / alchemy menu the crafting page is the only one: that menu holds the
 		// player's inventory entries by pointer, and an item dropped, eaten or equipped from the bag meanwhile
 		// left it pointing at freed memory (a crash on its next refresh or on Improve / Create)

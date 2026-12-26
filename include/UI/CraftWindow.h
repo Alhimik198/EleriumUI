@@ -5,6 +5,7 @@
 
 #include "Game/CraftModel.h"
 #include "Game/AlchemyModel.h"
+#include "Game/EnchantModel.h"
 
 namespace Elerium::UI
 {
@@ -17,6 +18,7 @@ namespace Elerium::UI
 		void RenderPage(float a_dt);
 		void RenderTemper();  // grindstone / armour workbench (Game::TemperModel)
 		void RenderAlchemy(); // alchemy lab (Game::AlchemyModel)
+		void RenderEnchant(); // arcane enchanter (Game::EnchantModel)
 
 	private:
 		CraftWindow() = default;
@@ -37,6 +39,14 @@ namespace Elerium::UI
 		std::vector<RE::FormID>                 order_;
 		std::vector<const Game::CraftRecipe*>   rows_;  // this frame's, in that order
 		int             temperSel_{ -1 };
+		int             enchTab_{ 0 };        // 0 enchant, 1 learn
+		int             enchLearn_{ -1 };     // Learn: the row
+		std::string     enchSearch_;
+		std::string     enchName_;            // the name being typed
+		int             enchNameFor_{ -1 };
+		bool            enchNaming_{ false };
+		std::unordered_map<int, float> enchMagnitude_;  // the sliders, by row
+		std::unordered_set<int>        enchSliding_;
 		std::string     temperSearch_;
 		std::string     alchSearch_;
 		bool            alchUsableOnly_{ false };

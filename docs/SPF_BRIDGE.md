@@ -61,7 +61,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 | `pointer` | `action?`, `x?`, `y?`, `to_x?`, `to_y?`, `amount?`, `text?`, `key?`, `mods?` | the answer of `page`, `done`, `pointer` |
 | `ui` | `window?`, `search?`, `texts?`, `offset?`, `limit?` (1-500) | `screen`, `total`, `offset`, `next_offset`, `items` |
 | `widgets` | `id?` | `preset`, `drawn`, `why`, `screen` [w, h], `widgets` |
-| `craft` | `do?`, `id?`, `index?`, `count?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
+| `craft` | `do?`, `id?`, `index?`, `count?`, `name?`, `power?`, `can_make?`, `search?`, `offset?`, `limit?` (1-100) | see below |
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
 | `skin` | `windows?`, `tab_menu?` ("" = as the windows), `hud?` | `windows`, `tab_menu`, `hud`, `window_skins`, `hud_skins` |
 | `bundle` | `set?` (an id) | `last` (parts may have been changed since), `message`, `bundles` |
@@ -112,7 +112,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 
 ### craft
 
-- `do`: `list` (default), `make`, `choose`, `result`. Every answer has `kind` (`recipes`, `temper`, `alchemy`, `none`), `bench`, `busy`, `message` (the
+- `do`: `list` (default), `make`, `choose`, `result`. Every answer has `kind` (`recipes`, `temper`, `alchemy`, `enchant`, `none`), `bench`, `busy`, `message` (the
   game's word on the last one, in the player's language; it stays until the next), `covered` (the game asks something first).
 - `list`: `total`, `offset`, `next_offset`, `items`. A row has `can_make` (how many times), `why` (null, `materials`, `conditions`, `game_refuses`,
   `does_not_fit`) and `needs` [`form_id`, `name`, `need`, `have`]. Recipes are made by `id`, items to temper and ingredients by `index`. The perks for
@@ -120,6 +120,10 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 - `make`: a recipe (`id`, `count` up to 99), an improvement (`index`), or the potion of the chosen ingredients. Waits up to 4 s; `busy` still true:
   ask `result` later. `made`: how many more of the item the player has now (recipes only).
 - `choose`: alchemy, puts the ingredient `index` in or takes it out; `chosen`, `result`, `result_effects` tell what would come of it.
+- Enchanting (only with `inventory.replace_enchanting_menu` on): rows have `category` (`item`, `effect`, `soul_gem`, `learn`), `chosen`, `soul`, `power`,
+  `power_max`. `choose` takes an `index` in or out (`power` with it: the effect's strength), or a `name` for the result; the answer has `ready`, `result`,
+  `result_effects`, `charge`, `cost` (uses = charge / cost), `effects`, `effects_allowed`. `make` without an index enchants; with the index of a `learn` row
+  it learns from that item, which is **destroyed**. The game asks first in its own box (`covered`): nothing is done until that is answered.
 
 ### settings
 
