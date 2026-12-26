@@ -318,7 +318,12 @@ namespace Elerium::UI
 				}
 			}
 		}
-
+		const char* const formats[] = { Tr("As in the language", "Как принято в языке"), Tr("24 hours (14:05)", "24 часа (14:05)"), Tr("AM / PM (2:05 PM)", "AM / PM (2:05 PM)") };
+		int               format = cfg.timeFormat;
+		ImGui::SetNextItemWidth(230.0f * ImGui::GetFontSize() / 17.5f);
+		if (SI::WheelCombo(Tr("The time of day", "Время суток"), &format, formats, 3)) {
+			Core::ConfigManager::GetSingleton()->Update([format](Core::PluginConfig& c) { c.timeFormat = format; });
+		}
 	}
 
 	void SettingsCenter::DrawScale()
@@ -790,6 +795,7 @@ namespace Elerium::UI
 		case SettingsPage::General:
 			cm->Update([&d](Core::PluginConfig& c) {
 				c.uiTheme = d.uiTheme;
+				c.timeFormat = d.timeFormat;
 				c.uiScale = d.uiScale;
 				c.pauseInEditor = d.pauseInEditor;
 				c.showGuides = d.showGuides;

@@ -1,0 +1,8 @@
+frames 3
+clock
+spf settings {"name":"time_format","value":"24h"}
+spf settings {"name":"time_format","value":"soon"}
+spf page {"open":"nothing"}
+click 1220 31
+frames 5
+shot general

@@ -22,6 +22,9 @@ namespace Elerium::UI
 		static void RequestOpenMagic();
 		// Open as the favourites panel.
 		static void RequestOpenFavorites();
+		// The favourites key was pressed: a moment later ours opens if the game has no favourites (its own menu
+		// stays shut then; quick slots and sets are on ours).
+		static void OpenEmptyFavoritesSoon();
 		// Open as the Tab menu over the hidden vanilla TweenMenu (main thread).
 		static void RequestOpenTween();
 		static bool TweenQueued() noexcept { return openOnTween_.load(std::memory_order_acquire); }

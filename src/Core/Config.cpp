@@ -186,6 +186,11 @@ namespace Elerium::Core
 				loaded.setupDone = ParseBool(val, loaded.setupDone);
 			} else if (key == "simple_mode") {
 				loaded.simpleMode = ParseBool(val, loaded.simpleMode);
+			} else if (key == "time_format") {
+				const auto low = FormUtils::ToLower(val);
+				if (low == "auto") loaded.timeFormat = 0;
+				else if (low == "24h" || low == "24") loaded.timeFormat = 1;
+				else if (low == "12h" || low == "12") loaded.timeFormat = 2;
 			} else if (key == "smf_language") {
 				loaded.smfRussian = FormUtils::ToLower(val) == "ru";
 			}
@@ -454,6 +459,8 @@ namespace Elerium::Core
 		   << "hearth_skin_applied = " << (cfg.hearthSkinApplied ? "true" : "false") << "\n"
 		   << "; false = the setup wizard opens at the main menu (Settings > General opens it any time)\n"
 		   << "setup_done = " << (cfg.setupDone ? "true" : "false") << "\n"
+		   << "; the time of day: auto (AM / PM in English, else 24 hours), 24h or 12h\n"
+		   << "time_format = " << (cfg.timeFormat == 1 ? "24h" : cfg.timeFormat == 2 ? "12h" : "auto") << "\n"
 		   << "; the page in SKSE Menu Framework (when installed): en or ru\n"
 		   << "smf_language = " << (cfg.smfRussian ? "ru" : "en") << "\n\n"
 		   << "[Editor]\n"

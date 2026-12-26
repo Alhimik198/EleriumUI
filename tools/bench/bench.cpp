@@ -11,6 +11,7 @@
 #include "Game/CombatTracker.h"
 #include "Game/GameTelemetry.h"
 #include "UI/Bundles.h"
+#include "UI/Clock.h"
 #include "UI/EditorWindow.h"
 #include "UI/SettingsCenter.h"
 #include "UI/OverlayRenderer.h"
@@ -175,6 +176,12 @@ int main(int argc, char** argv)
 				catch (const API::SpfBridge::Error& e) { std::cout << "SPF " << line << "\n    ERROR " << e.code << ": " << e.text << "\n"; }
 			}
 			frame();
+		}
+		else if (op == "clock") {
+			for (const char* s : { "Tirdas, 11:57 AM, 3rd of Sun's Dusk, 4E 201", "Тирдас, 9:05 PM, 3-й день", "11:57", "no time here", "A: 7:30 до полудня, x" }) {
+				for (const bool h12 : { false, true }) std::cout << "CLOCK " << s << " -> " << UI::Clock::InDate(s, 23.95f, h12) << "\n";
+			}
+			std::cout << "CLOCK " << UI::Clock::Time(0.0f, true) << " | " << UI::Clock::Time(12.5f, true) << " | " << UI::Clock::Time(0.0f, false) << " | " << UI::Clock::Time(23.999f, false) << "\n";
 		}
 		else if (op == "undo") { eng->Undo(); frame(); }
 		else if (op == "flush") { eng->FlushPresetIfDirty(); }

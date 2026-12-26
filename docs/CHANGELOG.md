@@ -34,6 +34,11 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **Several messages of the game in one frame**: the game has room for only a few and lost the rest; the feed gets them all now.
+- **A bar with an "opacity when hidden" stayed over the map, the journal and other menus**: that opacity is for its own rule only; a menu, a dialogue or `tm` hides it altogether.
+- **The favourites key does something with nothing marked**: Elerium's panel opens (its quick slots and sets are there too); the game opened nothing.
+- **Over the weight limit** only the weight is red in the clock widget, not the gold beside it.
+- **The time of day is written the same everywhere** (the clock widget, the Tab menu, sleep / wait): as in the language, 24 hours or AM / PM (`[General] time_format`, Settings > General).
 - **A guard is no boss.** The boss bar went to anyone 8 levels above the player, essential or unique. Now: dragons, the actor a dungeon marks as its boss, and named enemies that belong to no hold's law. The target the boss bar shows has no second bar (target bar, over the head), and the bar fades out with its name instead of "Boss 0/100".
 - **Numbers in descriptions**: the game writes them as `<25>%`; they were dropped with the markup.
 - **The weight** in the inventory, the HUD and the Tab menu is counted from what is carried: the game's own value stands still while it is paused.

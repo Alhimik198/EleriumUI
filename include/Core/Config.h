@@ -13,6 +13,7 @@ namespace Elerium::Core
 		bool          simpleMode{ false };  // the settings and Studio: only the main choices
 		float       uiScale{ 1.00f };
 		std::string language{ "en" };
+		int         timeFormat{ 0 };  // the time of day: 0 by the language, 1 24 hours, 2 AM / PM
 		bool        smfRussian{ false };  // the SKSE Menu Framework page in Russian (its font may lack Cyrillic: English by default)
 		std::string activePreset{ "EleriumDefault" };
 		std::string iconPack{ "BorealGlass" };  // IconPacks/<name>: comes before Icons/ ("" = none)

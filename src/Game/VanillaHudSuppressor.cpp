@@ -190,6 +190,52 @@ namespace Elerium::Game
 
 	namespace
 	{
+		// a message of the game into the feed, when that stands in the vanilla block's place
+		void ToFeed(const char* a_text)
+		{
+			if (!Core::ConfigManager::GetSingleton()->IsHudEnabledFast()) return;
+			const auto pub = HUD::HudLayoutEngine::GetSingleton()->GetPublished();
+			if (!pub || !pub->preset.vanillaHud.hideNotifications) return;
+			if (std::ranges::none_of(pub->preset.widgets, [](const HUD::HudWidgetConfig& w) { return w.enabled && w.kind == HUD::WidgetKind::NotificationFeed; })) return;
+			try {
+				auto*       gs = RE::GameSettingCollection::GetSingleton();
+				const auto* added = gs ? gs->GetSetting("sAddItemtoInventory") : nullptr;
+				CombatTracker::GetSingleton()->PushGameMessage(a_text, added && added->GetString() ? added->GetString() : "");
+			} catch (const std::exception& e) {
+				logger::warn("[VanillaHud] a message was not taken: {}", e.what());
+			}
+		}
+
+		// The game has a fixed number of HUDData for one frame (its crosshair, subtitles... use them too). When they
+		// run out, ShowHUDMessage sends a message without its words, and they are lost, on the vanilla HUD as well.
+		struct MakeMessageHook
+		{
+			static RE::HUDData* thunk(std::uint32_t a_type, const char* a_text)
+			{
+				auto* data = orig(a_type, a_text);
+				if (!data && a_type == 1 && a_text && *a_text) ToFeed(a_text);
+				return data;
+			}
+			static inline REL::Relocation<decltype(thunk)> orig;
+
+			static void Install()
+			{
+				// in ShowHUDMessage: mov ecx, 1 / call <make> / mov r9, rax
+				const auto from = REL::Relocation<std::uintptr_t>{ RELOCATION_ID(52050, 52933) }.address();
+				const auto make = REL::Relocation<std::uintptr_t>{ RELOCATION_ID(51905, 52843) }.address();
+				for (std::uintptr_t p = from; p < from + 0x400; ++p) {
+					const auto* c = reinterpret_cast<const std::uint8_t*>(p);
+					if (c[0] != 0xB9 || c[1] != 1 || c[2] || c[3] || c[4] || c[5] != 0xE8 || c[10] != 0x4C || c[11] != 0x8B || c[12] != 0xC8) continue;
+					std::int32_t rel = 0;
+					std::memcpy(&rel, c + 6, sizeof(rel));
+					if (p + 10 + rel != make) continue;
+					orig = SKSE::GetTrampoline().write_call<5>(p + 5, thunk);
+					return;
+				}
+				logger::warn("[VanillaHud] ShowHUDMessage is not as expected: several messages in one frame may be lost, as in the game.");
+			}
+		};
+
 		struct HudMessageHook
 		{
 			static RE::UI_MESSAGE_RESULTS thunk(RE::HUDMenu* a_this, RE::UIMessage& a_message)
@@ -204,17 +250,7 @@ namespace Elerium::Game
 				if (*reinterpret_cast<const std::uintptr_t*>(a_data) != s_vtbl) return;
 				const auto* data = static_cast<const RE::HUDData*>(a_data);
 				if (data->type != RE::HUD_MESSAGE_TYPE::kNotification || !data->text.c_str() || !*data->text.c_str()) return;
-				if (!Core::ConfigManager::GetSingleton()->IsHudEnabledFast()) return;
-				const auto pub = HUD::HudLayoutEngine::GetSingleton()->GetPublished();
-				if (!pub || !pub->preset.vanillaHud.hideNotifications) return;
-				if (std::ranges::none_of(pub->preset.widgets, [](const HUD::HudWidgetConfig& w) { return w.enabled && w.kind == HUD::WidgetKind::NotificationFeed; })) return;
-				try {
-					auto*       gs = RE::GameSettingCollection::GetSingleton();
-					const auto* added = gs ? gs->GetSetting("sAddItemtoInventory") : nullptr;
-					CombatTracker::GetSingleton()->PushGameMessage(data->text.c_str(), added && added->GetString() ? added->GetString() : "");
-				} catch (const std::exception& e) {
-					logger::warn("[VanillaHud] a message was not taken: {}", e.what());
-				}
+				ToFeed(data->text.c_str());
 			}
 			static inline REL::Relocation<decltype(thunk)> orig;
 		};
@@ -227,6 +263,7 @@ namespace Elerium::Game
 		if (std::exchange(s_done, true)) return;
 		REL::Relocation<std::uintptr_t> vt{ RE::HUDMenu::VTABLE[0] };
 		HudMessageHook::orig = vt.write_vfunc(0x4, HudMessageHook::thunk);
+		MakeMessageHook::Install();
 		logger::info("[VanillaHud] the HUD's messages are listened to.");
 	}
 

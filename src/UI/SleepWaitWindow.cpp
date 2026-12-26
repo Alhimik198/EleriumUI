@@ -4,6 +4,7 @@
 #include "Core/MainTask.h"
 #include "HUD/HudLayoutEngine.h"
 #include "UI/InventoryMenu.h"
+#include "UI/Clock.h"
 #include "UI/Localization.h"
 #include "UI/MenuSkin.h"
 #include "UI/Theme.h"
@@ -44,22 +45,18 @@ namespace Elerium::UI
 			return cal ? std::fmod(cal->GetHour(), 24.0f) : 10.0f;
 		}
 
-		// AM / PM or 24 hours: the layout's choice, or by the UI language
+		// AM / PM or 24 hours: the layout's choice, or as everywhere ([General] time_format)
 		bool Use12h(const HUD::SleepWaitLayout& a_l)
 		{
 			if (a_l.timeFormat == 1) return false;
 			if (a_l.timeFormat == 2) return true;
-			return std::string_view(Tr("en", "ru")) == "en";
+			return Clock::Use12h();
 		}
 
 		// "14:00" or "2:00 PM" of the hour a_add hours from now
 		std::string ClockIn(float a_add, bool a_12h)
 		{
-			const float h = std::fmod(ClockNow() + a_add, 24.0f);
-			const int   hh = static_cast<int>(h);
-			const int   mm = static_cast<int>((h - static_cast<float>(hh)) * 60.0f);
-			if (a_12h) return std::format("{}:{:02} {}", hh % 12 == 0 ? 12 : hh % 12, mm, hh < 12 ? "AM" : "PM");
-			return std::format("{}:{:02}", hh, mm);
+			return Clock::Time(std::fmod(ClockNow() + a_add, 24.0f), a_12h);
 		}
 
 		// a dial's number: 0..23 (24-hour dial) or 0..11 (12-hour dial)
@@ -272,8 +269,12 @@ namespace Elerium::UI
 		};
 		const std::string question = TweenWindow::Styled(active_ ? (sleeping_ ? Tr("Sleeping...", "Сон...") : Tr("Waiting...", "Ожидание..."))
 		                                                         : (sleeping_ ? Tr("Rest how long?", "Сколько отдыхать?") : Tr("Wait how long?", "Сколько ждать?")));
-		char date[0x200]{};
-		if (auto* cal = RE::Calendar::GetSingleton()) cal->GetTimeDateString(date, sizeof(date), true);
+		std::string date;
+		if (auto* cal = RE::Calendar::GetSingleton()) {
+			char buf[0x200]{};
+			cal->GetTimeDateString(buf, sizeof(buf), true);
+			date = Clock::InDate(buf, ClockNow(), Use12h(a_l));
+		}
 		const float remaining = active_ ? std::max(0.0f, startHours_ + static_cast<float>(hours_) - HoursPassed()) : static_cast<float>(hours_);
 		const bool        h12 = Use12h(a_l);
 		const std::string endText = std::format("{}  {}", Tr("till", "до"), ClockIn(remaining, h12));

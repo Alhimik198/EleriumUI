@@ -181,6 +181,11 @@ namespace Elerium::UI
 			return true;
 		}
 
+		// the favourites key with nothing marked: the game opens no menu then, so there is nothing to replace
+		if (const auto* ue = RE::UserEvents::GetSingleton(); ue && !editorOpen && !inventoryOpen && a_btn->QUserEvent() == ue->favorites) {
+			InventoryMenu::OpenEmptyFavoritesSoon();
+		}
+
 		// outfit / weapon profiles: in play and in the inventory, not while typing or in Studio
 		if (!editorOpen && !typing && ux) {
 			for (int i = 0; i < Core::PluginConfig::kLoadoutKeyCount; ++i) {

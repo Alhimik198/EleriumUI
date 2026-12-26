@@ -4,6 +4,7 @@
 #include "Game/TrueHudBridge.h"
 #include "Game/CombatTracker.h"
 #include "Utils/FormUtils.h"
+#include "UI/Clock.h"
 #include "Utils/SafeStage.h"
 
 namespace Elerium::Game
@@ -475,7 +476,7 @@ namespace Elerium::Game
 
 				if (const auto* cal = RE::Calendar::GetSingleton(); cal) {
 					const auto tm = cal->GetTime();
-					cachedTime_ = std::format("{:02d}:{:02d}", tm.tm_hour, tm.tm_min);
+					cachedTime_ = UI::Clock::Time(static_cast<float>(tm.tm_hour) + (static_cast<float>(tm.tm_min) + 0.5f) / 60.0f);
 					cachedDate_ = std::format("{}, {} {} 4E {}",
 						cal->GetDayName(),
 						static_cast<int>(cal->GetDay()),

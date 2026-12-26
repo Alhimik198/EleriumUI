@@ -25,6 +25,16 @@ namespace Elerium::HUD
 		using BarPrimitives::ColWithAlpha;
 		using BarPrimitives::DrawShadowText;
 
+		// what takes a widget off the screen altogether: its "opacity when hidden" is for its own rule only
+		const char* GoneBecause(const HudWidgetConfig& a_w, const Game::HudTelemetrySnapshot& a_snap)
+		{
+			if (!a_snap.inGame) return "not_in_game";
+			if (a_snap.interfaceHidden) return "interface_hidden";
+			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return "dialogue";
+			if (a_w.visibility.hideInMenus && a_snap.hideForMenu && !a_snap.isInDialogue) return "menu";
+			return nullptr;
+		}
+
 		// why a widget does not want to be seen now; nullptr: it does
 		const char* HiddenBecause(
 			const HudWidgetConfig&            a_w,
@@ -33,10 +43,7 @@ namespace Elerium::HUD
 			bool                              a_hasBoss,
 			bool                              a_hasCompanions)
 		{
-			if (!a_snap.inGame) return "not_in_game";
-			if (a_snap.interfaceHidden) return "interface_hidden";
-			if (a_w.visibility.hideInDialogue && a_snap.isInDialogue) return "dialogue";
-			if (a_w.visibility.hideInMenus && a_snap.hideForMenu && !a_snap.isInDialogue) return "menu";
+			if (const char* gone = GoneBecause(a_w, a_snap)) return gone;
 
 			if (a_w.visibility.conditions.enabled && !a_w.visibility.conditions.clauses.empty()) {
 				if (const auto it = a_snap.widgetConditions.find(a_w.id); it != a_snap.widgetConditions.end()) {
@@ -737,7 +744,9 @@ namespace Elerium::HUD
 			float                  a_alpha,
 			const char* const*     a_lines,
 			const ImU32*           a_cols,
-			std::size_t            a_count)
+			std::size_t            a_count,
+			std::size_t            a_badLine = SIZE_MAX,  // of this line, what is from a_badFrom on is red
+			std::size_t            a_badFrom = 0)
 		{
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha), round);
@@ -775,7 +784,11 @@ namespace Elerium::HUD
 					while (!line.empty() && line.back() == ' ') line.pop_back();
 					line += "...";
 				}
-				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 9.0f, y), a_cols[i], a_w.style.showTextShadow, line.c_str());
+				DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 9.0f, y), a_cols[i], a_w.style.showTextShadow, line.substr(0, i == a_badLine ? a_badFrom : std::string::npos).c_str());
+				if (i == a_badLine && a_badFrom < line.size()) {
+					const float before = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, line.c_str(), line.c_str() + a_badFrom).x;
+					DrawShadowText(a_dl, font, fontSize, ImVec2(a_min.x + 9.0f + before, y), ColWithAlpha(UI::Theme::kBad, a_alpha), a_w.style.showTextShadow, line.c_str() + a_badFrom);
+				}
 				y += fontSize + 4.0f;
 			}
 			a_dl->PopClipRect();
@@ -1206,8 +1219,10 @@ namespace Elerium::HUD
 				hidden = nullptr;
 			}
 			const bool  wantShow = hidden == nullptr;
-			const float targetAlpha = wantShow ? w.visibility.maxOpacity : w.visibility.minOpacity;
-			const float fadeRate = (targetAlpha > anim.currentAlpha) ? w.visibility.fadeInSpeed : w.visibility.fadeOutSpeed;
+			const bool  gone = !wantShow && (extHiddenByApi || GoneBecause(w, a_snap) || std::string_view(hidden) == "hidden_by_plugin" || std::string_view(hidden) == "shown_by_boss_bar");
+			const float targetAlpha = wantShow ? w.visibility.maxOpacity : gone ? 0.0f : w.visibility.minOpacity;
+			// out of a menu's way at once
+			const float fadeRate = (targetAlpha > anim.currentAlpha) ? w.visibility.fadeInSpeed : gone ? std::max(10.0f, w.visibility.fadeOutSpeed) : w.visibility.fadeOutSpeed;
 			anim.currentAlpha += (targetAlpha - anim.currentAlpha) * std::min(1.0f, a_dt * fadeRate);
 			if (std::abs(targetAlpha - anim.currentAlpha) < 0.005f) anim.currentAlpha = targetAlpha;
 
@@ -1311,12 +1326,15 @@ namespace Elerium::HUD
 				}
 				if (ko.showDate) std::snprintf(l2, sizeof(l2), "%s", a_snap.gameDateStr.c_str());
 				const char* lines[3] = { l0, l1, l2 };
+				// over the limit: the weight is red, not the gold beside it
+				const char*       bar = ko.showGold ? std::strstr(l1, "|  ") : nullptr;
+				const std::size_t weightAt = bar ? static_cast<std::size_t>(bar - l1) + 3 : 0;
 				const ImU32 cols[3] = {
 					ColWithAlpha(w.style.fillColorStart, drawAlpha),
-					ColWithAlpha(enc ? UI::Theme::kBad : w.style.textColor, drawAlpha),
+					ColWithAlpha(w.style.textColor, drawAlpha),
 					ColWithAlpha(UI::Theme::kMuted, drawAlpha)
 				};
-				DrawInfoPanelLines(bg, w, wr.min, wr.max, drawAlpha, lines, cols, 3);
+				DrawInfoPanelLines(bg, w, wr.min, wr.max, drawAlpha, lines, cols, 3, enc && ko.showWeight ? 1 : SIZE_MAX, weightAt);
 				break;
 			}
 			case WidgetKind::PerfStats: {

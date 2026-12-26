@@ -4,6 +4,7 @@
 #include "Core/MainTask.h"
 #include "HUD/HudLayoutEngine.h"
 #include "UI/InventoryMenu.h"
+#include "UI/Clock.h"
 #include "UI/Localization.h"
 #include "UI/MenuSkin.h"
 #include "UI/Theme.h"
@@ -342,8 +343,10 @@ namespace Elerium::UI
 		}
 		h.levelUp = h.xp >= h.threshold;
 		char buf[0x200]{};
-		if (auto* cal = RE::Calendar::GetSingleton()) cal->GetTimeDateString(buf, sizeof(buf), true);
-		h.date = buf;
+		if (auto* cal = RE::Calendar::GetSingleton()) {
+			cal->GetTimeDateString(buf, sizeof(buf), true);
+			h.date = Clock::InDate(buf, cal->GetHour(), Clock::Use12h());
+		}
 		h.gold = p->GetGoldAmount();
 		if (auto* av = p->AsActorValueOwner()) {
 			h.weight = p->GetWeightInContainer();  // the actor value stands still while the game is paused

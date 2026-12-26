@@ -460,6 +460,27 @@ namespace Elerium::UI
 		QueueUiMessage(MENU_NAME, RE::UI_MESSAGE_TYPE::kShow);
 	}
 
+	void InventoryMenu::OpenEmptyFavoritesSoon()
+	{
+		const auto cfg = Core::ConfigManager::GetSingleton()->Get();
+		if (!cfg.inventoryEnabled || !cfg.replaceFavoritesMenu || VanillaMenus() || IsOpen()) return;
+		std::thread([]() {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			Core::QueueMainTask([]() {
+				auto* ui = RE::UI::GetSingleton();
+				auto* cm = RE::ControlMap::GetSingleton();
+				if (IsOpen() || VanillaMenus() || !ui || ui->IsMenuOpen(RE::FavoritesMenu::MENU_NAME) || pendingFavoritesAfterVanilla_.load() || openOnFavorites_.load()) return;
+				if (!cm || !cm->IsMenuControlsEnabled() || !CanOpenNow()) return;
+				// with favourites the game's menu would be up by now: it was kept shut by something else
+				if (auto* mf = RE::MagicFavorites::GetSingleton(); mf && !mf->spells.empty()) return;
+				const auto& items = Game::InventoryModel::GetSingleton()->Refresh(true).items;
+				if (std::ranges::any_of(items, [](const Game::InvItem& i) { return i.favorite; })) return;
+				logger::info("[InventoryMenu] favourites key, nothing marked: Elerium's panel opens empty.");
+				RequestOpenFavorites();
+			});
+		}).detach();
+	}
+
 	void InventoryMenu::RequestOpenTween()
 	{
 		if (IsOpen() || openOnTween_.exchange(true, std::memory_order_acq_rel)) return;
