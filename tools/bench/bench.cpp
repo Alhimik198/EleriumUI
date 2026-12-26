@@ -92,9 +92,10 @@ int main(int argc, char** argv)
 	HUD::TextureManager::GetSingleton()->SetIconPack(cfg.iconPack); eng->EnsureBuiltInPresetsExist(); eng->LoadActivePresetFromConfig();
 	std::string m; eng->LoadPreset(argc > 3 ? argv[3] : "BrassAutomaton", m); std::cout << "preset: " << m << "\n";
 	eng->SetPreviewMode(true);
+	float sky = 0.0f;
 	auto frame = [&]() {
 		D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp);
-		const float c[4]{ .23f, .27f, .30f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
+		const float c[4]{ .23f + sky * .62f, .27f + sky * .60f, .30f + sky * .60f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
 		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
 		UI::EditorWindow::GetSingleton()->Render();
 		const bool drag = !UI::EditorWindow::GetSingleton()->ShouldSuppressCanvasDrag();
@@ -209,6 +210,7 @@ int main(int argc, char** argv)
 			std::cout << "OTHERS " << eng->GetPresetCopy().name << " stock=" << eng->GetPresetCopy().stock << ":"; for (auto& h : eng->GetVanillaFlags().hiddenExternal) std::cout << " " << h; std::cout << "\n"; Sleep(300);
 			std::ifstream f("User/other_huds.json"); std::string l, all; while (std::getline(f, l)) all += FormUtils::Trim(l); std::cout << "FILE " << all << "\n";
 		}
+		else if (op == "sky") { ss >> sky; frame(); }  // 0 the usual grey .. 1 a bright sky behind the HUD
 		else if (op == "missing") { eng->AddMissingWidgets(m); std::cout << m << "\n"; frame(); }
 		else if (op == "clock") {
 			for (const char* s : { "Tirdas, 11:57 AM, 3rd of Sun's Dusk, 4E 201", "Тирдас, 9:05 PM, 3-й день", "11:57", "no time here", "A: 7:30 до полудня, x" }) {

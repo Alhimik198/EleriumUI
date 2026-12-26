@@ -435,6 +435,14 @@ namespace Elerium::UI
 		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s:", Tr("Window style", "Стиль окон"));
 		SI::Spot::Item(Tr("Window style", "Стиль окон"));
+		{
+			float edge = cfg.hudTextOutline * 100.0f;
+			ImGui::SetNextItemWidth(230.0f * ImGui::GetFontSize() / 17.5f);
+			if (SI::SliderFloat(Tr("Outline of the HUD's text", "Обводка текста HUD"), &edge, 0.0f, 100.0f, "%.0f %%")) {
+				Core::ConfigManager::GetSingleton()->Update([edge](Core::PluginConfig& c) { c.hudTextOutline = edge * 0.01f; });
+			}
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("A dark edge around the words, so that they read on snow and sky.", "Тёмный край вокруг букв, чтобы их было видно на снегу и небе."));
+		}
 		ImGui::SameLine();
 		for (int t = 0; t < 2; ++t) {
 			if (t) ImGui::SameLine();
@@ -802,6 +810,7 @@ namespace Elerium::UI
 			cm->Update([&d](Core::PluginConfig& c) {
 				c.uiTheme = d.uiTheme;
 				c.timeFormat = d.timeFormat;
+				c.hudTextOutline = d.hudTextOutline;
 				c.uiScale = d.uiScale;
 				c.pauseInEditor = d.pauseInEditor;
 				c.showGuides = d.showGuides;

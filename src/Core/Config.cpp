@@ -186,6 +186,8 @@ namespace Elerium::Core
 				loaded.setupDone = ParseBool(val, loaded.setupDone);
 			} else if (key == "simple_mode") {
 				loaded.simpleMode = ParseBool(val, loaded.simpleMode);
+			} else if (key == "hud_text_outline") {
+				TryParseFloatClamped(val, loaded.hudTextOutline, 0.0f, 1.0f);
 			} else if (key == "time_format") {
 				const auto low = FormUtils::ToLower(val);
 				if (low == "auto") loaded.timeFormat = 0;
@@ -397,6 +399,7 @@ namespace Elerium::Core
 		gridSizeFast_.store(a_cfg.gridSize, std::memory_order_release);
 		icons3DFast_.store(a_cfg.inventory3DIcons, std::memory_order_release);
 		showNewFast_.store(a_cfg.inventoryShowNew, std::memory_order_release);
+		outlineFast_.store(a_cfg.hudTextOutline, std::memory_order_release);
 	}
 
 	std::string ConfigManager::Render(const PluginConfig& cfg)
@@ -461,6 +464,8 @@ namespace Elerium::Core
 		   << "hearth_skin_applied = " << (cfg.hearthSkinApplied ? "true" : "false") << "\n"
 		   << "; false = the setup wizard opens at the main menu (Settings > General opens it any time)\n"
 		   << "setup_done = " << (cfg.setupDone ? "true" : "false") << "\n"
+		   << "; a dark edge around the HUD's words, so that they read on snow and sky: 0 (none) .. 1\n"
+		   << "hud_text_outline = " << std::format("{:.2f}", cfg.hudTextOutline) << "\n"
 		   << "; the time of day: auto (AM / PM in English, else 24 hours), 24h or 12h\n"
 		   << "time_format = " << (cfg.timeFormat == 1 ? "24h" : cfg.timeFormat == 2 ? "12h" : "auto") << "\n"
 		   << "; the page in SKSE Menu Framework (when installed): en or ru\n"

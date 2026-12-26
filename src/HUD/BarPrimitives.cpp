@@ -1,4 +1,5 @@
 #include "HUD/BarPrimitives.h"
+#include "Core/Config.h"
 #include "HUD/TextureManager.h"
 
 #include <numbers>
@@ -201,7 +202,26 @@ namespace Elerium::HUD::BarPrimitives
 		const char* a_text)
 	{
 		if (!a_text || a_text[0] == '\0') return;
-		if (a_shadow) {
+		// an edge all around: grey words without a backing were lost on snow and sky. Dark words get a light one
+		if (const float edge = Core::ConfigManager::GetSingleton()->GetHudTextOutlineFast(); edge > 0.01f) {
+			const float r = static_cast<float>(a_col & 0xFF), g = static_cast<float>((a_col >> 8) & 0xFF), b = static_cast<float>((a_col >> 16) & 0xFF);
+			const bool  dark = 0.30f * r + 0.59f * g + 0.11f * b < 70.0f;
+			// whole pixels: a part of one blurs small letters. The words themselves stand on one too, else the edge
+			// is thicker on one side
+			const float d = std::max(1.0f, std::round(a_fontSize * 0.055f));
+			a_pos = ImVec2(std::round(a_pos.x), std::round(a_pos.y));
+			const float whole = static_cast<float>(a_col >> 24) * edge;
+			const ImU32 base = dark ? IM_COL32(245, 240, 228, 0) : IM_COL32(4, 5, 8, 0);
+			const auto  at = [&](float a_x, float a_y, float a_part) {
+				a_dl->AddText(a_font, a_fontSize, ImVec2(a_pos.x + a_x, a_pos.y + a_y), base | (static_cast<ImU32>(whole * a_part) << IM_COL32_A_SHIFT), a_text);
+			};
+			for (const float x : { -d, d }) {
+				for (const float y : { -d, d }) at(x, y, 0.55f);
+				at(x, 0.0f, 0.90f);
+			}
+			at(0.0f, -d, 0.90f);
+			at(0.0f, d, 0.90f);
+		} else if (a_shadow) {
 			const ImU32 shCol = IM_COL32(0, 0, 0, (a_col >> 24) * 4 / 5);
 			a_dl->AddText(a_font, a_fontSize, ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), shCol, a_text);
 		}

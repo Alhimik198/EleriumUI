@@ -23,6 +23,7 @@
 - **`tools/bench`**: Studio, the settings and the HUD drawn without the game, by a script (for development).
 
 ### Changed
+- **The HUD's text has a dark edge** and reads on snow and sky (`[General] hud_text_outline`, 0 to 1, 0.7 by default; Settings > General). 0 leaves the widgets' own shadow as it was.
 - **No second question at the benches**: the game's "Do you want to create this item?" after every craft, improvement and potion is answered for you (`[Inventory] confirm_crafting = true` brings it back; Settings > Menus and looting). Enchanting always asks.
 - **Crafting page**: groups and recipes that can be made come first, the first of them is chosen at once, and only the materials that are short are red (named first).
 - **"Hide all of them" leaves working menus alone**: scene menus (OStim), the choice of Better Third Person Selection, SkyParkour's prompt, menus with a cursor or a pause. They are marked (!) and can still be hidden one by one. Diagnostics tells of those hidden before, with a button that shows them.
