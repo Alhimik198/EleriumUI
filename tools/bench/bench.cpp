@@ -40,6 +40,7 @@ static LONG WINAPI Crash(EXCEPTION_POINTERS* e)
 	TerminateProcess(GetCurrentProcess(), 3); return 0;
 }
 static std::atomic<int> g_step{ 0 };
+static DWORD            g_main{ 0 };
 static std::atomic<int> g_beat{ 0 };  // frames drawn: a long "frames n" beside a running game is slow, not stuck
 static void Watch()
 {
@@ -47,7 +48,21 @@ static void Watch()
 	for (;;) {
 		Sleep(6000);
 		if (g_step == last && g_beat == beat) {
-			std::cerr << "STUCK after step " << last << std::endl;
+			std::cerr << "STUCK after step " << last << ", frame " << beat << std::endl;
+			// where: the main thread's return addresses inside this program, looked up in bench.map
+			if (HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, g_main)) {
+				SuspendThread(t);
+				CONTEXT c{}; c.ContextFlags = CONTEXT_FULL; GetThreadContext(t, &c);
+				const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+				auto where = [&](std::uintptr_t a) { HMODULE m{}; char n[MAX_PATH]{}; GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(a), &m); GetModuleFileNameA(m, n, MAX_PATH); std::string s = n; std::cerr << "  " << s.substr(s.find_last_of('\\') + 1) << "+" << std::hex << (a - reinterpret_cast<std::uintptr_t>(m)) << std::dec << std::endl; };
+				(void)base;
+				for (int i = 0; i < 24 && c.Rip; ++i) {
+					where(c.Rip);
+					DWORD64 b = 0; auto* f = RtlLookupFunctionEntry(c.Rip, &b, nullptr);
+					if (!f) { c.Rip = *reinterpret_cast<DWORD64*>(c.Rsp); c.Rsp += 8; continue; }
+					void* h = nullptr; DWORD64 e = 0; RtlVirtualUnwind(UNW_FLAG_NHANDLER, b, c.Rip, f, &c, &h, &e, nullptr);
+				}
+			}
 			EnumWindows([](HWND h, LPARAM) -> BOOL { DWORD p; GetWindowThreadProcessId(h, &p); if (p == GetCurrentProcessId() && IsWindowVisible(h)) EnumChildWindows(h, [](HWND c, LPARAM) -> BOOL { char b[1500]{}; GetWindowTextA(c, b, 1500); std::cerr << "  [" << b << "]" << std::endl; return TRUE; }, 0); return TRUE; }, 0);
 			TerminateProcess(GetCurrentProcess(), 4);
 		}
@@ -70,7 +85,7 @@ int main(int argc, char** argv)
 {
 	SetUnhandledExceptionFilter(Crash);
 	(void)CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-	std::thread(Watch).detach();
+	g_main = GetCurrentThreadId(); std::thread(Watch).detach();
 	const UINT W = 1920, H = 1080;
 	ID3D11Device* dev{}; ID3D11DeviceContext* ctx{};
 	if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx))) return 1;
@@ -96,7 +111,10 @@ int main(int argc, char** argv)
 	eng->SetPreviewMode(true);
 	float sky = 0.0f;
 	auto frame = [&]() {
-		++g_beat;
+		// WARP draws behind us: beside a running game hundreds of frames would pile up, and a shot wait for all of them
+		static ID3D11Query* done = nullptr;
+		if (!done) { D3D11_QUERY_DESC q{ D3D11_QUERY_EVENT, 0 }; dev->CreateQuery(&q, &done); }
+		if (done && ++g_beat % 8 == 0) { ctx->End(done); BOOL b = FALSE; while (ctx->GetData(done, &b, sizeof(b), 0) == S_FALSE) Sleep(0); }
 		D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp);
 		const float c[4]{ .23f + sky * .62f, .27f + sky * .60f, .30f + sky * .60f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
 		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
