@@ -39,6 +39,8 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **Enchanting a second item without leaving the table**: after a weapon, armour and its enchantments stayed grey. What goes together is now told as the game tells it, with the kinds of armour an enchantment is for.
+- What the game says of an item learnt from is shown on the page, not in a box over it.
 - What the game says of a potion (made, effects learnt) is shown without its markup.
 - The game's first-time hint about enchanting lay over Elerium's window and the question under it, and stayed on the screen: closed, as at the other benches.
 - **Tempering said "not improved" of an item it had improved**, and pressed the game's button a second time while the game was still asking. It waits for the answer now, and tells the result by the materials used; an item improved out of a stack is found.

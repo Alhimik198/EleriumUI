@@ -43,6 +43,20 @@ namespace Elerium::Game::CraftConfirm
 		using Queue_t = void (*)(RE::MessageBoxData*);
 		Queue_t g_queue = nullptr;
 
+		std::string Words(const RE::MessageBoxData* a_data) { return a_data->bodyText.c_str() ? FormUtils::PlainText(a_data->bodyText.c_str(), true) : std::string{}; }
+
+		// "You learned ... from destroying this item", with an OK: the words are shown on our page instead
+		void LearntThunk(RE::MessageBoxData* a_data)
+		{
+			if (!a_data || a_data->callback.get() || !UI::InventoryMenu::IsOpen() || !EnchantModel::GetSingleton()->Learning() || Core::ConfigManager::GetSingleton()->Get().confirmCrafting) {
+				g_queue(a_data);
+				return;
+			}
+			g_text = Words(a_data);
+			logger::info("[Craft] the game tells '{}': shown on the page.", g_text);
+			delete a_data;
+		}
+
 		// instead of MessageBoxData::QueueMessage
 		void Thunk(RE::MessageBoxData* a_data)
 		{
@@ -51,8 +65,9 @@ namespace Elerium::Game::CraftConfirm
 				g_queue(a_data);
 				return;
 			}
-			g_text = a_data->bodyText.c_str() ? FormUtils::PlainText(a_data->bodyText.c_str(), true) : std::string{};
-			logger::info("[Craft] the game asks '{}': answered for the player.", g_text);
+			const std::string text = Words(a_data);
+			g_text = question == Question::Craft ? text : std::string{};  // enchanting: a question, no result
+			logger::info("[Craft] the game asks '{}': answered for the player.", text);
 			// as the box does it: not inside the call that asks, the menu is still at it
 			Core::QueueMainTask([callback = a_data->callback, question]() {
 				auto* ui = RE::UI::GetSingleton();
@@ -79,9 +94,10 @@ namespace Elerium::Game::CraftConfirm
 		{
 			std::uint64_t se, ae;
 			int           questions;  // how many it asks (the enchanting menu's keys: to leave, to enchant)
+			Queue_t       thunk{ Thunk };
 		};
-		static constexpr Place kPlaces[] = { { 50451, 51357, 1 }, { 50452, 51356, 1 }, { 50449, 51354, 1 }, { 50440, 51344, 1 }, { 50487, 51379, 2 } };
-		constexpr int          kAll = 6;
+		static constexpr Place kPlaces[] = { { 50451, 51357, 1 }, { 50452, 51356, 1 }, { 50449, 51354, 1 }, { 50440, 51344, 1 }, { 50487, 51379, 2 }, { 50459, 51363, 1, LearntThunk } };
+		constexpr int          kAll = 7;
 		int                    hooked = 0;
 		for (const auto& place : kPlaces) {
 			const auto id = REL::Module::IsAE() ? place.ae : place.se;
@@ -93,8 +109,8 @@ namespace Elerium::Game::CraftConfirm
 				std::int32_t rel = 0;
 				std::memcpy(&rel, reinterpret_cast<const void*>(p + 1), sizeof(rel));
 				if (p + 5 + rel != queue) continue;
-				if (op == 0xE8) SKSE::GetTrampoline().write_call<5>(p, Thunk);
-				else SKSE::GetTrampoline().write_branch<5>(p, Thunk);
+				if (op == 0xE8) SKSE::GetTrampoline().write_call<5>(p, place.thunk);
+				else SKSE::GetTrampoline().write_branch<5>(p, place.thunk);
 				++hooked;
 				if (--left == 0) break;
 				p += 4;

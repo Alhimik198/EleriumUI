@@ -78,6 +78,7 @@ namespace Elerium::Game
 		void RequestEnchant(bool a_agreed = false);
 		// main thread, when the game's question comes (CraftConfirm): was just this agreed to? Taken once
 		bool TakeAgreed(bool a_learn);
+		bool Learning() const;             // an item is being learnt from
 		bool StillAt(bool a_learn) const;  // the menu is still at what was agreed to
 
 	private:

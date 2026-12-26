@@ -1,6 +1,7 @@
 #include "Game/EnchantModel.h"
 #include "API/EleriumApiServer.h"
 #include "Core/MainTask.h"
+#include "Game/CraftConfirm.h"
 #include "UI/Localization.h"
 #include "UI/OverlayRenderer.h"
 #include "Utils/FormUtils.h"
@@ -61,6 +62,35 @@ namespace Elerium::Game
 			if (a_e.effectItem.magnitude > 0.0f) s += std::format(" {:.0f}", a_e.effectItem.magnitude);
 			if (a_e.effectItem.duration > 0) s += std::format(", {} {}", a_e.effectItem.duration, UI::Tr("s", "с"));
 			return s;
+		}
+
+		// an armour effect goes on pieces of some kinds only: the list of their keywords is the enchantment's
+		bool WornFits(const Menu_t::EnchantmentEntry& a_effect, const Menu_t::ItemChangeEntry& a_item)
+		{
+			const auto* armor = a_item.data && a_item.data->object ? a_item.data->object->As<RE::TESObjectARMO>() : nullptr;
+			if (!armor) return true;
+			const auto* list = a_effect.data ? a_effect.data->data.wornRestrictions : nullptr;
+			return list && std::ranges::any_of(armor->GetKeywords(), [&](const RE::BGSKeyword* k) { return k && list->HasForm(k); });
+		}
+
+		// Would the menu take this row now? Its own rule, read off what is chosen. Not its enabledFilters: that is
+		// worked out only when something is chosen and stays as it was after an item is enchanted
+		bool Goes(const Menu_t& a_menu, const Menu_t::CategoryListEntry& a_e)
+		{
+			const auto& chosen = a_menu.selected;
+			const auto* item = chosen.item.get();
+			const auto* first = chosen.effects.empty() ? nullptr : chosen.effects[0].get();
+			if (a_e.filterFlag.any(Flag::EnchantWeapon)) return !first || first->filterFlag.any(Flag::EffectWeapon);
+			if (a_e.filterFlag.any(Flag::EffectWeapon)) return !item || item->filterFlag.any(Flag::EnchantWeapon);
+			if (a_e.filterFlag.any(Flag::EnchantArmor)) {
+				if (first && !first->filterFlag.any(Flag::EffectArmor)) return false;
+				return std::ranges::all_of(chosen.effects, [&](const auto& e) { return !e.get() || WornFits(*e, static_cast<const Menu_t::ItemChangeEntry&>(a_e)); });
+			}
+			if (a_e.filterFlag.any(Flag::EffectArmor)) {
+				if (!item) return true;
+				return item->filterFlag.any(Flag::EnchantArmor) && WornFits(static_cast<const Menu_t::EnchantmentEntry&>(a_e), *item);
+			}
+			return true;  // soul gems go with everything
 		}
 
 		std::int32_t CountOf(RE::TESBoundObject* a_o)
@@ -149,8 +179,7 @@ namespace Elerium::Game
 				r.index = static_cast<int>(i);
 				r.kind = *kind;
 				r.chosen = e->selected;
-				// greyed by the game; or of the other half (an armour's effect while a weapon is chosen)
-				r.usable = e->enabled && (*kind == Kind::Learn || e->selected || sm->enabledFilters.underlying() == 0 || sm->enabledFilters.any(e->filterFlag.get()));
+				r.usable = *kind == Kind::Learn ? e->enabled : e->selected || Goes(*sm, *e);
 				if (*kind == Kind::Effect) {
 					const auto* ee = static_cast<const Menu_t::EnchantmentEntry*>(e);
 					r.name = FormUtils::GetDisplayName(ee->data);
@@ -216,7 +245,8 @@ namespace Elerium::Game
 			}
 		} else {
 			if (CountOf(pendingObj_) < pendingCount_) {
-				message_ = std::format("{}: {}", UI::Tr("Enchantment learnt from", "Чары изучены, вещь уничтожена"), pendingName_);
+				message_ = CraftConfirm::TakeText();  // the game's own words, when its box was not shown
+				if (message_.empty()) message_ = std::format("{}: {}", UI::Tr("Enchantment learnt from", "Чары изучены, вещь уничтожена"), pendingName_);
 			} else if (since < 1500 && !asked_) {
 				return;
 			} else {
@@ -239,6 +269,8 @@ namespace Elerium::Game
 	{
 		return std::exchange(agreed_, false) && StillAt(a_learn);
 	}
+
+	bool EnchantModel::Learning() const { return Active() && pending_ == Pending::Learn; }
 
 	bool EnchantModel::StillAt(bool a_learn) const
 	{
