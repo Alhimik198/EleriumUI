@@ -40,7 +40,8 @@ namespace Elerium::HUD
 		BossBar,
 		NotificationFeed,
 		ExternalPluginWidget = 21,
-		QuickSlotBar = 22  // the player's quick slots (Game::QuickSlots)
+		QuickSlotBar = 22,  // the player's quick slots (Game::QuickSlots)
+		EventBanner = 23    // quests, skills, places: what the game announces (Game::GameEvents)
 	};
 
 	enum class FillDirection : std::uint8_t
@@ -532,6 +533,11 @@ namespace Elerium::HUD
 		bool  showIcons{ true };       // feed / companions
 		bool  showSummons{ true };     // companions: summoned creatures too
 		float rowSpacing{ -1.0f };     // feed / companions: px between rows (-1 = built-in)
+		bool  evQuests{ true };        // events: which are shown
+		bool  evSkills{ true };
+		bool  evWords{ true };
+		bool  evPlaces{ true };
+		float evSeconds{ 0.0f };       // events: how long each stays; 0 = as long as it takes to read
 		bool  operator==(const KindOptions&) const = default;
 	};
 

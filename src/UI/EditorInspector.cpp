@@ -376,7 +376,7 @@ namespace Elerium::UI
 				if (ko.rowSpacing > -1.0f && ko.rowSpacing < 0.0f) ko.rowSpacing = 0.0f;
 			};
 			const bool any = k == K::TargetBar || k == K::BossBar || k == K::ShoutCooldown || k == K::XpProgressBar || k == K::StealthIndicator ||
-			                 k == K::PlayerInfoClock || k == K::NotificationFeed || k == K::CompanionBars || k == K::PerfStats;
+			                 k == K::PlayerInfoClock || k == K::NotificationFeed || k == K::EventBanner || k == K::CompanionBars || k == K::PerfStats;
 			if (any || item || compass || external || data) ImGui::SeparatorText(Tr("What it shows", "Что показывает"));
 			if (k == K::TargetBar) {
 				dirtyEdit |= ImGui::Checkbox(Tr("Name", "Имя"), &ko.showName);
@@ -412,6 +412,17 @@ namespace Elerium::UI
 				ImGui::SameLine();
 				dirtyEdit |= ImGui::Checkbox(Tr("Icons", "Иконки"), &ko.showIcons);
 				spacing();
+			} else if (k == K::EventBanner) {
+				dirtyEdit |= ImGui::Checkbox(Tr("Quests and objectives", "Задания и цели"), &ko.evQuests);
+				ImGui::SameLine();
+				dirtyEdit |= ImGui::Checkbox(Tr("Skills", "Навыки"), &ko.evSkills);
+				dirtyEdit |= ImGui::Checkbox(Tr("Places found", "Открытые места"), &ko.evPlaces);
+				ImGui::SameLine();
+				dirtyEdit |= ImGui::Checkbox(Tr("Words of power, dragon souls", "Слова силы, души драконов"), &ko.evWords);
+				ImGui::SetNextItemWidth(160);
+				dirtyEdit |= ImGui::SliderFloat(Tr("Seconds each stays", "Секунд на каждое"), &ko.evSeconds, 0.0f, 15.0f, ko.evSeconds < 0.5f ? Tr("time to read it", "сколько нужно прочесть") : "%.1f");
+				if (ko.evSeconds < 0.5f) ko.evSeconds = 0.0f;
+				ImGui::TextDisabled("%s", Tr("The box grows for a long list of objectives.", "Для длинного списка целей рамка растёт сама."));
 			} else if (k == K::CompanionBars) {
 				rows(Tr("Rows", "Строк"));
 				dirtyEdit |= ImGui::Checkbox(Tr("Summoned creatures", "Призванные существа"), &ko.showSummons);

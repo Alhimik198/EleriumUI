@@ -48,7 +48,7 @@ namespace Elerium::UI
 			HUD::WidgetKind::TargetBar, HUD::WidgetKind::BossBar, HUD::WidgetKind::CompanionBars,
 			HUD::WidgetKind::CompassStrip, HUD::WidgetKind::StealthIndicator,
 			HUD::WidgetKind::EquipmentSummary, HUD::WidgetKind::EquipSlotWidget, HUD::WidgetKind::QuickSlotBar,
-			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed,
+			HUD::WidgetKind::ActiveEffectsList, HUD::WidgetKind::PlayerInfoClock, HUD::WidgetKind::NotificationFeed, HUD::WidgetKind::EventBanner,
 			HUD::WidgetKind::ActorValueBar, HUD::WidgetKind::SurvivalBar, HUD::WidgetKind::WeaponChargeBar,
 			HUD::WidgetKind::CustomGlobalBar, HUD::WidgetKind::PerfStats, HUD::WidgetKind::ExternalPluginWidget
 		};

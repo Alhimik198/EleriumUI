@@ -4,6 +4,7 @@
 #include "Core/PerfMonitor.h"
 #include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
+#include "Game/GameEvents.h"
 #include "Game/GameTelemetry.h"
 #include "HUD/BarPrimitives.h"
 #include "HUD/CompassRenderer.h"
@@ -946,6 +947,99 @@ namespace Elerium::HUD
 			a_dl->PopClipRect();
 		}
 
+		// what the game announces: a title with what became of it, the objectives under it, a skill's way to the
+		// next level. No frame: a soft band and two lines, so that it reads over any view
+		void DrawEventBanner(ImDrawList* a_dl, const HudWidgetConfig& a_w, ImVec2 a_min, ImVec2 a_max, float a_alpha, float a_dt, bool a_preview)
+		{
+			const auto& ko = a_w.kindOpts;
+			const unsigned kinds = (ko.evQuests ? 1u : 0u) | (ko.evSkills ? 2u : 0u) | (ko.evWords ? 4u : 0u) | (ko.evPlaces ? 8u : 0u);
+			auto           ev = Game::GameEvents::GetSingleton()->Current(a_alpha > 0.05f ? a_dt : 0.0f, kinds, ko.evSeconds);
+			if (!ev && a_preview) {
+				ev.emplace();
+				ev->title = UI::Tr("Bleak Falls Barrow", "Ветреный пик");
+				ev->status = UI::Tr("Started", "Начато");
+				ev->lines = { { UI::Tr("Retrieve the Dragonstone", "Найти Драконий камень"), "" }, { UI::Tr("Talk to Farengar", "Поговорить с Фаренгаром"), UI::Tr("Completed", "Выполнено") } };
+				ev->ageSec = 1.0f;
+			}
+			if (!ev) return;
+			const float in = std::clamp(ev->ageSec / 0.35f, 0.0f, 1.0f), out = std::clamp((ev->lifeSec - ev->ageSec) / 0.6f, 0.0f, 1.0f);
+			const float show = in * in * (3.0f - 2.0f * in) * out;
+			const float alpha = a_alpha * show;
+			if (alpha <= 0.01f) return;
+
+			ImFont*     font = ImGui::GetFont();
+			const float base = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale, 0.5f, 3.0f);
+			const float cx = (a_min.x + a_max.x) * 0.5f, inner = std::max(60.0f, (a_max.x - a_min.x) * 0.86f);
+			struct Row
+			{
+				std::string text;
+				float       size;
+				ImVec4      col;
+				float       gap;  // above it
+			};
+			std::vector<Row> rows;
+			// a text in as many rows as it needs
+			const auto add = [&](const std::string& a_text, float a_size, const ImVec4& a_col, float a_gap) {
+				const char* p = a_text.c_str();
+				const char* end = p + a_text.size();
+				while (p < end && rows.size() < 24) {
+					const char* cut = font->CalcWordWrapPosition(a_size, p, end, inner);
+					if (cut == p) cut = p + std::max(1, ImTextCountUtf8BytesFromChar(p, end));
+					rows.push_back({ std::string(p, cut), a_size, a_col, a_gap });
+					a_gap = 0.0f;
+					p = cut;
+					while (p < end && (*p == ' ' || *p == '\n')) ++p;
+				}
+			};
+			const ImVec4 text = a_w.style.textColor, accent = a_w.style.fillColorStart;
+			ImVec4       soft = text;
+			soft.w *= 0.72f;
+			if (!ev->status.empty()) add(ev->status, base * 0.86f, accent, 0.0f);
+			if (!ev->title.empty()) add(ev->title, base * 1.45f, text, base * 0.10f);
+			bool first = true;
+			for (const auto& [line, status] : ev->lines) {
+				add(status.empty() ? line : std::format("{}  -  {}", line, status), base, status.empty() ? text : soft, std::exchange(first, false) ? base * 0.45f : base * 0.12f);
+			}
+			const float barGap = base * 0.55f, barH = std::max(3.0f, base * 0.22f);
+			if (ev->levelUp) add(UI::Tr("Level up: choose what to raise in the skills menu", "Новый уровень: выберите, что повысить, в меню навыков"), base * 0.95f, accent, base * 0.35f);
+			const float pad = base * 0.65f;
+			float       h = pad * 2.0f;
+			for (const auto& r : rows) h += r.gap + r.size * 1.14f;
+			if (ev->pct >= 0.0f) h += barGap + barH;
+			h = std::max(h, a_max.y - a_min.y);
+			// it grows away from the edge it is anchored to
+			const bool up = a_w.anchor == AnchorPoint::BottomLeft || a_w.anchor == AnchorPoint::BottomCenter || a_w.anchor == AnchorPoint::BottomRight;
+			const float slide = (1.0f - in) * base * (up ? 0.8f : -0.8f);
+			const float top = (up ? a_max.y - h : a_min.y) + slide, bottom = top + h;
+
+			const ImU32 mid = ColWithAlpha(a_w.style.bgColor, alpha), none = ColWithAlpha(a_w.style.bgColor, 0.0f);
+			const float q0 = std::floor(a_min.x + (a_max.x - a_min.x) * 0.28f), q1 = std::floor(a_max.x - (a_max.x - a_min.x) * 0.28f);
+			a_dl->AddRectFilledMultiColor(ImVec2(a_min.x, top), ImVec2(q0, bottom), none, mid, mid, none);
+			a_dl->AddRectFilled(ImVec2(q0, top), ImVec2(q1, bottom), mid);
+			a_dl->AddRectFilledMultiColor(ImVec2(q1, top), ImVec2(a_max.x, bottom), mid, none, none, mid);
+			if (a_w.style.borderThickness > 0.05f) {
+				const float half = (a_max.x - a_min.x) * 0.5f * (0.35f + 0.65f * in), th = std::max(1.0f, a_w.style.borderThickness);
+				const ImU32 on = ColWithAlpha(accent, alpha * 0.9f), off = ColWithAlpha(accent, 0.0f);
+				for (const float y : { top, bottom - th }) {
+					a_dl->AddRectFilledMultiColor(ImVec2(cx - half, y), ImVec2(cx, y + th), off, on, on, off);
+					a_dl->AddRectFilledMultiColor(ImVec2(cx, y), ImVec2(cx + half, y + th), on, off, off, on);
+				}
+			}
+			float y = top + pad;
+			for (const auto& r : rows) {
+				y += r.gap;
+				const float w = font->CalcTextSizeA(r.size, FLT_MAX, 0.0f, r.text.c_str()).x;
+				DrawShadowText(a_dl, font, r.size, ImVec2(std::floor(cx - w * 0.5f), std::floor(y)), ColWithAlpha(r.col, alpha), a_w.style.showTextShadow, r.text.c_str());
+				y += r.size * 1.14f;
+			}
+			if (ev->pct >= 0.0f) {
+				y += barGap;
+				const float half = (a_max.x - a_min.x) * 0.26f;
+				a_dl->AddRectFilled(ImVec2(cx - half, y), ImVec2(cx + half, y + barH), ColWithAlpha(a_w.style.borderColor, alpha * 0.45f), barH * 0.5f);
+				a_dl->AddRectFilled(ImVec2(cx - half, y), ImVec2(cx - half + half * 2.0f * std::clamp(ev->pct, 0.0f, 1.0f), y + barH), ColWithAlpha(accent, alpha), barH * 0.5f);
+			}
+		}
+
 		IconId ResolveIconForBarWidget(const HudWidgetConfig& a_w) noexcept
 		{
 			switch (a_w.kind) {
@@ -1357,6 +1451,9 @@ namespace Elerium::HUD
 			}
 			case WidgetKind::CompanionBars:
 				DrawCompanionBarsWidget(bg, w, wr.min, wr.max, drawAlpha, companions, preview);
+				break;
+			case WidgetKind::EventBanner:
+				DrawEventBanner(bg, w, wr.min, wr.max, drawAlpha, a_dt, preview);
 				break;
 			case WidgetKind::NotificationFeed:
 				DrawNotificationFeedWidget(bg, w, wr.min, wr.max, drawAlpha, tracker->GetNotificationsCopy(), preview);

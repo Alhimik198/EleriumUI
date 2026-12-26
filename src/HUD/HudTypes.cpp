@@ -281,6 +281,7 @@ namespace Elerium::HUD
 		case WidgetKind::NotificationFeed: return "Loot / Event Feed";
 		case WidgetKind::ExternalPluginWidget: return "External Plugin Widget";
 		case WidgetKind::QuickSlotBar: return "Quick Slot Bar";
+		case WidgetKind::EventBanner: return "Event Banner";
 		}
 		return "Widget";
 	}
@@ -312,6 +313,7 @@ namespace Elerium::HUD
 		case WidgetKind::NotificationFeed: return UI::Tr("Loot / Event Feed", "Лента добычи и событий");
 		case WidgetKind::ExternalPluginWidget: return UI::Tr("External Plugin Widget", "Виджет другого плагина");
 		case WidgetKind::QuickSlotBar: return UI::Tr("Quick Slot Bar", "Панель быстрых слотов");
+		case WidgetKind::EventBanner: return UI::Tr("Events: quests, skills, places", "События: задания, навыки, места");
 		}
 		return UI::Tr("Widget", "Виджет");
 	}
@@ -330,6 +332,7 @@ namespace Elerium::HUD
 			UI::TrP("Equipped", "Снаряжение"),
 			UI::TrP("Character Info", "Сведения о персонаже"),
 			UI::TrP("Performance", "Производительность"),
+			UI::TrP("Events", "События"),
 			UI::TrP("Hunger", "Голод"),
 			UI::TrP("Weapon Charge", "Заряд оружия"),
 			UI::TrP("Oxygen", "Воздух"),
@@ -831,6 +834,11 @@ namespace Elerium::HUD
 				{ "showDate", a_w.kindOpts.showDate },
 				{ "maxRows", a_w.kindOpts.maxRows },
 				{ "newestFirst", a_w.kindOpts.newestFirst },
+				{ "evQuests", a_w.kindOpts.evQuests },
+				{ "evSkills", a_w.kindOpts.evSkills },
+				{ "evWords", a_w.kindOpts.evWords },
+				{ "evPlaces", a_w.kindOpts.evPlaces },
+				{ "evSeconds", RoundFloatJson(a_w.kindOpts.evSeconds) },
 				{ "showIcons", a_w.kindOpts.showIcons },
 				{ "showSummons", a_w.kindOpts.showSummons },
 				{ "rowSpacing", RoundFloatJson(a_w.kindOpts.rowSpacing) }
@@ -867,7 +875,7 @@ namespace Elerium::HUD
 		if (!a_j.is_object()) return w;
 		w.id = a_j.value("id", "");
 		w.label = a_j.value("label", "Widget");
-		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::QuickSlotBar)));
+		w.kind = static_cast<WidgetKind>(std::clamp(a_j.value("kind", 0), 0, static_cast<int>(WidgetKind::EventBanner)));
 		w.enabled = a_j.value("enabled", true);
 		w.locked = a_j.value("locked", false);
 		w.zOrder = a_j.value("zOrder", 0);
@@ -1028,6 +1036,11 @@ namespace Elerium::HUD
 			o.showDate = k.value("showDate", true);
 			o.maxRows = std::clamp(k.value("maxRows", 0), 0, 20);
 			o.newestFirst = k.value("newestFirst", true);
+			o.evQuests = k.value("evQuests", true);
+			o.evSkills = k.value("evSkills", true);
+			o.evWords = k.value("evWords", true);
+			o.evPlaces = k.value("evPlaces", true);
+			o.evSeconds = std::clamp(k.value("evSeconds", 0.0f), 0.0f, 20.0f);
 			o.showIcons = k.value("showIcons", true);
 			o.showSummons = k.value("showSummons", true);
 			o.rowSpacing = std::clamp(k.value("rowSpacing", -1.0f), -1.0f, 40.0f);

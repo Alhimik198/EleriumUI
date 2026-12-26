@@ -8,6 +8,7 @@
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "UI/SmfBridge.h"
+#include "Game/GameEvents.h"
 #include "UI/Bundles.h"
 #include "UI/Diagnostics.h"
 #include "Game/CombatTracker.h"
@@ -122,6 +123,7 @@ namespace
 				Elerium::Game::GameTelemetry::GetSingleton()->InstallMenuSink();
 				Elerium::Game::VanillaHudSuppressor::GetSingleton()->InstallMenuSink();
 				Elerium::Game::VanillaHudSuppressor::GetSingleton()->InstallMessageHook();
+				Elerium::Game::GameEvents::GetSingleton()->Install();
 				Elerium::Game::CombatTracker::GetSingleton()->Install();
 				Elerium::Game::PlayerPreview::InstallHooks();
 				Elerium::UI::OverlayRenderer::GetSingleton()->SetGameReady();  // the hook only passes frames on until now

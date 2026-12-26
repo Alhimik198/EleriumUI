@@ -9,6 +9,7 @@
 #include "HUD/HudCanvasRenderer.h"
 #include "HUD/TextureManager.h"
 #include "Game/CombatTracker.h"
+#include "Game/GameEvents.h"
 #include "Game/GameTelemetry.h"
 #include "UI/Bundles.h"
 #include "UI/Clock.h"
@@ -177,6 +178,13 @@ int main(int argc, char** argv)
 			}
 			frame();
 		}
+		else if (op == "event") {  // kind | title | status | objective ; its status | ... | pct
+			std::string t; std::getline(ss >> std::ws, t); std::vector<std::string> p; std::istringstream q(t); for (std::string x; std::getline(q, x, '|');) p.push_back(FormUtils::Trim(x));
+			Game::GameEvent e; e.kind = static_cast<Game::GameEvent::Kind>(std::stoi(p[0])); e.title = p[1]; e.status = p[2];
+			for (std::size_t i = 3; i < p.size(); ++i) { if (p[i].starts_with("%")) { e.pct = std::stof(p[i].substr(1)); e.levelUp = e.pct >= 1.0f; } else { const auto c = p[i].find(';'); e.lines.emplace_back(p[i].substr(0, c), c == std::string::npos ? "" : p[i].substr(c + 1)); } }
+			Game::GameEvents::GetSingleton()->Push(e);
+		}
+		else if (op == "missing") { eng->AddMissingWidgets(m); std::cout << m << "\n"; frame(); }
 		else if (op == "clock") {
 			for (const char* s : { "Tirdas, 11:57 AM, 3rd of Sun's Dusk, 4E 201", "Тирдас, 9:05 PM, 3-й день", "11:57", "no time here", "A: 7:30 до полудня, x" }) {
 				for (const bool h12 : { false, true }) std::cout << "CLOCK " << s << " -> " << UI::Clock::InDate(s, 23.95f, h12) << "\n";

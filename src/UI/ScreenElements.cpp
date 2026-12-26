@@ -22,7 +22,7 @@ namespace Elerium::UI
 			{ TrP("Crosshair", "Прицел"), std::nullopt, &V::hideCrosshair },
 			{ TrP("The activate prompt (\"E  Take ...\")", "Подсказка у прицела («E  Взять ...»)"), std::nullopt, &V::hideActivatePrompt },
 			{ TrP("Subtitles", "Субтитры"), std::nullopt, &V::hideSubtitles },
-			{ TrP("Quest updates", "Сообщения о заданиях"), std::nullopt, &V::hideQuestUpdates },
+			{ TrP("Quest updates", "Сообщения о заданиях"), K::EventBanner, &V::hideQuestUpdates },
 			{ TrP("Location names", "Названия локаций"), std::nullopt, &V::hideLocationName },
 			{ TrP("Arrow count", "Счётчик стрел"), std::nullopt, &V::hideArrowCount },
 			{ TrP("The floating quest marker", "Маркер задания над целью"), std::nullopt, &V::hideQuestMarker },

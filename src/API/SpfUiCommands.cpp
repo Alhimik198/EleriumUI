@@ -7,6 +7,7 @@
 #include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
 #include "Game/CraftModel.h"
+#include "Game/GameEvents.h"
 #include "Game/GameTelemetry.h"
 #include "Game/TemperModel.h"
 #include "HUD/HudCanvasRenderer.h"
@@ -459,6 +460,15 @@ namespace Elerium::API::SpfBridge
 			case K::CompanionBars:
 				out["companions"] = json::array();
 				for (const auto& c : Game::CombatTracker::GetSingleton()->GetCompanionsCopy()) out["companions"].push_back({ { "name", c.name }, { "health", Num(c.hpCur) }, { "health_max", Num(c.hpMax) } });
+				break;
+			case K::EventBanner:
+				out["waiting"] = Game::GameEvents::GetSingleton()->Waiting();
+				if (const auto e = Game::GameEvents::GetSingleton()->Current(0.0f, 0xFFu, 0.0f)) {
+					out["title"] = e->title;
+					out["status"] = e->status;
+					out["lines"] = json::array();
+					for (const auto& [text, status] : e->lines) out["lines"].push_back({ { "text", text }, { "status", status } });
+				}
 				break;
 			case K::NotificationFeed:
 				out["lines"] = json::array();

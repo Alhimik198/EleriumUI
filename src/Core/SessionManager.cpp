@@ -8,6 +8,7 @@
 #include "Core/Config.h"
 #include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
+#include "Game/GameEvents.h"
 #include "Game/ConditionEvaluator.h"
 #include "Game/DataBindingProvider.h"
 #include "Game/ProfileAutoSwitcher.h"
@@ -100,6 +101,7 @@ namespace Elerium::Core
 		UI::OverlayRenderer::GetSingleton()->ResetGameControlsOnLoad();
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::GameEvents::GetSingleton()->Clear();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
@@ -138,6 +140,7 @@ namespace Elerium::Core
 		HUD::IconPrewarm::OnRevert();
 		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
+		Game::GameEvents::GetSingleton()->Clear();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();

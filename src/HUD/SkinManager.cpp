@@ -681,6 +681,7 @@ namespace Elerium::HUD
 		case WidgetKind::EquipSlotWidget:
 		case WidgetKind::QuickSlotBar:
 		case WidgetKind::NotificationFeed:
+		case WidgetKind::EventBanner:
 		case WidgetKind::PlayerInfoClock:
 			w.style.fillColorStart = accA;
 			w.style.fillColorEnd = accB;

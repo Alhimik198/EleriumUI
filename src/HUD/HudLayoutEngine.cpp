@@ -285,6 +285,14 @@ namespace Elerium::HUD
 			w.height = 170.0f;
 			w.style.fillColorStart = ImVec4(0.24f, 0.82f, 0.96f, 1.0f);
 			break;
+		case WidgetKind::EventBanner:
+			w.anchor = AnchorPoint::TopCenter;
+			w.offsetX = 0.0f;
+			w.offsetY = 170.0f;
+			w.width = 520.0f;
+			w.height = 84.0f;
+			w.style.borderThickness = 1.0f;
+			break;
 		case WidgetKind::QuickSlotBar:
 			w.anchor = AnchorPoint::BottomCenter;
 			w.offsetX = 0.0f;
@@ -1937,7 +1945,7 @@ namespace Elerium::HUD
 				WidgetKind::HealthBar, WidgetKind::MagickaBar, WidgetKind::StaminaBar, WidgetKind::ShoutCooldown, WidgetKind::OxygenBar,
 				WidgetKind::CompassStrip, WidgetKind::TargetBar, WidgetKind::BossBar, WidgetKind::StealthIndicator, WidgetKind::ActiveEffectsList,
 				WidgetKind::EquipSlotWidget, WidgetKind::QuickSlotBar, WidgetKind::PlayerInfoClock, WidgetKind::CompanionBars, WidgetKind::NotificationFeed,
-				WidgetKind::SurvivalBar, WidgetKind::WeaponChargeBar, WidgetKind::XpProgressBar
+				WidgetKind::SurvivalBar, WidgetKind::WeaponChargeBar, WidgetKind::XpProgressBar, WidgetKind::EventBanner
 			};
 			int z = 0;
 			for (const auto& w : p.widgets) z = std::max(z, w.zOrder);
