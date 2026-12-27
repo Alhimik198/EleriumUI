@@ -89,7 +89,8 @@ namespace Elerium::UI
 				if (!r.soul.empty()) sub = r.soul;
 				else if (a_kind == Kind::Learn && !r.usable) sub = Tr("known already", "уже известно");
 				const float ty = sub.empty() ? p0.y + (rh - line) * 0.5f : p0.y + (rh - line * 1.9f) * 0.5f;
-				dl->AddText(ImVec2(x, ty), Col(r.usable ? Theme::kText : Theme::kMuted), r.name.c_str());
+				AddTextFit(dl, ImVec2(x, ty), p0.x + w - 4 - x, Col(r.usable ? Theme::kText : Theme::kMuted), r.name.c_str());
+				if (hov && r.usable && ImGui::CalcTextSize(r.name.c_str()).x * 0.7f > p0.x + w - 4 - x) ImGui::SetTooltip("%s", r.name.c_str());
 				if (!sub.empty()) dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.85f, ImVec2(x, ty + line), Col(Theme::kMuted, 0.9f), sub.c_str());
 				dl->PopClipRect();
 				if (hit && can) {

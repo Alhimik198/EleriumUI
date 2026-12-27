@@ -367,7 +367,7 @@ namespace Elerium::UI
 		ImGui::SameLine();
 		ImGui::TextColored(Theme::kMuted, "   %s %d", Tr("gold", "золото"), myGold);
 		ImGui::BeginChild("##tradebag", ImVec2(sideW, 0), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
-		RenderTabs(snap);
+		RenderTabs(snap, Big() > 1.2f);  // large letters: the search over the categories, not on them
 		grid("##tradebaggrid", sideW, view_, Src::Bag);
 		ImGui::EndChild();
 		ImGui::EndGroup();

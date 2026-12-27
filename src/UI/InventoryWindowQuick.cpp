@@ -290,7 +290,10 @@ namespace Elerium::UI
 			RE::FormID hoverForm = 0;
 			const float cell = std::floor(52.0f * std::clamp(sk.quickCell, 0.6f, 1.6f));
 			const float gap = 5.0f;
-			ImGui::BeginChild("##favbody", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() - 4));
+			const char* hint = Tr("LMB use / right hand   RMB left hand   1-9 over it: onto that quick slot   Esc, Tab, Q: close",
+				"ЛКМ применить / в правую   ПКМ в левую   1-9 над ним: в этот быстрый слот   Esc, Tab, Q: закрыть");
+			const float hintH = MS().showHints ? ImGui::CalcTextSize(hint, nullptr, false, ImGui::GetContentRegionAvail().x).y + ImGui::GetStyle().ItemSpacing.y : 0.0f;
+			ImGui::BeginChild("##favbody", ImVec2(0, -std::max(ImGui::GetFrameHeightWithSpacing(), hintH) - 4));
 			const float avail = ImGui::GetContentRegionAvail().x;
 			const int   cols = std::max(1, static_cast<int>((avail + gap) / (cell + gap)));
 
@@ -359,6 +362,10 @@ namespace Elerium::UI
 					const int active = lo->Active(r);
 					for (int k = 0; k < Game::Loadouts::Profiles(r); ++k) {
 						ImGui::SameLine(k == 0 ? 90.0f * Big() : 0.0f, k == 0 ? -1.0f : 4.0f);
+						if (k && ImGui::GetContentRegionAvail().x < 34.0f * Big()) {  // no room left: the next line
+							ImGui::NewLine();
+							ImGui::SetCursorPosX(90.0f * Big());
+						}
 						const bool on = k == active;
 						const bool empty = lo->IsEmpty(r, k);
 						if (on) Theme::PushActiveButtonStyle();
@@ -442,8 +449,9 @@ namespace Elerium::UI
 				}
 			}
 			if (MS().showHints) {
-				ImGui::TextColored(Theme::kMuted, "%s", Tr("LMB use / right hand   RMB left hand   1-9 over it: onto that quick slot   Esc, Tab, Q: close",
-					"ЛКМ применить / в правую   ПКМ в левую   1-9 над ним: в этот быстрый слот   Esc, Tab, Q: закрыть"));
+				ImGui::PushTextWrapPos(0.0f);
+				ImGui::TextColored(Theme::kMuted, "%s", hint);
+				ImGui::PopTextWrapPos();
 			}
 			const bool typing = ImGui::GetIO().WantTextInput;
 			if (!typing && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_Tab, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false))) close = true;

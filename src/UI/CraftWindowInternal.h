@@ -16,6 +16,14 @@ namespace Elerium::UI::CraftDetail
 
 	inline float Big() { return std::max(1.0f, ImGui::GetFontSize() / 17.5f); }  // larger letters need larger buttons
 
+	// one line, its letters smaller when it would not fit (down to a_least of their size)
+	inline void AddTextFit(ImDrawList* a_dl, ImVec2 a_pos, float a_width, ImU32 a_col, const char* a_text, float a_least = 0.7f)
+	{
+		const float fs = ImGui::GetFontSize(), w = ImGui::CalcTextSize(a_text).x;
+		const float k = w > a_width && w > 0.0f ? std::max(a_least, a_width / w) : 1.0f;
+		a_dl->AddText(ImGui::GetFont(), fs * k, ImVec2(a_pos.x, a_pos.y + fs * (1.0f - k) * 0.5f), a_col, a_text);
+	}
+
 	// the window skin's colours (references into the live skin)
 	inline const ImVec4& kGold = MS().gold;
 	inline const ImVec4& kFrameC = MS().frame;

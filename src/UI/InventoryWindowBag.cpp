@@ -804,20 +804,30 @@ namespace Elerium::UI
 				if (blocked && !TradeDeal()) dl->AddRectFilled(p0, p1, IM_COL32(0, 0, 0, 140), rnd);
 				if (a_size >= 40.0f) {
 					const std::string pr = a_item.price >= 10000 ? std::format("{}k", a_item.price / 1000) : std::to_string(a_item.price);
-					const ImVec2      ts = ImGui::CalcTextSize(pr.c_str());
-					const float  ic = ts.y;
+					// always the whole number: a price cut by the next cell reads as another one. Too wide: without the
+					// coin, then in smaller figures
+					ImVec2      ts = ImGui::CalcTextSize(pr.c_str());
+					const bool  coin = ts.x + ts.y + 12 <= a_size;
+					const float room = a_size - (coin ? ts.y + 12 : 12);
+					const float fz = ImGui::GetFontSize() * std::min(1.0f, room / std::max(1.0f, ts.x));
+					ts = ImGui::GetFont()->CalcTextSizeA(fz, FLT_MAX, 0.0f, pr.c_str());
+					const float ic = coin ? ts.y : -2.0f;
 					dl->AddRectFilled(ImVec2(p0.x + 2, p1.y - ts.y - 4), ImVec2(p0.x + ts.x + ic + 10, p1.y - 2), IM_COL32(0, 0, 0, 170), 3.0f);
-					HUD::IconRenderer::GetSingleton()->DrawIcon(dl, HUD::IconId::Gold, ImVec2(p0.x + 4, p1.y - ts.y - 3), ImVec2(p0.x + 4 + ic, p1.y - 3), Col(kGoldText));
+					if (coin) HUD::IconRenderer::GetSingleton()->DrawIcon(dl, HUD::IconId::Gold, ImVec2(p0.x + 4, p1.y - ts.y - 3), ImVec2(p0.x + 4 + ic, p1.y - 3), Col(kGoldText));
+					ImGui::PushFont(nullptr, fz);
 					TextShadowed(dl, ImVec2(p0.x + 6 + ic, p1.y - ts.y - 3), blocked ? Col(kStolen) : Col(kGoldText), pr.c_str());
+					ImGui::PopFont();
 				}
 			}
 		}
 		if (a_src == Src::Container && a_item.pickChance >= 0 && a_size >= 36.0f) {
 			const std::string pc = std::format("{}%", a_item.pickChance);
+			ImGui::PushFont(nullptr, ImGui::GetFontSize() * std::min(1.0f, (a_size - 12.0f) / std::max(1.0f, ImGui::CalcTextSize(pc.c_str()).x)));  // whole, too
 			const ImVec2      ts = ImGui::CalcTextSize(pc.c_str());
 			const ImVec4      c = a_item.pickChance >= 75 ? Theme::kGood : a_item.pickChance >= 40 ? Theme::kWarn : kStolen;
 			dl->AddRectFilled(ImVec2(p0.x + 2, p1.y - ts.y - 4), ImVec2(p0.x + ts.x + 8, p1.y - 2), IM_COL32(0, 0, 0, 180), 3.0f);
 			TextShadowed(dl, ImVec2(p0.x + 5, p1.y - ts.y - 3), Col(c), pc.c_str());
+			ImGui::PopFont();
 		}
 		if (a_item.chargePct >= 0.0f && a_item.category == InvCategory::Weapons) {
 			const float w = (a_size - 12.0f) * std::clamp(a_item.chargePct / 100.0f, 0.0f, 1.0f);

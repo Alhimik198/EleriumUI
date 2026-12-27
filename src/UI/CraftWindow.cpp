@@ -123,7 +123,8 @@ namespace Elerium::UI
 			++shown;
 			ImGui::PushID(r.index);
 			const ImVec2 p0 = ImGui::GetCursorScreenPos();
-			const float  rh = std::floor(44.0f * std::clamp(MS().listRow, 0.7f, 1.6f));
+			const float  rh = std::floor(44.0f * Big() * std::clamp(MS().listRow, 0.7f, 1.6f));
+			const float  tx = 12.0f + 36.0f * Big();
 			ImGui::InvisibleButton("##tr", ImVec2(w, rh));
 			const bool hov = ImGui::IsItemHovered();
 			if (ImGui::IsItemClicked()) temperSel_ = r.index;
@@ -132,10 +133,10 @@ namespace Elerium::UI
 			if (hov && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && can) t->RequestImprove(r.index);
 			const bool sel = temperSel_ == r.index;
 			if (sel || hov) dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + rh), sel ? Col(MS().select, 0.75f) : IM_COL32(255, 255, 255, 12), 3.0f);
-			if (r.item) DrawIcon(dl, r.item, ImVec2(p0.x + 4, p0.y + 4), ImVec2(p0.x + 40, p0.y + 40), !can);
-			dl->AddText(ImVec2(p0.x + 48, p0.y + 5), Col(can ? Theme::kText : Theme::kMuted), r.text.c_str());
+			if (r.item) DrawIcon(dl, r.item, ImVec2(p0.x + 4, p0.y + 4 * Big()), ImVec2(p0.x + 4 + 36 * Big(), p0.y + 40 * Big()), !can);
+			AddTextFit(dl, ImVec2(p0.x + tx, p0.y + 5 * Big()), w - tx - 4, Col(can ? Theme::kText : Theme::kMuted), r.text.c_str());
 			const char* state = !r.haveAll ? Tr("not enough materials", "не хватает материалов") : Tr("materials are there", "материалы есть");
-			dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.85f, ImVec2(p0.x + 48, p0.y + 23), Col(can ? kOk : kLack, 0.9f), state);
+			dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.85f, ImVec2(p0.x + tx, p0.y + 23 * Big()), Col(can ? kOk : kLack, 0.9f), state);
 			ImGui::PopID();
 		}
 		if (shown == 0) ImGui::TextColored(Theme::kMuted, "%s", Tr("Nothing here to improve.", "Здесь нечего улучшать."));
@@ -163,7 +164,7 @@ namespace Elerium::UI
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Materials", "Материалы"));
 			for (const auto& n : s->needs) {
 				ImGui::TextColored(n.have >= n.need ? Theme::kText : kLack, "%s", n.name.c_str());
-				ImGui::SameLine(detW - 70);
+				ImGui::SameLine(detW - 70 * Big());
 				ImGui::TextColored(n.have >= n.need ? kOk : kLack, "%d / %d", n.have, n.need);
 			}
 			ImGui::Spacing();
@@ -213,7 +214,7 @@ namespace Elerium::UI
 		}
 		ImGui::Spacing();
 		const float h = ImGui::GetContentRegionAvail().y;
-		const float kindW = std::floor(std::clamp(availW * 0.20f, 140.0f, 200.0f));
+		const float kindW = std::floor(std::clamp(availW * 0.20f, 140.0f, 200.0f * Big()));
 		const float detW = std::floor(std::clamp(availW * 0.36f, 240.0f, 380.0f));
 		RenderKinds(kindW, h);
 		ImGui::SameLine(0, 10);
@@ -236,17 +237,17 @@ namespace Elerium::UI
 			if (n == 0 && k != CraftKind::All && k != CraftKind::Available && k != CraftKind::Favorites && k != kind_) continue;
 			ImGui::PushID(i);
 			const ImVec2 p0 = ImGui::GetCursorScreenPos();
-			const float  rh = std::floor(30.0f * std::clamp(MS().listRow, 0.7f, 1.6f));
+			const float  rh = std::floor(30.0f * Big() * std::clamp(MS().listRow, 0.7f, 1.6f));
 			if (ImGui::InvisibleButton("##k", ImVec2(a_w, rh))) kind_ = k;
 			const bool act = k == kind_;
 			const bool hov = ImGui::IsItemHovered();
 			if (act || hov) dl->AddRectFilled(p0, ImVec2(p0.x + a_w, p0.y + rh), act ? Col(MS().select, 0.85f) : IM_COL32(255, 255, 255, 14), 3.0f);
-			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, KindIcon(k), ImVec2(p0.x + 6, p0.y + 5), ImVec2(p0.x + 26, p0.y + 25),
+			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, KindIcon(k), ImVec2(p0.x + 6, p0.y + 5 * Big()), ImVec2(p0.x + 6 + 20 * Big(), p0.y + 25 * Big()),
 				Col(SkinInk(act ? ImVec4(1, 0.93f, 0.85f, 1) : ImVec4(0.75f, 0.70f, 0.62f, 1))));
-			dl->AddText(ImVec2(p0.x + 34, p0.y + 7), Col(act ? Theme::kText : Theme::kMuted), CraftModel::KindName(k));
 			const std::string cnt = std::to_string(n);
 			const float       tw = ImGui::CalcTextSize(cnt.c_str()).x;
-			dl->AddText(ImVec2(p0.x + a_w - tw - 6, p0.y + 7), Col(Theme::kMuted, 0.8f), cnt.c_str());
+			dl->AddText(ImVec2(p0.x + a_w - tw - 6, p0.y + 7 * Big()), Col(Theme::kMuted, 0.8f), cnt.c_str());
+			AddTextFit(dl, ImVec2(p0.x + 14 + 20 * Big(), p0.y + 7 * Big()), a_w - tw - 26 - 20 * Big(), Col(act ? Theme::kText : Theme::kMuted), CraftModel::KindName(k), 0.5f);
 			ImGui::PopID();
 		}
 		ImGui::EndChild();
@@ -318,7 +319,8 @@ namespace Elerium::UI
 			const RE::FormID id = r.cobj->GetFormID();
 			ImGui::PushID(static_cast<int>(id));
 			const ImVec2 p0 = ImGui::GetCursorScreenPos();
-			const float  rh = std::floor(40.0f * std::clamp(MS().listRow, 0.7f, 1.6f));
+			const float  rh = std::floor(40.0f * Big() * std::clamp(MS().listRow, 0.7f, 1.6f));
+			const float  tx = 12.0f + 34.0f * Big();
 			ImGui::InvisibleButton("##row", ImVec2(w, rh));
 			const bool hov = ImGui::IsItemHovered();
 			if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
@@ -332,20 +334,20 @@ namespace Elerium::UI
 			const bool sel = selected_ == id;
 			const bool can = r.canMake > 0;
 			if (sel || hov) dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + rh), sel ? Col(MS().select, 0.75f) : IM_COL32(255, 255, 255, 12), 3.0f);
-			DrawIcon(dl, r.item, ImVec2(p0.x + 4, p0.y + 3), ImVec2(p0.x + 38, p0.y + 37), !can);
+			DrawIcon(dl, r.item, ImVec2(p0.x + 4, p0.y + 3 * Big()), ImVec2(p0.x + 4 + 34 * Big(), p0.y + 37 * Big()), !can);
 			const std::string nm = r.count > 1 ? std::format("{} ({})", r.name, r.count) : r.name;
-			dl->AddText(ImVec2(p0.x + 46, p0.y + 4), Col(can ? Theme::kText : Theme::kMuted), nm.c_str());
-			dl->PushClipRect(ImVec2(p0.x + 46, p0.y), ImVec2(p0.x + w - 40, p0.y + rh), true);
+			dl->PushClipRect(ImVec2(p0.x + tx, p0.y), ImVec2(p0.x + w - 40 * Big(), p0.y + rh), true);
+			AddTextFit(dl, ImVec2(p0.x + tx, p0.y + 4 * Big()), w - tx - 40 * Big(), Col(can ? Theme::kText : Theme::kMuted), nm.c_str());
 			// what is short first and in red, the rest as usual: three fit
 			std::vector<const Game::CraftNeed*> needs;
 			for (const auto& n : r.needs) needs.push_back(&n);
 			std::ranges::stable_sort(needs, std::ranges::greater{}, [](const Game::CraftNeed* n) { return n->have < n->need; });
 			const float subSize = ImGui::GetFontSize() * 0.85f;
-			float       nx = p0.x + 46;
+			float       nx = p0.x + tx;
 			for (std::size_t i = 0; i < needs.size(); ++i) {
 				const bool        more = i == 3;
 				const std::string part = more ? std::string("...") : std::format("{} {}/{}{}", needs[i]->name, needs[i]->have, needs[i]->need, i + 1 < needs.size() ? ", " : "");
-				dl->AddText(ImGui::GetFont(), subSize, ImVec2(nx, p0.y + 21), Col(!more && needs[i]->have < needs[i]->need ? kLack : Theme::kMuted, 0.9f), part.c_str());
+				dl->AddText(ImGui::GetFont(), subSize, ImVec2(nx, p0.y + 21 * Big()), Col(!more && needs[i]->have < needs[i]->need ? kLack : Theme::kMuted, 0.9f), part.c_str());
 				if (more) break;
 				nx += ImGui::GetFont()->CalcTextSizeA(subSize, FLT_MAX, 0.0f, part.c_str()).x;
 			}
@@ -355,12 +357,12 @@ namespace Elerium::UI
 				const std::string c = std::format("x{}", r.canMake);
 				const float       tw = ImGui::CalcTextSize(c.c_str()).x;
 				rx -= tw;
-				dl->AddText(ImVec2(rx, p0.y + 12), Col(kOk), c.c_str());
+				dl->AddText(ImVec2(rx, p0.y + 12 * Big()), Col(kOk), c.c_str());
 				rx -= 6;
 			}
 			if (r.favorite) {
 				const float tw = ImGui::CalcTextSize("★").x;
-				dl->AddText(ImVec2(rx - tw, p0.y + 12), Col(Theme::kWarn), "★");
+				dl->AddText(ImVec2(rx - tw, p0.y + 12 * Big()), Col(Theme::kWarn), "★");
 			}
 			ImGui::PopID();
 		}
@@ -420,9 +422,10 @@ namespace Elerium::UI
 				dl->AddRect(p0, p1, ok ? SkinCol(hov ? MS().cellEdgeHover : MS().cellEdge) : Col(kLack, 0.9f), MS().cellRounding, 0, MS().borderWidth * (ok ? 1.0f : 1.6f));
 				DrawIcon(dl, n.obj, ImVec2(p0.x + 5, p0.y + 4), ImVec2(p1.x - 5, p1.y - 8), !ok);
 				const std::string c = std::format("{}/{}", n.have, want);
-				const ImVec2      ts = ImGui::CalcTextSize(c.c_str());
+				const float       full = ImGui::CalcTextSize(c.c_str()).x, fz = ImGui::GetFontSize() * std::min(1.0f, (cell - 8.0f) / std::max(1.0f, full));  // the whole number
+				const ImVec2      ts = ImGui::GetFont()->CalcTextSizeA(fz, FLT_MAX, 0.0f, c.c_str());
 				dl->AddRectFilled(ImVec2(p1.x - ts.x - 6, p1.y - ts.y - 3), ImVec2(p1.x - 1, p1.y - 1), IM_COL32(0, 0, 0, 190), 3.0f);
-				dl->AddText(ImVec2(p1.x - ts.x - 4, p1.y - ts.y - 2), Col(ok ? kOk : kLack), c.c_str());
+				dl->AddText(ImGui::GetFont(), fz, ImVec2(p1.x - ts.x - 4, p1.y - ts.y - 2), Col(ok ? kOk : kLack), c.c_str());
 				if (hov) ImGui::SetTooltip("%s\n%s: %d   %s: %d", n.name.c_str(), Tr("You have", "У вас"), n.have, Tr("Needed", "Нужно"), want);
 				col = (col + 1) % cols;
 			}
