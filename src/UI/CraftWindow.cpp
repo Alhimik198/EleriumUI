@@ -150,7 +150,9 @@ namespace Elerium::UI
 			if (r.index == temperSel_) s = &r;
 		}
 		if (!s) {
+			ImGui::PushTextWrapPos(0.0f);
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Choose an item. 2xLMB or E improves it.", "Выберите предмет. 2×ЛКМ или E - улучшить."));
+			ImGui::PopTextWrapPos();
 		} else {
 			auto*        ddl = ImGui::GetWindowDrawList();
 			const ImVec2 ip = ImGui::GetCursorScreenPos();
@@ -376,7 +378,9 @@ namespace Elerium::UI
 		ImGui::BeginChild("##crdet", ImVec2(a_w, a_h), ImGuiChildFlags_None);
 		const auto* r = Selected();
 		if (!r) {
+			ImGui::PushTextWrapPos(0.0f);
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Choose what to make.", "Выберите, что сделать."));
+			ImGui::PopTextWrapPos();
 			ImGui::Spacing();
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("2xLMB: make one", "2xЛКМ: сделать одну"));
 			ImGui::EndChild();
@@ -398,7 +402,9 @@ namespace Elerium::UI
 		if (r->count > 1) ImGui::TextColored(Theme::kMuted, Tr("Makes %d at once", "За раз: %d шт."), r->count);
 		if (r->damage > 0) ImGui::Text("%s: %.0f", Tr("Damage", "Урон"), r->damage);
 		if (r->armor > 0) ImGui::Text("%s: %.0f", Tr("Armour", "Броня"), r->armor);
+		ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + w);
 		ImGui::TextColored(Theme::kMuted, "%s %.1f   %s %d   %s %d", Tr("Weight", "Вес"), r->weight, Tr("Value", "Цена"), r->value, Tr("You have", "У вас"), r->have);
+		ImGui::PopTextWrapPos();
 		ImGui::Separator();
 		ImGui::TextColored(Theme::kMuted, "%s", Tr("Needs:", "Нужно:"));
 		{
