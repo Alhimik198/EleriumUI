@@ -723,8 +723,21 @@ namespace Elerium::UI
 			DrawItemImage(a_dl, *a_ghost, ImVec2(a_p0.x + pad, a_p0.y + pad), ImVec2(a_p1.x - pad, a_p1.y - pad), 0.28f, false);
 		} else if (a_label) {
 			const float  maxW = a_p1.x - a_p0.x - 4;
-			// a cell keeps its size: larger words get no larger than it has room for
-			const float  fz = Big() > 1.0f ? std::clamp((a_p1.x - a_p0.x) * 0.24f, 11.0f, ImGui::GetFontSize()) : ImGui::GetFontSize();
+			// a cell keeps its size: larger words get as large as it has room for, no word broken
+			float fz = ImGui::GetFontSize();
+			if (Big() > 1.0f) {
+				const auto fits = [&](float a_fz) {
+					if (ImGui::GetFont()->CalcTextSizeA(a_fz, FLT_MAX, maxW, a_label).y > a_p1.y - a_p0.y - 4.0f) return false;
+					for (const char* w = a_label; *w;) {
+						const char* e = w;
+						while (*e && *e != ' ') ++e;
+						if (ImGui::GetFont()->CalcTextSizeA(a_fz, FLT_MAX, 0.0f, w, e).x > maxW) return false;
+						w = *e ? e + 1 : e;
+					}
+					return true;
+				};
+				while (fz > 11.0f && !fits(fz)) fz -= 1.0f;
+			}
 			const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fz, FLT_MAX, maxW, a_label);
 			a_dl->AddText(ImGui::GetFont(), fz, ImVec2(a_p0.x + std::max(2.0f, (a_p1.x - a_p0.x - ts.x) * 0.5f), a_p0.y + (a_p1.y - a_p0.y - ts.y) * 0.5f),
 				Col(Theme::kMuted, SkinIsLight() ? 1.0f : 0.7f), a_label, nullptr, maxW);
@@ -1027,10 +1040,11 @@ namespace Elerium::UI
 	{
 		auto* layout = DollLayout::GetSingleton();
 		// the pencil in the stage's corner switches edit mode
-		ImGui::SetCursorScreenPos(ImVec2(a_s1.x - 30, a_s0.y + 4));
+		const ImVec2 pencil(26.0f * Big(), 24.0f * Big());
+		ImGui::SetCursorScreenPos(ImVec2(a_s1.x - pencil.x - 4, a_s0.y + 4));
 		const bool editWasOn = editMode_;  // the button below flips it: pop what was pushed
 		if (editWasOn) Theme::PushActiveButtonStyle();
-		if (ImGui::Button("✎##dolledit", ImVec2(26, 24))) {
+		if (ImGui::Button("✎##dolledit", pencil)) {
 			editMode_ = !editMode_;
 			editDrag_ = -1;
 		}

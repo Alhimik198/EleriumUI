@@ -619,11 +619,13 @@ namespace Elerium::HUD
 		}
 		const ImVec2 c((a_min.x + a_max.x) * 0.5f, (a_min.y + a_max.y) * 0.5f);
 		const float  bw = a_max.x - a_min.x, bh = a_max.y - a_min.y;
+		const float  sw = static_cast<float>(spr->width), sh = static_cast<float>(spr->height);
+		const float  thin = std::min(sw, sh) / std::max(sw, sh);
 		if (!a_lightPlate) {
 			constexpr int kSides = 24;
 			const float   r = std::min(bw, bh) * 0.5f;
 			const ImVec2  uv = ImGui::GetFontTexUvWhitePixel();
-			const ImU32   mid = IM_COL32(214, 222, 232, static_cast<int>(58 * a_alpha)), none = IM_COL32(214, 222, 232, 0);
+			const ImU32   mid = IM_COL32(214, 222, 232, static_cast<int>((thin < 0.25f ? 96 : 58) * a_alpha))  /* a bow is a few pixels wide */, none = IM_COL32(214, 222, 232, 0);
 			a_dl->PrimReserve(kSides * 3, kSides + 1);
 			const auto first = static_cast<ImDrawIdx>(a_dl->_VtxCurrentIdx);
 			a_dl->PrimWriteVtx(c, uv, mid);
@@ -638,8 +640,6 @@ namespace Elerium::HUD
 			}
 		}
 		const ImU32 col = IM_COL32(255, 255, 255, static_cast<int>(255 * a_alpha));
-		const float sw = static_cast<float>(spr->width), sh = static_cast<float>(spr->height);
-		const float thin = std::min(sw, sh) / std::max(sw, sh);
 		if (thin < 0.40f) {
 			// corner to corner it is longer by up to 1.4; the upper (right) end goes to the upper right
 			const float side = std::min(bw, bh), length = side * 1.41421f / (1.0f + thin);
