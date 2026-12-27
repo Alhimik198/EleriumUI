@@ -81,6 +81,11 @@ namespace Elerium::HUD
 			RE::FormID       a_formId = 0,
 			std::string_view a_pluginName = {});
 
+		// A 3D icon in a HUD square: long things lie across it, a faint light behind lifts dark steel off a dark
+		// plate, one that has just been made fades in. False: there is none, draw the picture. An icon on its way
+		// leaves the square empty for a few seconds at most.
+		bool DrawSprite(ImDrawList* a_dl, const std::string& a_key, ImVec2 a_min, ImVec2 a_max, float a_alpha, bool a_lightPlate);
+
 		void ResetCache();
 
 	private:

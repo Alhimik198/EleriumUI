@@ -60,6 +60,7 @@ namespace Elerium::HUD
 		std::unordered_map<std::string, int>   zone_;
 		std::unordered_map<std::string, Pad>   pads_;  // as seen so far
 		std::array<float, 9>                   want_{}, now_{};
+		std::unordered_map<std::string, ImVec2> cut_;  // left and right on the screen: where a feed ends beside others
 
 		// the widget being drawn
 		ImDrawList*            dl_{ nullptr };

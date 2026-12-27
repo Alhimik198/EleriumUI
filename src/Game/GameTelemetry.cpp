@@ -1,4 +1,6 @@
 #include "Utils/CameraHeading.h"
+#include "Core/Config.h"
+#include "HUD/ItemCapture.h"
 #include "Game/GameTelemetry.h"
 #include "Game/SurvivalNeeds.h"
 #include "Game/TrueHudBridge.h"
@@ -97,6 +99,17 @@ namespace Elerium::Game
 				a_out.pluginName = std::string(f->GetFilename());
 			}
 		}
+
+		// the picture the inventory and the magic page have of it, made now if it was never seen there
+		void WantSprite(RE::TESForm* a_form, EquippedSlotInfo& a_out)
+		{
+			if (!a_form || !Core::ConfigManager::GetSingleton()->IsInventory3DIconsFast()) return;
+			RE::TESBoundObject* art = nullptr;
+			if (const auto* sp = a_form->As<RE::SpellItem>()) art = sp->menuDispObject;
+			else if (const auto* sh = a_form->As<RE::TESShout>()) art = sh->menuDispObject;
+			else art = a_form->As<RE::TESBoundObject>();
+			a_out.sprite = HUD::ItemCapture::GetSingleton()->Want(art);
+		}
 	}
 
 	GameTelemetry* GameTelemetry::GetSingleton()
@@ -157,6 +170,7 @@ namespace Elerium::Game
 		                : FormUtils::GetDisplayName(obj);
 		info.icon = HUD::ClassifyFormIcon(obj);
 		PopulateFormSourceMeta(obj, info);
+		WantSprite(obj, info);
 
 		if (const auto* weap = obj->As<RE::TESObjectWEAP>(); weap) {
 			info.isWeapon = true;
@@ -222,7 +236,7 @@ namespace Elerium::Game
 		EquippedSlotInfo info;
 		if (!a_player) return info;
 
-		if (const auto* sh = a_player->GetCurrentShout(); sh) {
+		if (auto* sh = a_player->GetCurrentShout(); sh) {
 			info.valid = true;
 			info.isShout = true;
 			info.name = FormUtils::GetDisplayName(sh);
@@ -231,7 +245,8 @@ namespace Elerium::Game
 			info.cooldownRem = a_rem;
 			info.cooldownMax = std::max(1.0f, a_max);
 			PopulateFormSourceMeta(sh, info);
-		} else if (const auto* pwr = a_player->GetActorRuntimeData().selectedPower; pwr) {
+			WantSprite(sh, info);
+		} else if (auto* pwr = a_player->GetActorRuntimeData().selectedPower; pwr) {
 			info.valid = true;
 			info.isShout = true;
 			info.name = FormUtils::GetDisplayName(pwr);
@@ -240,6 +255,7 @@ namespace Elerium::Game
 			info.cooldownRem = a_rem;
 			info.cooldownMax = std::max(1.0f, a_max);
 			PopulateFormSourceMeta(pwr, info);
+			WantSprite(pwr, info);
 		}
 		return info;
 	}
@@ -259,6 +275,7 @@ namespace Elerium::Game
 		info.damage = ammo->GetRuntimeData().data.damage;
 		info.ammoCount = std::max(0, a_player->GetItemCount(ammo));
 		PopulateFormSourceMeta(ammo, info);
+		WantSprite(ammo, info);
 		return info;
 	}
 

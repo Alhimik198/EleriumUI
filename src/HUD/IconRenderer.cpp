@@ -593,6 +593,67 @@ namespace Elerium::HUD
 		return found;
 	}
 
+	bool IconRenderer::DrawSprite(ImDrawList* a_dl, const std::string& a_key, ImVec2 a_min, ImVec2 a_max, float a_alpha, bool a_lightPlate)
+	{
+		if (a_key.empty()) return false;
+		struct Wait
+		{
+			std::uint64_t since{ 0 }, came{ 0 };
+		};
+		static std::unordered_map<std::string, Wait> s_wait;  // the drawing thread's
+		bool                coming = false;
+		const auto*         spr = ItemCapture::GetSingleton()->Find(a_key, coming);
+		const std::uint64_t now = ::GetTickCount64();
+		if (!spr || !spr->srv || spr->width <= 0 || spr->height <= 0) {
+			if (!coming) return false;
+			if (s_wait.size() > 256) s_wait.clear();
+			auto& w = s_wait.try_emplace(a_key, Wait{ now, 0 }).first->second;
+			w.came = 0;
+			return now - w.since < 4000;
+		}
+		if (const auto it = s_wait.find(a_key); it != s_wait.end()) {
+			if (!it->second.came) it->second.came = now;
+			const float t = static_cast<float>(now - it->second.came) / 250.0f;
+			if (t >= 1.0f) s_wait.erase(it);
+			else a_alpha *= t;
+		}
+		const ImVec2 c((a_min.x + a_max.x) * 0.5f, (a_min.y + a_max.y) * 0.5f);
+		const float  bw = a_max.x - a_min.x, bh = a_max.y - a_min.y;
+		if (!a_lightPlate) {
+			constexpr int kSides = 24;
+			const float   r = std::min(bw, bh) * 0.5f;
+			const ImVec2  uv = ImGui::GetFontTexUvWhitePixel();
+			const ImU32   mid = IM_COL32(214, 222, 232, static_cast<int>(58 * a_alpha)), none = IM_COL32(214, 222, 232, 0);
+			a_dl->PrimReserve(kSides * 3, kSides + 1);
+			const auto first = static_cast<ImDrawIdx>(a_dl->_VtxCurrentIdx);
+			a_dl->PrimWriteVtx(c, uv, mid);
+			for (int i = 0; i < kSides; ++i) {
+				const float ang = static_cast<float>(i) * 6.2831853f / kSides;
+				a_dl->PrimWriteVtx(ImVec2(c.x + std::cos(ang) * r, c.y + std::sin(ang) * r), uv, none);
+			}
+			for (int i = 0; i < kSides; ++i) {
+				a_dl->PrimWriteIdx(first);
+				a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(first + 1 + i));
+				a_dl->PrimWriteIdx(static_cast<ImDrawIdx>(first + 1 + (i + 1) % kSides));
+			}
+		}
+		const ImU32 col = IM_COL32(255, 255, 255, static_cast<int>(255 * a_alpha));
+		const float sw = static_cast<float>(spr->width), sh = static_cast<float>(spr->height);
+		const float thin = std::min(sw, sh) / std::max(sw, sh);
+		if (thin < 0.40f) {
+			// corner to corner it is longer by up to 1.4; the upper (right) end goes to the upper right
+			const float side = std::min(bw, bh), length = side * 1.41421f / (1.0f + thin);
+			const float s = length / std::max(sw, sh), hx = sw * s * 0.5f, hy = sh * s * 0.5f;
+			const float r = 0.70711f, sn = sh > sw ? r : -r;
+			const auto  at = [&](float x, float y) { return ImVec2(c.x + x * r - y * sn, c.y + x * sn + y * r); };
+			a_dl->AddImageQuad(spr->texId, at(-hx, -hy), at(hx, -hy), at(hx, hy), at(-hx, hy), spr->uv0, ImVec2(spr->uv1.x, spr->uv0.y), spr->uv1, ImVec2(spr->uv0.x, spr->uv1.y), col);
+			return true;
+		}
+		const float s = std::min(bw / sw, bh / sh), hx = sw * s * 0.5f, hy = sh * s * 0.5f;
+		a_dl->AddImage(spr->texId, ImVec2(c.x - hx, c.y - hy), ImVec2(c.x + hx, c.y + hy), spr->uv0, spr->uv1, col);
+		return true;
+	}
+
 	void IconRenderer::DrawIcon(
 		ImDrawList*      a_dl,
 		IconId           a_id,

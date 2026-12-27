@@ -21,6 +21,11 @@
 
 #include <deque>
 
+namespace Elerium::UI
+{
+	struct BenchAccess;
+}
+
 namespace Elerium::HUD
 {
 	struct ItemSprite
@@ -52,6 +57,11 @@ namespace Elerium::HUD
 		// the menu is open).
 		const ItemSprite* GetSprite(RE::TESBoundObject* a_obj, bool a_queue);
 		// HUD path: lookup by plugin + local FormID (what the equipment telemetry carries).
+		// What the HUD shows (hands, arrows, quick slots). Want: the game's thread; the icon is asked for before all
+		// others when it is not there; returns its key, empty when there can be none. Find: any time by that key;
+		// a_coming: not there yet, but on its way.
+		std::string       Want(RE::TESBoundObject* a_obj);
+		const ItemSprite* Find(const std::string& a_key, bool& a_coming);
 		const ItemSprite* GetSpriteByKey(std::string_view a_plugin, RE::FormID a_localId);
 		void              Prioritize(RE::TESBoundObject* a_obj);  // move to the front of the queue
 		// Background queue (HUD::IconPrewarm): taken only while the icon queue is empty, no live preview
@@ -85,6 +95,7 @@ namespace Elerium::HUD
 		void        SetBrightness(float a_target) noexcept { brightness_ = std::clamp(a_target, 0.0f, 0.8f); }
 
 	private:
+		friend struct UI::BenchAccess;  // tools/bench
 		ItemCapture() = default;
 
 		struct Job

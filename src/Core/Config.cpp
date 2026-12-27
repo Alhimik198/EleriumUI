@@ -355,7 +355,7 @@ namespace Elerium::Core
 		std::string  line;
 
 		static constexpr std::string_view kUtf8Bom{ "\xEF\xBB\xBF", 3 };
-		bool firstLine = true;
+		bool firstLine = true, hudSize = false;
 		while (std::getline(ifs, line)) {
 			// Notepad saves UTF-8 with a BOM: the first line ("[General]") was not read as a section
 			if (std::exchange(firstLine, false) && line.starts_with(kUtf8Bom)) line.erase(0, kUtf8Bom.size());
@@ -373,7 +373,10 @@ namespace Elerium::Core
 			const auto val = FormUtils::Trim(std::string_view(trimmed).substr(eq + 1));
 
 			Assign(loaded, section, key, val);
+			hudSize |= section == "general" && key == "hud_scale";
 		}
+		// before there was a hud_scale the interface scale enlarged the HUD's words too: whoever had set it keeps a HUD of that size
+		if (!hudSize) loaded.hudScale = std::clamp(loaded.uiScale, 0.60f, 2.00f);
 
 		auto notes = CompareIni(text, Render(loaded));
 		for (const auto& n : notes) logger::warn("[Config] EleriumUI.ini: {}", n);

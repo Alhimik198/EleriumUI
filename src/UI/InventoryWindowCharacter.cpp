@@ -1187,7 +1187,9 @@ namespace Elerium::UI
 		const float maxW = (a_s1.x - a_s0.x - 18.0f) * 0.5f;
 		auto pill = [&](Game::LoadoutRow a_row, float a_x, bool a_right, const char* a_label) {
 			const int         act = lo->Active(a_row);
-			const std::string txt = std::format("{} {}/{}", a_label, act + 1, Game::Loadouts::Profiles(a_row));
+			std::string       txt = std::format("{} {}/{}", a_label, act + 1, Game::Loadouts::Profiles(a_row));
+			// large letters in a narrow column: the number alone, the tip says of what
+			if (ImGui::CalcTextSize(txt.c_str()).x * 0.6f > maxW - 2 * h - 6.0f) txt = std::format("{}/{}", act + 1, Game::Loadouts::Profiles(a_row));
 			const float       tw = ImGui::CalcTextSize(txt.c_str()).x;
 			const float       w = std::min(maxW, tw + 2 * h + 18.0f);
 			const float       x = a_right ? a_x - w : a_x;

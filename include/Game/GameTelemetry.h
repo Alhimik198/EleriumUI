@@ -25,6 +25,7 @@ namespace Elerium::Game
 		RE::FormID   localFormId{ 0 };
 		std::string  pluginName;
 		HUD::IconId  icon{ HUD::IconId::None };
+		std::string  sprite;  // the 3D icon's key (HUD::ItemCapture::Want); empty: there can be none
 		std::string  categoryTag;
 
 		bool         isWeapon{ false };

@@ -246,6 +246,23 @@ namespace Elerium::HUD
 			}
 		}
 
+		bool LightPlate(const HudWidgetConfig& a_w)
+		{
+			const auto& c = a_w.style.bgColor;
+			return c.w > 0.3f && 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z > 0.45f;
+		}
+
+		// what is in a hand, on the voice, in the quiver
+		void DrawSlotIcon(ImDrawList* a_dl, const HudWidgetConfig& a_w, const Game::EquippedSlotInfo& a_s, ImVec2 a_min, ImVec2 a_max, ImU32 a_tint, float a_alpha, bool a_light)
+		{
+			const auto& o = a_w.itemOpts;
+			if (o.use3DIcons && o.customIconPath.empty() && Core::ConfigManager::GetSingleton()->IsInventory3DIconsFast() &&
+				IconRenderer::GetSingleton()->DrawSprite(a_dl, a_s.sprite, a_min, a_max, a_alpha, a_light)) {
+				return;
+			}
+			IconRenderer::GetSingleton()->DrawIcon(a_dl, a_s.icon, a_min, a_max, a_tint, a_alpha, o.customIconPath, a_s.localFormId, a_s.pluginName);
+		}
+
 		void DrawEquipSlotTile(
 			ImDrawList*                   a_dl,
 			const HudWidgetConfig&        a_w,
@@ -283,9 +300,7 @@ namespace Elerium::HUD
 				const float side = std::min(w - pad * 2.0f, h - pad * 2.0f);
 				const ImVec2 iMin(a_min.x + (w - side) * 0.5f, a_min.y + (h - side) * 0.5f);
 				if (a_slot.valid) {
-					IconRenderer::GetSingleton()->DrawIcon(
-						a_dl, a_slot.icon, iMin, ImVec2(iMin.x + side, iMin.y + side),
-						tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+					DrawSlotIcon(a_dl, a_w, a_slot, iMin, ImVec2(iMin.x + side, iMin.y + side), tintCol, a_alpha, LightPlate(a_w));
 				}
 				if (a_slot.isAmmo && a_w.itemOpts.showAmmoCount && a_slot.valid) {
 					char cBuf[24];
@@ -305,9 +320,7 @@ namespace Elerium::HUD
 				const float icoSz = std::min({ a_w.itemOpts.iconSize * a_w.scale, w - 8.0f, h * 0.52f });
 				const ImVec2 iMin(a_min.x + (w - icoSz) * 0.5f, a_min.y + 5.0f);
 				if (a_slot.valid) {
-					IconRenderer::GetSingleton()->DrawIcon(
-						a_dl, a_slot.icon, iMin, ImVec2(iMin.x + icoSz, iMin.y + icoSz),
-						tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+					DrawSlotIcon(a_dl, a_w, a_slot, iMin, ImVec2(iMin.x + icoSz, iMin.y + icoSz), tintCol, a_alpha, LightPlate(a_w));
 				}
 				const char* nm = a_slot.valid ? a_slot.name.c_str() : "-";
 				const ImVec2 nsz = font->CalcTextSizeA(fontSize * 0.9f, FLT_MAX, 0.0f, nm);
@@ -327,10 +340,7 @@ namespace Elerium::HUD
 			float textX = a_min.x + 8.0f;
 			if (showIcon && a_slot.valid) {
 				const float iy = a_min.y + (h - icoSz) * 0.5f;
-				IconRenderer::GetSingleton()->DrawIcon(
-					a_dl, a_slot.icon,
-					ImVec2(a_min.x + 6.0f, iy), ImVec2(a_min.x + 6.0f + icoSz, iy + icoSz),
-					tintCol, a_alpha, a_w.itemOpts.customIconPath, a_slot.localFormId, a_slot.pluginName);
+				DrawSlotIcon(a_dl, a_w, a_slot, ImVec2(a_min.x + 6.0f, iy), ImVec2(a_min.x + 6.0f + icoSz, iy + icoSz), tintCol, a_alpha, LightPlate(a_w));
 				textX = a_min.x + 12.0f + icoSz;
 			}
 
@@ -398,19 +408,6 @@ namespace Elerium::HUD
 			a_dl->PopClipRect();
 		}
 
-		bool Draw3DSprite(ImDrawList* a_dl, RE::TESBoundObject* a_obj, ImVec2 a_min, ImVec2 a_max, float a_alpha)
-		{
-			if (!a_obj) return false;
-			const auto* spr = ItemCapture::GetSingleton()->GetSprite(a_obj, true);
-			if (!spr || !spr->srv || spr->width <= 0 || spr->height <= 0) return false;
-			const float bw = a_max.x - a_min.x, bh = a_max.y - a_min.y;
-			const float s = std::min(bw / static_cast<float>(spr->width), bh / static_cast<float>(spr->height));
-			const float w = spr->width * s, h = spr->height * s;
-			const ImVec2 p0(a_min.x + (bw - w) * 0.5f, a_min.y + (bh - h) * 0.5f);
-			a_dl->AddImage(spr->texId, p0, ImVec2(p0.x + w, p0.y + h), spr->uv0, spr->uv1, IM_COL32(255, 255, 255, static_cast<int>(255 * a_alpha)));
-			return true;
-		}
-
 		void DrawEquipSquares(ImDrawList* a_dl, const HudWidgetConfig& a_w, ImVec2 a_min, float a_alpha,
 			const Game::EquippedSlotInfo& a_l, const Game::EquippedSlotInfo& a_r, const Game::EquippedSlotInfo& a_v, const Game::EquippedSlotInfo& a_a)
 		{
@@ -432,14 +429,12 @@ namespace Elerium::HUD
 				const ImVec2 p1(p0.x + side, p0.y + side);
 				SquareFrame(a_dl, a_w, p0, p1, a_alpha, false);
 				if (i == 0 && twoHanded) {
-					IconRenderer::GetSingleton()->DrawIcon(a_dl, s.icon, ImVec2(p0.x + side * 0.1f, p0.y + side * 0.1f), ImVec2(p1.x - side * 0.1f, p1.y - side * 0.1f),
-						ColWithAlpha(DefaultIconTint(s.icon), a_alpha * 0.25f), a_alpha * 0.25f, o.customIconPath, s.localFormId, s.pluginName);
+					DrawSlotIcon(a_dl, a_w, s, ImVec2(p0.x + side * 0.1f, p0.y + side * 0.1f), ImVec2(p1.x - side * 0.1f, p1.y - side * 0.1f), ColWithAlpha(DefaultIconTint(s.icon), a_alpha * 0.25f), a_alpha * 0.25f, LightPlate(a_w));
 					if (o.showKeys && list[i].tag[0]) SquareBadge(a_dl, font, fs, ImVec2(p0.x + 2.0f, p1.y - 2.0f), false, false, list[i].tag, a_alpha);
 					continue;
 				}
 				if (s.valid) {
-					IconRenderer::GetSingleton()->DrawIcon(a_dl, s.icon, ImVec2(p0.x + side * 0.1f, p0.y + side * 0.1f), ImVec2(p1.x - side * 0.1f, p1.y - side * 0.1f),
-						ColWithAlpha(DefaultIconTint(s.icon), a_alpha), a_alpha, o.customIconPath, s.localFormId, s.pluginName);
+					DrawSlotIcon(a_dl, a_w, s, ImVec2(p0.x + side * 0.1f, p0.y + side * 0.1f), ImVec2(p1.x - side * 0.1f, p1.y - side * 0.1f), ColWithAlpha(DefaultIconTint(s.icon), a_alpha), a_alpha, LightPlate(a_w));
 				}
 				// a shout recharging: the square darkens from the top, seconds in the middle
 				if (s.isShout && s.cooldownRem > 0.05f) {
@@ -496,7 +491,7 @@ namespace Elerium::HUD
 				if (v.id) {
 					const float  fade = v.missing ? 0.35f : 1.0f;
 					const ImVec2 i0(p0.x + side * 0.07f, p0.y + side * 0.07f), i1(p1.x - side * 0.07f, p1.y - side * 0.07f);
-					if (!(o.use3DIcons && cfg.inventory3DIcons && Draw3DSprite(a_dl, v.art, i0, i1, a_alpha * fade))) {
+					if (!(o.use3DIcons && cfg.inventory3DIcons && IconRenderer::GetSingleton()->DrawSprite(a_dl, v.sprite, i0, i1, a_alpha * fade, LightPlate(a_w)))) {
 						const float pad = side * 0.12f;
 						IconRenderer::GetSingleton()->DrawIcon(a_dl, v.icon, ImVec2(p0.x + pad, p0.y + pad), ImVec2(p1.x - pad, p1.y - pad),
 							ColWithAlpha(DefaultIconTint(v.icon), a_alpha * fade), a_alpha * fade);
@@ -589,8 +584,7 @@ namespace Elerium::HUD
 				const float  half = R * 0.52f;
 				const bool   cooling = e.isShout && e.cooldownRem > 0.05f;
 				const float  ia = cooling ? 0.4f : 1.0f;
-				IconRenderer::GetSingleton()->DrawIcon(a_dl, e.icon, ImVec2(c.x - half, c.y - half), ImVec2(c.x + half, c.y + half),
-					ColWithAlpha(DefaultIconTint(e.icon), a_alpha * ia), a_alpha * ia, a_w.itemOpts.customIconPath, e.localFormId, e.pluginName);
+				DrawSlotIcon(a_dl, a_w, e, ImVec2(c.x - half, c.y - half), ImVec2(c.x + half, c.y + half), ColWithAlpha(DefaultIconTint(e.icon), a_alpha * ia), a_alpha * ia, false);
 
 				// the enchantment's charge: along the two lower edges, left tip to right tip
 				if (e.isWeapon && e.isEnchanted && a_w.itemOpts.showChargeBar && e.chargeMax > 0.0f) {

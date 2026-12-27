@@ -912,6 +912,34 @@ namespace Elerium::HUD
 		return nullptr;
 	}
 
+	std::string ItemCapture::Want(RE::TESBoundObject* a_obj)
+	{
+		std::scoped_lock lk(mtx_);
+		if (!a_obj || !CanCapture(a_obj)) return {};
+		std::string key = MakeKey(a_obj);
+		if (key.empty()) key = std::format("runtime_{:08X}", a_obj->GetFormID());
+		if (native_ && indexSeen_ && Wanted(key)) {
+			if (queued_.insert(a_obj).second) {
+				queue_.push_front(a_obj);
+			} else if (const auto it = std::ranges::find(queue_, a_obj); it != queue_.end() && it != queue_.begin()) {
+				queue_.erase(it);
+				queue_.push_front(a_obj);
+			}
+		}
+		return key;
+	}
+
+	const ItemSprite* ItemCapture::Find(const std::string& a_key, bool& a_coming)
+	{
+		std::scoped_lock lk(mtx_);
+		a_coming = false;
+		if (a_key.empty()) return nullptr;
+		if (const auto* s = Lookup(a_key)) return s;
+		// the engine's way makes icons in the inventory only: what is not on the disk is not coming
+		a_coming = reading_.contains(a_key) || making_.contains(a_key) || (native_ && !failed_.contains(a_key) && !CrashGuard::s_skip.contains(a_key));
+		return nullptr;
+	}
+
 	const ItemSprite* ItemCapture::GetSpriteByKey(std::string_view a_plugin, RE::FormID a_localId)
 	{
 		std::scoped_lock lk(mtx_);

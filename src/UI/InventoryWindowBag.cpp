@@ -977,7 +977,9 @@ namespace Elerium::UI
 				ImGui::SetKeyboardFocusHere();
 				focusSearch_ = false;
 			}
-			ImGui::InputTextWithHint("##invsearch", Tr("Search...  (Ctrl+F)", "Поиск...  (Ctrl+F)"), &search_);
+			const char* hint = Tr("Search...  (Ctrl+F)", "Поиск...  (Ctrl+F)");
+			if (ImGui::CalcTextSize(hint).x > searchW - ImGui::GetStyle().FramePadding.x * 2.0f) hint = Tr("Search...", "Поиск...");
+			ImGui::InputTextWithHint("##invsearch", hint, &search_);
 			if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
 				ImGui::SetTooltip("%s", Tr("Searches names and effects", "Ищет по названию и эффектам"));
 			}

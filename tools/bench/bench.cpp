@@ -5,6 +5,7 @@
 #include "API/SpfCommands.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
+#include "HUD/ItemCapture.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/HudCanvasRenderer.h"
 #include "HUD/TextureManager.h"
@@ -39,6 +40,19 @@ namespace Elerium::UI
 {
 	struct BenchAccess
 	{
+		// a made-up 3D icon: a dark blade of w x h, its upper (right) end red
+		static void Sprite(ID3D11Device* a_dev, const std::string& a_key, int a_w, int a_h)
+		{
+			std::vector<std::uint8_t> px(static_cast<std::size_t>(a_w * a_h) * 4);
+			for (int y = 0; y < a_h; ++y) for (int x = 0; x < a_w; ++x) {
+				auto* p = &px[static_cast<std::size_t>(y * a_w + x) * 4]; const bool end = a_h >= a_w ? y < a_h / 6 : x > a_w * 5 / 6;
+				p[0] = end ? 170 : 52; p[1] = end ? 40 : 54; p[2] = end ? 30 : 60; p[3] = 255;
+			}
+			auto* c = HUD::ItemCapture::GetSingleton(); std::scoped_lock lk(c->mtx_); HUD::ItemCapture::Entry e;  // the atlas asks the game for its device: a texture of our own
+			D3D11_TEXTURE2D_DESC d{ (UINT)a_w, (UINT)a_h, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0 }; const D3D11_SUBRESOURCE_DATA init{ px.data(), (UINT)a_w * 4, 0 };
+			ID3D11Texture2D* tex{}; if (FAILED(a_dev->CreateTexture2D(&d, &init, &tex)) || FAILED(a_dev->CreateShaderResourceView(tex, nullptr, &e.sprite.srv))) return;
+			e.sprite.texId = (ImTextureID)e.sprite.srv; e.sprite.width = a_w; e.sprite.height = a_h; c->icons_.insert_or_assign(a_key, e);
+		}
 		// the character's column, the sets' switchers and the bag's footer, as the window draws them
 		static void Character(float a_w)
 		{
@@ -128,7 +142,7 @@ int main(int argc, char** argv)
 	HUD::TextureManager::GetSingleton()->SetIconPack(cfg.iconPack); eng->EnsureBuiltInPresetsExist(); eng->LoadActivePresetFromConfig();
 	std::string m; eng->LoadPreset(argc > 3 ? argv[3] : "BrassAutomaton", m); std::cout << "preset: " << m << "\n";
 	eng->SetPreviewMode(true);
-	float sky = 0.0f;
+	float sky = 0.0f; std::optional<Game::HudTelemetrySnapshot> hands;
 	auto frame = [&]() {
 		// WARP draws behind us: beside a running game hundreds of frames would pile up, and a shot wait for all of them
 		static ID3D11Query* done = nullptr;
@@ -139,7 +153,7 @@ int main(int argc, char** argv)
 		UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
 		UI::EditorWindow::GetSingleton()->Render();
 		const bool drag = !UI::EditorWindow::GetSingleton()->ShouldSuppressCanvasDrag();
-		HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1 / 60.f, true, drag);
+		HUD::HudCanvasRenderer::GetSingleton()->Render(hands ? *hands : Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1 / 60.f, true, drag);
 		UI::OverlayRenderer::GetSingleton()->ReadPointer(); ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
 	};
 	auto feed = [&]() { Game::CombatTracker::GetSingleton()->UpdateOnMainThread(0.0f, eng->GetPublished()->preset.worldHud, 0, true, false, false, false, false); };
@@ -187,7 +201,7 @@ int main(int argc, char** argv)
 				ImVec2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f);
 				for (int f = 0; f < 3; ++f) {
 					UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; UI::OverlayRenderer::GetSingleton()->DrivePointer(io, true, false); ImGui::NewFrame();
-					HUD::HudCanvasRenderer::GetSingleton()->Render(Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1.0f, true, false);
+					HUD::HudCanvasRenderer::GetSingleton()->Render(hands ? *hands : Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(), io.DisplaySize, 1.0f, true, false);
 					auto* dl = ImGui::GetBackgroundDrawList();
 					if (f == 2) for (const auto& c : dl->CmdBuffer) for (unsigned i = 0; i + 2 < c.ElemCount; i += 3) {
 						// a triangle as far as its clip rectangle lets it be seen
@@ -270,6 +284,10 @@ int main(int argc, char** argv)
 			}
 			ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
 			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0); ImGui::GetStyle().FontSizeBase = 17.5f;
+		}
+		else if (op == "hands") {  // things in the hands with made-up 3D icons: a sword, a shield, a staff on its side
+			hands = Game::GameTelemetry::GetSingleton()->GetLatestSnapshot(); const auto put = [&](Game::EquippedSlotInfo& s, const char* k, int w, int h) { UI::BenchAccess::Sprite(dev, k, w, h); s.valid = true; s.name = k; s.sprite = k; s.icon = HUD::IconId::Sword; };
+			put(hands->rightHand, "sword", 24, 128); put(hands->leftHand, "shield", 110, 128); put(hands->shoutSlot, "staff", 128, 16); put(hands->ammoSlot, "coming", 20, 128); hands->ammoSlot.isAmmo = true;
 		}
 		else if (op == "gamesize") { int v; ss >> v; HUD::HudCanvasRenderer::GetSingleton()->ViewAtGameSize(v != 0); }
 		else if (op == "sizes") {

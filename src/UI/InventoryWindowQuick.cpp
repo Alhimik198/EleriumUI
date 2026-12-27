@@ -37,8 +37,9 @@ namespace Elerium::UI
 		const auto  cfg = Core::ConfigManager::GetSingleton()->Get();
 		constexpr int N = Game::QuickSlots::kCount;
 		const float h = a_max.y - a_min.y;
+		const float cap = std::max(14.0f, std::ceil(ImGui::GetFontSize() * 0.78f));  // the caption over them
 		float       want = quickCellCfg_ > 0.0f ? quickCellCfg_ : std::round(64.0f * std::clamp(MS().quickCell, 0.6f, 1.6f));
-		const float most = std::clamp(std::floor(h - 14.0f), 36.0f, 140.0f);  // the row under the character is the limit
+		const float most = std::clamp(std::floor(h - cap), 36.0f, 140.0f);  // the row under the character is the limit
 		want = std::min(want, most);
 		if (const int r = ImGui::IsMouseHoveringRect(a_min, a_max) ? GridWheel(want, 4.0f, 36.0f, most) : 0) {
 			auto* lays = InventoryLayouts::GetSingleton();
@@ -48,7 +49,7 @@ namespace Elerium::UI
 			QueueCellSave();
 			if (r == 2) want = std::min(most, quickCellCfg_ > 0.0f ? quickCellCfg_ : std::round(64.0f * std::clamp(MS().quickCell, 0.6f, 1.6f)));
 		}
-		const float side = std::floor(std::min(h - 14.0f, want));  // a caption row above
+		const float side = std::floor(std::min(h - cap, want));  // a caption row above
 		const float gap = 4.0f;
 		const float arrow = 16.0f;
 		const float y0 = a_max.y - side;

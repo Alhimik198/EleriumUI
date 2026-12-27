@@ -13,7 +13,8 @@ namespace Elerium::HUD
 
 		struct Box
 		{
-			ImVec4 r{};  // x0, y0, x1, y1 as at 100 %
+			ImVec4 r{};  // x0, y0, x1, y1 as at 100 %, with the words beside it
+			ImVec4 own{};  // without them
 			int    group{ 0 }, zone{ 0 };
 			const HudWidgetConfig* w{ nullptr };
 		};
@@ -41,6 +42,7 @@ namespace Elerium::HUD
 	namespace
 	{
 		constexpr float kWide = 520.0f;
+		constexpr float kNarrow = 270.0f;  // a feed is not made narrower, as at 100 %
 
 		WidgetRect Narrowed(const HudWidgetConfig& a_w, const WidgetRect& a_box, int a_zone, float a_k)
 		{
@@ -58,7 +60,14 @@ namespace Elerium::HUD
 	WidgetRect HudScale::Local(const HudWidgetConfig& a_w, const WidgetRect& a_box) const
 	{
 		const auto it = on_ ? zone_.find(a_w.id) : zone_.end();
-		return it == zone_.end() ? a_box : Narrowed(a_w, a_box, it->second, now_[static_cast<std::size_t>(it->second)]);
+		if (it == zone_.end()) return a_box;
+		const Place pl = Of(a_w.id);
+		auto        r = Narrowed(a_w, a_box, it->second, pl.k);
+		if (const auto c = cut_.find(a_w.id); c != cut_.end()) {
+			r.min.x = std::max(r.min.x, pl.pivot.x + (c->second.x - pl.pivot.x) / pl.k);
+			r.max.x = std::min(r.max.x, pl.pivot.x + (c->second.y - pl.pivot.x) / pl.k);
+		}
+		return r;
 	}
 
 	HudScale::Place HudScale::Of(const std::string& a_id) const
@@ -73,6 +82,7 @@ namespace Elerium::HUD
 		on_ = std::abs(a_scale - 1.0f) > 0.004f;
 		if (!on_) {
 			zone_.clear();
+			cut_.clear();
 			revision_ = 0;
 			return;
 		}
@@ -107,7 +117,7 @@ namespace Elerium::HUD
 			const auto r = ComputeWidgetRect(w, a_screen, p.safeZoneMarginX, p.safeZoneMarginY);
 			Box        b;
 			b.w = &w;
-			b.r = { r.min.x, r.min.y, r.max.x, r.max.y };
+			b.r = b.own = { r.min.x, r.min.y, r.max.x, r.max.y };
 			if (!Grows(w.kind)) {
 				Pad est = pads_[w.id];
 				// words beside a bar, before they were ever seen
@@ -139,6 +149,7 @@ namespace Elerium::HUD
 			}
 		}
 		zone_.clear();
+		cut_.clear();
 		for (auto& a : boxes) {
 			ImVec4 all = a.r;
 			for (const auto& b : boxes) {
@@ -162,6 +173,27 @@ namespace Elerium::HUD
 		};
 		// All parts grow together, step by step: neighbours that keep their distance as they are would be stopped at
 		// once if one went first. Two that meet stay at the last step that had room; the rest goes on.
+		// A feed has no width of its own that matters: it gives way to what grows at its sides (a bar's words too, which
+		// it may have covered), and only when hardly any is left of it do both stop.
+		const auto elastic = [](const Box& b) { return Grows(b.w->kind); };
+		const auto cut = [&](const Box& a, const std::array<float, 9>& ks, bool& a_ok) {
+			const float k = ks[static_cast<std::size_t>(a.zone)];
+			auto        r = at(a, k);
+			ImVec2      ends(-kFar, kFar);
+			if (!elastic(a)) return std::pair{ r, ends };
+			ends = { std::min(1.0f, a.r.x), std::max(a_screen.x - 1.0f, a.r.z) };
+			for (const auto& b : boxes) {
+				if (b.zone == a.zone || elastic(b)) continue;
+				const auto o = at(b, ks[static_cast<std::size_t>(b.zone)]);
+				if (o.y >= r.w + kGap || o.w + kGap <= r.y) continue;
+				if (b.own.z <= a.own.x + 1.0f) ends.x = std::max(ends.x, o.z + kGap);
+				else if (b.own.x >= a.own.z - 1.0f) ends.y = std::min(ends.y, o.x - kGap);
+			}
+			r.x = std::max(r.x, ends.x);
+			r.z = std::min(r.z, ends.y);
+			a_ok = r.z - r.x >= std::min(kNarrow, a.r.z - a.r.x) * k - 0.5f;
+			return std::pair{ r, ends };
+		};
 		std::array<bool, 9> stopped{};
 		constexpr float     kStep = 0.02f;
 		while (std::ranges::any_of(stopped, [](bool s) { return !s; })) {
@@ -173,7 +205,17 @@ namespace Elerium::HUD
 				for (std::size_t n = 0; n < boxes.size(); ++n) {
 					const auto& a = boxes[n];
 					const auto  za = static_cast<std::size_t>(a.zone);
-					const auto  r = at(a, next[za]);
+					bool        room = true;
+					const auto  r = cut(a, next, room).first;
+					if (!room) {
+						// whoever pressed it and the feed itself
+						stop[za] = true;
+						for (const auto& b : boxes) {
+							if (b.zone == a.zone || elastic(b)) continue;
+							const auto o = at(b, next[static_cast<std::size_t>(b.zone)]);
+							if (o.y < r.w + kGap && o.w + kGap > r.y) stop[static_cast<std::size_t>(b.zone)] = true;
+						}
+					}
 					// not over the edge, or not further than it was
 					if (r.x < std::min(1.0f, a.r.x) || r.y < std::min(1.0f, a.r.y) || r.z > std::max(a_screen.x - 1.0f, a.r.z) || r.w > std::max(a_screen.y - 1.0f, a.r.w)) stop[za] = true;
 					for (std::size_t m = n + 1; m < boxes.size(); ++m) {
@@ -181,7 +223,8 @@ namespace Elerium::HUD
 						const auto  zb = static_cast<std::size_t>(b.zone);
 						if (za == zb) continue;
 						const float keep = std::min(kGap, Gap(a.r, b.r));  // what lay on each other before is left at that
-						if (keep < 0.0f || Gap(r, at(b, next[zb])) >= keep - 0.01f) continue;
+						bool        any = true;
+						if (keep < 0.0f || Gap(r, cut(b, next, any).first) >= keep - 0.01f) continue;
 						stop[za] = stop[zb] = true;
 					}
 				}
@@ -192,6 +235,10 @@ namespace Elerium::HUD
 			}
 			want_ = next;
 			for (std::size_t i = 0; i < 9; ++i) stopped[i] |= want_[i] >= a_scale - 0.001f;
+		}
+		for (const auto& b : boxes) {
+			bool room = true;
+			if (elastic(b)) cut_[b.w->id] = cut(b, want_, room).second;
 		}
 	}
 

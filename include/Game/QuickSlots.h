@@ -16,6 +16,7 @@ namespace Elerium::Game
 		RE::FormID          id{ 0 };
 		std::string         name;
 		RE::TESBoundObject* art{ nullptr };  // what a 3D icon is made from (the item, a spell's hand art)
+		std::string         sprite;          // the 3D icon's key (HUD::ItemCapture::Want)
 		HUD::IconId         icon{ HUD::IconId::None };
 		std::int32_t        count{ -1 };     // -1: not counted (magic)
 		bool                magic{ false };

@@ -1,4 +1,5 @@
 #include "Game/QuickSlots.h"
+#include "HUD/ItemCapture.h"
 #include "API/EleriumApiServer.h"
 #include "Core/MainTask.h"
 #include <RE/S/SendHUDMessage.h>
@@ -138,6 +139,7 @@ namespace Elerium::Game
 		                                  : p->GetInventoryCounts([&](RE::TESBoundObject& a_o) { return items.contains(a_o.GetFormID()); });
 		const auto& rt = p->GetActorRuntimeData();
 
+		const bool icons = Core::ConfigManager::GetSingleton()->IsInventory3DIconsFast();
 		std::array<QuickView, kCount> out{};
 		for (int i = 0; i < kCount; ++i) {
 			const RE::FormID id = ids[static_cast<std::size_t>(i)];
@@ -161,10 +163,12 @@ namespace Elerium::Game
 					v.art = sh->menuDispObject;
 					v.equipped = rt.selectedPower == sh;
 				}
+				if (icons) v.sprite = HUD::ItemCapture::GetSingleton()->Want(v.art);
 				continue;
 			}
 			auto* bound = f->As<RE::TESBoundObject>();
 			v.art = bound;
+			if (icons) v.sprite = HUD::ItemCapture::GetSingleton()->Want(bound);
 			v.count = 0;
 			for (const auto& [obj, n] : counts) {
 				if (obj == bound) v.count = std::max(0, n);
