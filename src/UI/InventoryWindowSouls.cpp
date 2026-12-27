@@ -212,12 +212,12 @@ namespace Elerium::UI
 				"Отпустить все призванные души? Союзники, вызванные из камней душ, тоже уйдут, и уйдут навсегда. Экспонаты, закреплённые в Зале душ, останутся."));
 			ImGui::PopTextWrapPos();
 			ImGui::Spacing();
-			if (ImGui::Button(Tr("Dismiss all", "Отпустить всех"), ImVec2(160, 0))) {
+			if (ImGui::Button(Tr("Dismiss all", "Отпустить всех"), ImVec2(160.0f * Big(), 0))) {
 				api->DismissAll();
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
-			if (ImGui::Button(Tr("Cancel", "Отмена"), ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+			if (ImGui::Button(Tr("Cancel", "Отмена"), ImVec2(120.0f * Big(), 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
 		ImGui::EndChild();

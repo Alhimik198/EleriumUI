@@ -51,7 +51,7 @@ namespace Elerium::UI
 		}
 		const float side = std::floor(std::min(h - cap, want));  // a caption row above
 		const float gap = 4.0f;
-		const float arrow = 16.0f;
+		const float arrow = std::floor(16.0f * Big());
 		const float y0 = a_max.y - side;
 		ImGui::PushFont(nullptr, ImGui::GetFontSize() * 0.78f);
 		dl->AddText(ImVec2(a_min.x + 2, a_min.y), Col(Theme::kMuted, 0.85f), Tr("Quick slots", "Быстрые слоты"));
@@ -63,6 +63,7 @@ namespace Elerium::UI
 		if (paged) fit = std::max(1, static_cast<int>((avail - 2 * (arrow + gap) + gap) / (side + gap)));
 		quickScroll_ = std::clamp(quickScroll_, 0, std::max(0, N - fit));
 		float x = a_min.x;
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, ImGui::GetStyle().FramePadding.y));  // the arrows are narrow: no room for it
 		if (paged) {
 			ImGui::SetCursorScreenPos(ImVec2(x, y0));
 			ImGui::BeginDisabled(quickScroll_ == 0);
@@ -70,6 +71,7 @@ namespace Elerium::UI
 			ImGui::EndDisabled();
 			x += arrow + gap;
 		}
+		ImGui::PopStyleVar();
 		// the wheel over the bar flips it too
 		if (paged && ImGui::IsMouseHoveringRect(a_min, a_max) && ImGui::GetIO().MouseWheel != 0.0f) {
 			quickScroll_ = std::clamp(quickScroll_ - static_cast<int>(ImGui::GetIO().MouseWheel), 0, std::max(0, N - fit));
@@ -175,7 +177,9 @@ namespace Elerium::UI
 		if (paged) {
 			ImGui::SetCursorScreenPos(ImVec2(a_max.x - arrow, y0));
 			ImGui::BeginDisabled(quickScroll_ + fit >= N);
+			ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, ImGui::GetStyle().FramePadding.y));
 			if (ImGui::Button("›##qnext", ImVec2(arrow, side))) quickScroll_ = std::min(N - fit, quickScroll_ + fit);
+			ImGui::PopStyleVar();
 			ImGui::EndDisabled();
 		}
 
@@ -195,7 +199,7 @@ namespace Elerium::UI
 			const std::string   lbl = waiting ? std::string(Tr("Press a key... (Esc: none)", "Нажмите клавишу... (Esc: нет)"))
 			                          : cur ? std::format("{}: {}", Tr("Key", "Клавиша"), Utils::KeyCodes::FormatKeyBadge(static_cast<int>(cur)))
 			                                : std::string(Tr("Set a key", "Назначить клавишу"));
-			if (ImGui::Button((lbl + "##qkey").c_str(), ImVec2(220, 0))) {
+			if (ImGui::Button((lbl + "##qkey").c_str(), ImVec2(220.0f * Big(), 0))) {
 				if (waiting) {
 					capturingQuickKey_ = -1;
 					HotkeyManager::GetSingleton()->ClearCaptureCallback();
@@ -217,14 +221,14 @@ namespace Elerium::UI
 					});
 				}
 			}
-			if (cur && ImGui::Button(Tr("Remove the key", "Убрать клавишу"), ImVec2(220, 0))) {
+			if (cur && ImGui::Button(Tr("Remove the key", "Убрать клавишу"), ImVec2(220.0f * Big(), 0))) {
 				Core::ConfigManager::GetSingleton()->Update([i](Core::PluginConfig& c) { c.quickKeys[static_cast<std::size_t>(i)] = 0; });
 				Core::ConfigManager::GetSingleton()->FlushIfDirty();
 				HotkeyManager::GetSingleton()->ReloadKeysFromConfig();
 			}
 			if (v.id) {
-				if (ImGui::Button(Tr("Use", "Применить"), ImVec2(220, 0))) qs->RequestUse(i);
-				if (ImGui::Button(Tr("Clear the slot", "Очистить слот"), ImVec2(220, 0))) {
+				if (ImGui::Button(Tr("Use", "Применить"), ImVec2(220.0f * Big(), 0))) qs->RequestUse(i);
+				if (ImGui::Button(Tr("Clear the slot", "Очистить слот"), ImVec2(220.0f * Big(), 0))) {
 					qs->Set(i, 0);
 					ImGui::CloseCurrentPopup();
 				}
@@ -277,8 +281,8 @@ namespace Elerium::UI
 			ImGui::SameLine(0, 18);
 			ImGui::SetNextItemWidth(std::min(260.0f, w * 0.35f));
 			ImGui::InputTextWithHint("##favsearch", Tr("Search...", "Поиск..."), &favSearch_);
-			ImGui::SameLine(w - 16 - 34 - 14);
-			bool close = ImGui::Button("✕##favclose", ImVec2(34, 0));
+			ImGui::SameLine(w - 30.0f - 34.0f * Big());
+			bool close = ImGui::Button("✕##favclose", ImVec2(34.0f * Big(), 0));
 			const std::string q = FormUtils::ToLower(FormUtils::Trim(favSearch_));
 			auto match = [&](const std::string& a_name) { return q.empty() || FormUtils::ToLower(a_name).contains(q); };
 
@@ -354,12 +358,12 @@ namespace Elerium::UI
 					ImGui::TextColored(Theme::kMuted, "%s", row == 0 ? Tr("Outfit", "Одежда") : Tr("Weapons", "Оружие"));
 					const int active = lo->Active(r);
 					for (int k = 0; k < Game::Loadouts::Profiles(r); ++k) {
-						ImGui::SameLine(row == 0 && k == 0 ? 90.0f : (k == 0 ? 90.0f : 0.0f), k == 0 ? -1.0f : 4.0f);
+						ImGui::SameLine(k == 0 ? 90.0f * Big() : 0.0f, k == 0 ? -1.0f : 4.0f);
 						const bool on = k == active;
 						const bool empty = lo->IsEmpty(r, k);
 						if (on) Theme::PushActiveButtonStyle();
 						ImGui::BeginDisabled(empty && !on);
-						if (ImGui::Button(std::format("{}##lo{}{}", k + 1, row, k).c_str(), ImVec2(34, 0)) && !on) lo->RequestSelect(r, k);
+						if (ImGui::Button(std::format("{}##lo{}{}", k + 1, row, k).c_str(), ImVec2(34.0f * Big(), 0)) && !on) lo->RequestSelect(r, k);
 						ImGui::EndDisabled();
 						if (on) Theme::PopActiveButtonStyle();
 						if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {

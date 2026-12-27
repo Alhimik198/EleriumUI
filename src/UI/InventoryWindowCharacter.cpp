@@ -1300,7 +1300,7 @@ namespace Elerium::UI
 		}
 		const bool occupied = !inCell.empty();
 		ImGui::TextColored(kGoldText, "%s", layout->DisplayName(cell).c_str());
-		ImGui::SetNextItemWidth(240);
+		ImGui::SetNextItemWidth(240.0f * Big());
 		if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
 		changed |= ImGui::InputTextWithHint(Tr("Name", "Название"), layout->DisplayName(cell).c_str(), &cell.name);
 		if (!cell.name.empty()) {
@@ -1389,7 +1389,7 @@ namespace Elerium::UI
 		const float fs = ImGui::GetFontSize();
 		const float gap = 4.0f;
 		const float cell = std::floor(std::max(24.0f, a_max.y - a_min.y - fs - 6.0f));
-		const float arrow = 18.0f;
+		const float arrow = std::floor(18.0f * Big());
 		const float rowW = a_max.x - a_min.x - (arrow + gap) * 2.0f;
 		const int   per = std::max(1, static_cast<int>((rowW + gap) / (cell + gap)));
 		const int   pages = std::max(1, (static_cast<int>(extra.size()) + per - 1) / per);
@@ -1402,7 +1402,7 @@ namespace Elerium::UI
 
 		ImGui::SetCursorScreenPos(ImVec2(a_min.x, y + (cell - 24.0f) * 0.5f));
 		ImGui::BeginDisabled(extraPage_ <= 0);
-		if (ImGui::Button("◀##xwprev", ImVec2(arrow, 24.0f))) --extraPage_;
+		if (ImGui::Button("◀##xwprev", ImVec2(arrow, 24.0f * Big()))) --extraPage_;
 		ImGui::EndDisabled();
 		const float x0 = a_min.x + arrow + gap;
 		for (int i = 0; i < per; ++i) {
@@ -1419,7 +1419,7 @@ namespace Elerium::UI
 		}
 		ImGui::SetCursorScreenPos(ImVec2(a_max.x - arrow, y + (cell - 24.0f) * 0.5f));
 		ImGui::BeginDisabled(extraPage_ >= pages - 1);
-		if (ImGui::Button("▶##xwnext", ImVec2(arrow, 24.0f))) ++extraPage_;
+		if (ImGui::Button("▶##xwnext", ImVec2(arrow, 24.0f * Big()))) ++extraPage_;
 		ImGui::EndDisabled();
 
 		// a piece for the accessory slots (or any armour) can be dropped on the row to put it on

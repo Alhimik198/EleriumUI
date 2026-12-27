@@ -881,7 +881,7 @@ namespace Elerium::UI
 		                        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 		if (!cont.barter && !cont.pickpocket && cont.gift != 1) {
 			ImGui::BeginDisabled(cont.items.empty());
-			if (ImGui::Button(Tr("Take all  (R)", "Взять всё  (R)"), ImVec2(cw, 28)) || (takeAllKey && !cont.items.empty())) {
+			if (ImGui::Button(Tr("Take all  (R)", "Взять всё  (R)"), ImVec2(cw, 28.0f * Big())) || (takeAllKey && !cont.items.empty())) {
 				model->TakeAllFromContainer();
 			}
 			ImGui::EndDisabled();
@@ -1004,7 +1004,7 @@ namespace Elerium::UI
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Otherwise items stay where you put them (drag to any cell).", "Иначе предметы лежат там, куда вы их положили (тащите в любую ячейку)."));
 				ImGui::Separator();
 				ImGui::Checkbox(Tr("Descending", "По убыванию"), &sortDesc_);
-				ImGui::SetNextItemWidth(160);
+				ImGui::SetNextItemWidth(160.0f * Big());
 				ImGui::SliderFloat("##cellsize", &cellSize_, 44.0f, 120.0f, Tr("Cells %.0f", "Ячейки %.0f"));
 				ImGui::EndPopup();
 			}

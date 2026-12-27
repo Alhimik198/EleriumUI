@@ -141,10 +141,10 @@ namespace Elerium::UI
 			ImGui::TextColored(Theme::kWarn, "%s", a_text.c_str());
 			const float half = (w - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
 			Theme::PushActiveButtonStyle();
-			const bool yes = ImGui::Button(a_yes, ImVec2(half, 36));
+			const bool yes = ImGui::Button(a_yes, ImVec2(half, 36.0f * Big()));
 			Theme::PopActiveButtonStyle();
 			ImGui::SameLine();
-			if (ImGui::Button(Tr("No", "Нет"), ImVec2(half, 36)) || yes) enchAsk_ = 0;
+			if (ImGui::Button(Tr("No", "Нет"), ImVec2(half, 36.0f * Big())) || yes) enchAsk_ = 0;
 			return yes;
 		};
 		if (s.busy) enchAsk_ = 0;
@@ -164,7 +164,7 @@ namespace Elerium::UI
 				} else {
 					ImGui::TextColored(Theme::kWarn, "%s", Tr("The item will be destroyed.", "Вещь будет уничтожена."));
 					ImGui::BeginDisabled(!r->usable || s.busy);
-					if (ImGui::Button(r->usable ? Tr("Learn...", "Изучить...") : Tr("Known already", "Уже известно"), ImVec2(-1, 36))) {
+					if (ImGui::Button(r->usable ? Tr("Learn...", "Изучить...") : Tr("Known already", "Уже известно"), ImVec2(-1, 36.0f * Big()))) {
 						if (gameAsks) em->RequestChoose(r->index);
 						else enchAsk_ = 2;
 					}
@@ -226,7 +226,7 @@ namespace Elerium::UI
 			} else {
 				ImGui::BeginDisabled(lacks != nullptr || s.busy);
 				Theme::PushActiveButtonStyle();
-				if (ImGui::Button(lacks ? lacks : Tr("Enchant...", "Зачаровать..."), ImVec2(-1, 36))) {
+				if (ImGui::Button(lacks ? lacks : Tr("Enchant...", "Зачаровать..."), ImVec2(-1, 36.0f * Big()))) {
 					if (gameAsks) em->RequestEnchant();
 					else enchAsk_ = 1;
 				}

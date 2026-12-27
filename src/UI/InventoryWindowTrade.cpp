@@ -167,7 +167,7 @@ namespace Elerium::UI
 			ImGui::SetCursorPosX((w - tw) * 0.5f);
 			ImGui::TextColored(sk.gold, "%s", title);
 			ImGui::PopFont();
-			const float bw = 110.0f;
+			const float bw = 110.0f * Big();
 			ImGui::SetCursorPosX((w - bw * 2 - 6) * 0.5f);
 			for (int m = 0; m < 2; ++m) {
 				if (m) ImGui::SameLine(0, 6);
@@ -181,10 +181,10 @@ namespace Elerium::UI
 					                                    "Золото с обеих сторон задаёте вы; торговец согласен, если отданное не дешевле запрошенного."));
 				}
 			}
-			ImGui::SameLine(w - 34 - 28 - 40);
+			ImGui::SameLine(w - 28.0f - 74.0f * Big());
 			if (const bool l = Core::ConfigManager::GetSingleton()->Get().inventoryTradeList; ListToggle("##tradelist", l)) SetListView(2, !l);
-			ImGui::SameLine(w - 34 - 28);
-			if (ImGui::Button("✕##tradeclose", ImVec2(34, 0))) InventoryMenu::RequestClose();
+			ImGui::SameLine(w - 28.0f - 34.0f * Big());
+			if (ImGui::Button("✕##tradeclose", ImVec2(34.0f * Big(), 0))) InventoryMenu::RequestClose();
 			// junk -> the deal table (on the left of the mode row)
 			{
 				int ready = 0;
@@ -203,7 +203,7 @@ namespace Elerium::UI
 		}
 		ImGui::Spacing();
 
-		const float footH = fs * 9.4f + 40.0f;
+		const float footH = fs * 9.4f + 40.0f * Big();
 		const float bodyH = ImGui::GetContentRegionAvail().y - footH;
 		const float gap = 10.0f;
 		const float inner = ImGui::GetContentRegionAvail().x;
@@ -394,12 +394,12 @@ namespace Elerium::UI
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Your gold in the deal", "Ваше золото в сделке"));
 			ImGui::SameLine();
-			ImGui::SetNextItemWidth(130);
+			ImGui::SetNextItemWidth(130.0f * Big());
 			ImGui::InputInt("##goldgive", &goldGive_, 10, 100);
 			ImGui::SameLine(0, 24);
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("The merchant's gold you ask", "Золото торговца, которое просите"));
 			ImGui::SameLine();
-			ImGui::SetNextItemWidth(130);
+			ImGui::SetNextItemWidth(130.0f * Big());
 			ImGui::InputInt("##goldask", &goldAsk_, 10, 100);
 			goldGive_ = std::clamp(goldGive_, 0, myGold);
 			goldAsk_ = std::clamp(goldAsk_, 0, theirGold);
@@ -470,16 +470,16 @@ namespace Elerium::UI
 			ImGui::PopFont();
 		}
 		const bool empty = buys.empty() && sells.empty() && goldGive_ == 0 && goldAsk_ == 0;
-		const float bw = 170.0f;
+		const float bw = std::min(170.0f * Big(), (w - 36.0f) * 0.5f);
 		ImGui::SetCursorPosX(w - 28 - bw * 2 - 8);
 		ImGui::BeginDisabled(empty || block != nullptr);
 		Theme::PushActiveButtonStyle();
-		bool confirm = ImGui::Button(Tr("Confirm the deal", "Подтвердить"), ImVec2(bw, 32));
+		bool confirm = ImGui::Button(Tr("Confirm the deal", "Подтвердить"), ImVec2(bw, 32.0f * Big()));
 		Theme::PopActiveButtonStyle();
 		ImGui::EndDisabled();
 		if (block && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", block);
 		ImGui::SameLine(0, 8);
-		if (ImGui::Button(Tr("Cancel", "Отменить"), ImVec2(bw, 32))) ClearOffer();
+		if (ImGui::Button(Tr("Cancel", "Отменить"), ImVec2(bw, 32.0f * Big()))) ClearOffer();
 
 		auto run = [&]() {
 			std::vector<InventoryModel::DealLine> b, s2;
@@ -507,13 +507,13 @@ namespace Elerium::UI
 			ImGui::TextColored(Theme::kAmber, "%s", dealWarn_.c_str());
 			ImGui::Spacing();
 			Theme::PushActiveButtonStyle();
-			if (ImGui::Button(Tr("Accept", "Принять"), ImVec2(140, 30))) {
+			if (ImGui::Button(Tr("Accept", "Принять"), ImVec2(140.0f * Big(), 30.0f * Big()))) {
 				run();
 				ImGui::CloseCurrentPopup();
 			}
 			Theme::PopActiveButtonStyle();
 			ImGui::SameLine();
-			if (ImGui::Button(Tr("Decline", "Отклонить"), ImVec2(140, 30)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+			if (ImGui::Button(Tr("Decline", "Отклонить"), ImVec2(140.0f * Big(), 30.0f * Big())) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
 		ImGui::PopStyleColor();

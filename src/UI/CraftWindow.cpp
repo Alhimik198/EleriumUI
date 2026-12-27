@@ -171,7 +171,7 @@ namespace Elerium::UI
 				"Перки (на материал, «Таинства кузнеца» для зачарованного) и предел качества проверяет сама игра."));
 			const bool can = s->haveAll;
 			ImGui::BeginDisabled(!can);
-			if (ImGui::Button(Tr("Improve  (E)", "Улучшить  (E)"), ImVec2(-1, 36)) ||
+			if (ImGui::Button(Tr("Improve  (E)", "Улучшить  (E)"), ImVec2(-1, 36.0f * Big())) ||
 			    (can && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_E, false))) {
 				t->RequestImprove(s->index);
 			}
@@ -442,7 +442,7 @@ namespace Elerium::UI
 		ImGui::BeginDisabled(!can);
 		const std::string lbl = r->canMake <= 0 ? std::string(Tr("Not enough materials", "Не хватает материалов"))
 		                                        : std::format("{} ({})##crgo", Tr("Make", "Сделать"), times_ * r->count);
-		if (ImGui::Button(lbl.c_str(), ImVec2(w, 34)) || (can && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_E, false))) {
+		if (ImGui::Button(lbl.c_str(), ImVec2(w, 34.0f * Big())) || (can && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_E, false))) {
 			m->RequestCraft(r->cobj->GetFormID(), times_);
 			times_ = 1;
 		}

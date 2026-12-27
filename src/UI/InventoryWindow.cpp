@@ -374,11 +374,11 @@ namespace Elerium::UI
 
 	void InventoryWindow::RenderPageSwitch(Page a_page)
 	{
-		const float bw = 130.0f;
+		const float bw = 130.0f * Big();
 		auto tab = [&](Page a_p, const char* a_label) {
 			const bool act = a_page == a_p;
 			if (act) Theme::PushActiveButtonStyle();
-			if (ImGui::Button(a_label, ImVec2(bw, 30))) page_ = a_p;
+			if (ImGui::Button(a_label, ImVec2(bw, 30.0f * Big()))) page_ = a_p;
 			if (act) Theme::PopActiveButtonStyle();
 			ImGui::SameLine(0, 6);
 		};
@@ -387,8 +387,8 @@ namespace Elerium::UI
 			tab(Page::Items, Tr("Items", "Предметы"));
 			tab(Page::Magic, Tr("Magic  (P)", "Магия  (P)"));
 		}
-		ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 34.0f);
-		if (ImGui::Button("✕##magclose", ImVec2(34, 30))) InventoryMenu::RequestClose();
+		ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - 34.0f * Big());
+		if (ImGui::Button("✕##magclose", ImVec2(34.0f * Big(), 30.0f * Big()))) InventoryMenu::RequestClose();
 		ImGui::Spacing();
 	}
 
@@ -461,7 +461,7 @@ namespace Elerium::UI
 		auto* model = InventoryModel::GetSingleton();
 		const ImVec2 disp = ImGui::GetIO().DisplaySize;
 		ImGui::SetNextWindowPos(ImVec2(panelPos_.x + panelSize_.x * 0.5f, panelPos_.y + panelSize_.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-		ImGui::SetNextWindowSize(ImVec2(std::min(420.0f, disp.x * 0.9f), 0.0f), ImGuiCond_Always);
+		ImGui::SetNextWindowSize(ImVec2(std::min(420.0f * Big(), disp.x * 0.9f), 0.0f), ImGuiCond_Always);
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
 		ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.50f));
 		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
@@ -525,7 +525,7 @@ namespace Elerium::UI
 		ImGui::Dummy(ImVec2(0, 6));
 
 		// amount: - [slider] +, big number, quick picks
-		const float bw = 32.0f;
+		const float bw = 32.0f * Big();
 		const float sw = ImGui::GetContentRegionAvail().x - (bw + ImGui::GetStyle().ItemSpacing.x) * 2.0f;
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.09f, 0.08f, 0.07f, 1.0f));
 		ImGui::PushStyleColor(ImGuiCol_SliderGrab, kGoldText);
@@ -569,13 +569,13 @@ namespace Elerium::UI
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Theme::kSelectHover);
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, Theme::kSelect);
 		ImGui::BeginDisabled(barterWhy != nullptr);
-		const bool confirm = (ImGui::Button(std::format("{} ({})##qok", verb, dropCount_).c_str(), ImVec2(half, 30)) ||
+		const bool confirm = (ImGui::Button(std::format("{} ({})##qok", verb, dropCount_).c_str(), ImVec2(half, 30.0f * Big())) ||
 		                      (keys && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || ImGui::IsKeyPressed(ImGuiKey_E, false)))) &&
 		                     barterWhy == nullptr;
 		ImGui::EndDisabled();
 		ImGui::PopStyleColor(3);
 		ImGui::SameLine();
-		const bool cancel = ImGui::Button(std::format("{}##qcancel", Tr("Cancel", "Отмена")).c_str(), ImVec2(half, 30)) ||
+		const bool cancel = ImGui::Button(std::format("{}##qcancel", Tr("Cancel", "Отмена")).c_str(), ImVec2(half, 30.0f * Big())) ||
 		                    (keys && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_Tab, false)));
 		if (confirm) {
 			if (qtyMode_ == QtyMode::OfferBuy) AddToOffer(*it, Src::Container, dropCount_);

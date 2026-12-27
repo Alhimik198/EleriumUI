@@ -39,7 +39,7 @@ namespace Elerium::UI
 			if (t) ImGui::SameLine(0, 4);
 			const bool on = alchTab_ == t;
 			if (on) Theme::PushActiveButtonStyle();
-			if (ImGui::Button(t == 0 ? Tr("Ingredients", "Ингредиенты") : Tr("Recipes", "Рецепты"), ImVec2(120, 0))) alchTab_ = t;
+			if (ImGui::Button(t == 0 ? Tr("Ingredients", "Ингредиенты") : Tr("Recipes", "Рецепты"), ImVec2(120.0f * Big(), 0))) alchTab_ = t;
 			if (on) Theme::PopActiveButtonStyle();
 		}
 		ImGui::SameLine(0, 12);
@@ -143,7 +143,7 @@ namespace Elerium::UI
 		ImGui::Spacing();
 		ImGui::BeginDisabled(s.chosen < 2 || s.result.empty());
 		Theme::PushActiveButtonStyle();
-		if (ImGui::Button(Tr("Create", "Создать"), ImVec2(-1, 34))) am->RequestCreate();
+		if (ImGui::Button(Tr("Create", "Создать"), ImVec2(-1, 34.0f * Big()))) am->RequestCreate();
 		Theme::PopActiveButtonStyle();
 		ImGui::EndDisabled();
 		if (!s.lastMessage.empty()) ImGui::TextColored(kGold, "%s", s.lastMessage.c_str());

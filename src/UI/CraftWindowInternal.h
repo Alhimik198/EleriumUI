@@ -14,6 +14,8 @@ namespace Elerium::UI::CraftDetail
 		return avo ? avo->GetActorValue(a_av) : 0.0f;
 	}
 
+	inline float Big() { return std::max(1.0f, ImGui::GetFontSize() / 17.5f); }  // larger letters need larger buttons
+
 	// the window skin's colours (references into the live skin)
 	inline const ImVec4& kGold = MS().gold;
 	inline const ImVec4& kFrameC = MS().frame;

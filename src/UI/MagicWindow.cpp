@@ -16,6 +16,8 @@ namespace Elerium::UI
 {
 	namespace
 	{
+		float Big() { return std::max(1.0f, ImGui::GetFontSize() / 17.5f); }  // larger letters need larger buttons
+
 		using Game::MagicCat;
 		using Game::MagicEntry;
 		using Game::MagicModel;
@@ -161,26 +163,26 @@ namespace Elerium::UI
 		ImGui::TextColored(Theme::kMuted, "%s", MagicModel::CategoryName(a_e.cat));
 		if (IsHandSpell(a_e)) {
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Level", "Уровень"));
-			ImGui::SameLine(110);
+			ImGui::SameLine(110.0f * Big());
 			ImGui::Text("%s (%d)", MagicModel::LevelName(a_e.level), a_e.level);
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Magicka", "Магия"));
-			ImGui::SameLine(110);
+			ImGui::SameLine(110.0f * Big());
 			ImGui::TextColored(a_e.cost > s.magicka ? kHarm : kMagicka, a_e.concentration ? Tr("%.0f / s", "%.0f / с") : "%.0f", a_e.cost);
 			if (a_e.castTime > 0.05f) {
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Cast time", "Подготовка"));
-				ImGui::SameLine(110);
+				ImGui::SameLine(110.0f * Big());
 				ImGui::Text("%.1f %s", a_e.castTime, Tr("s", "с"));
 			}
 			if (a_e.delivery && a_e.delivery[0]) {
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Delivery", "Применение"));
-				ImGui::SameLine(110);
+				ImGui::SameLine(110.0f * Big());
 				ImGui::Text("%s%s%s", a_e.delivery, a_e.concentration ? Tr(", concentration", ", концентрация") : "", a_e.twoHanded ? Tr(", both hands", ", обе руки") : "");
 			}
 		} else if (a_e.cat == MagicCat::Shouts) {
 			for (int i = 0; i < 3; ++i) {
 				if (a_e.words[i].empty()) continue;
 				ImGui::TextColored(a_e.wordKnown[i] ? kGold : Theme::kMuted, "%d. %s", i + 1, a_e.wordKnown[i] ? a_e.words[i].c_str() : "???");
-				ImGui::SameLine(160);
+				ImGui::SameLine(160.0f * Big());
 				ImGui::TextColored(Theme::kMuted, "%s %.0f %s", Tr("recharge", "отдых"), a_e.recharge[i], Tr("s", "с"));
 			}
 		}
@@ -218,14 +220,14 @@ namespace Elerium::UI
 			ImGui::TextColored(kGold, "%s", Tr("Magic", "Магия"));
 			ImGui::SameLine();
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("(P)", "(P)"));
-			ImGui::SameLine(w - 26 - 38);
+			ImGui::SameLine(w - 64.0f * Big());
 			{
 				auto*      inv = InventoryWindow::GetSingleton();
 				const bool l = Core::ConfigManager::GetSingleton()->Get().inventoryMagicList;
 				if (inv->ListToggle("##maglist", l)) inv->SetListView(3, !l);
 			}
-			ImGui::SameLine(w - 26);
-			if (ImGui::Button("✕##magclose", ImVec2(26, 0))) a_close = true;
+			ImGui::SameLine(w - 26.0f * Big());
+			if (ImGui::Button("✕##magclose", ImVec2(26.0f * Big(), 0))) a_close = true;
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Close magic (P)", "Закрыть магию (P)"));
 			(void)p;
 			const MagicEntry* l = EquippedIn(0);

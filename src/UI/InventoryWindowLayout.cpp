@@ -351,7 +351,7 @@ namespace Elerium::UI
 			ImGui::PushID(row);
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextColored(kGoldText, "%s", row == 0 ? Tr("Outfit", "Одежда") : Tr("Weapons", "Оружие"));
-			ImGui::SameLine(w - 62);
+			ImGui::SameLine(w - ImGui::GetFrameHeight() * 2.0f - 6.0f);
 			if (ImGui::ArrowButton("##prev", ImGuiDir_Left)) lo->RequestCycle(r, -1);
 			ImGui::SameLine(0, 4);
 			if (ImGui::ArrowButton("##next", ImGuiDir_Right)) lo->RequestCycle(r, 1);
@@ -363,7 +363,7 @@ namespace Elerium::UI
 				const bool on = k == active;
 				const bool empty = lo->IsEmpty(r, k);
 				if (on) Theme::PushActiveButtonStyle();
-				if (ImGui::Button(std::format("{}##set{}", k + 1, k).c_str(), ImVec2(bw, 30)) && !on) lo->RequestSelect(r, k);
+				if (ImGui::Button(std::format("{}##set{}", k + 1, k).c_str(), ImVec2(bw, 30.0f * Big())) && !on) lo->RequestSelect(r, k);
 				if (on) Theme::PopActiveButtonStyle();
 				if (empty && !on) {
 					const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
@@ -387,14 +387,14 @@ namespace Elerium::UI
 				for (int k = 0; k < N; ++k) {
 					ImGui::AlignTextToFramePadding();
 					ImGui::Text("%s %d", Tr("Set", "Комплект"), k + 1);
-					ImGui::SameLine(110);
-					LoadoutKeyButton(base + k, 160);
+					ImGui::SameLine(110.0f * Big());
+					LoadoutKeyButton(base + k, 160.0f * Big());
 				}
 				ImGui::Separator();
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Previous / next:", "Пред. / след.:"));
-				LoadoutKeyButton(cyc + 1, 130);
+				LoadoutKeyButton(cyc + 1, 130.0f * Big());
 				ImGui::SameLine();
-				LoadoutKeyButton(cyc, 130);
+				LoadoutKeyButton(cyc, 130.0f * Big());
 				ImGui::EndPopup();
 			} else {
 				const int capt = capturingProfileKey_.load();
@@ -564,7 +564,7 @@ namespace Elerium::UI
 				"Тащите блок, чтобы переместить, за края и углы - чтобы изменить размер. Края липнут к экрану, соседним блокам и сетке."));
 			ImGui::TextColored(Theme::kMuted, "%s", Tr("Touching blocks resize together.  Shift - no snapping   Alt - unglue   Ctrl+drag - move the whole layout",
 				"Соприкасающиеся блоки меняют размер вместе.  Shift - без прилипания   Alt - отлепить   Ctrl+тащить - весь макет"));
-			ImGui::SetNextItemWidth(220);
+			ImGui::SetNextItemWidth(220.0f * Big());
 			ImGui::InputText(Tr("Name", "Название"), layName_, sizeof(layName_));
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Saved as InventoryLayouts/<name>.json", "Сохраняется как InventoryLayouts/<имя>.json"));
 			ImGui::Checkbox(Tr("Stats", "Характеристики"), &L.At(InvBlock::Stats).visible);
@@ -626,7 +626,7 @@ namespace Elerium::UI
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Off: the cells of the bag's menu (the same in every layout).", "Выкл: ячейки из меню сумки (одни на все макеты)."));
 			if (ownCell) {
 				ImGui::SameLine();
-				ImGui::SetNextItemWidth(150);
+				ImGui::SetNextItemWidth(150.0f * Big());
 				ImGui::SliderFloat("##laycell", &L.cell, 40.0f, 120.0f, Tr("%.0f px", "%.0f пикс"));
 			}
 			ImGui::SameLine(0, 16);
@@ -634,7 +634,7 @@ namespace Elerium::UI
 			if (ImGui::Checkbox(Tr("Own text size", "Свой размер текста"), &ownFont)) L.font = ownFont ? 1.0f : 0.0f;
 			if (ownFont) {
 				ImGui::SameLine();
-				ImGui::SetNextItemWidth(120);
+				ImGui::SetNextItemWidth(120.0f * Big());
 				ImGui::SliderFloat("##layfont", &L.font, 0.7f, 1.4f, "x%.2f");
 			}
 			ImGui::TextUnformatted(Tr("Start from:", "Взять за основу:"));
@@ -649,9 +649,9 @@ namespace Elerium::UI
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("No stats, a narrow character and a bag of small cells at the right edge.",
 				"Без характеристик, узкий персонаж и сумка с мелкими ячейками у правого края."));
 			ImGui::Separator();
-			if (ImGui::Button(Tr("Save", "Сохранить"), ImVec2(120, 0))) done = true;
+			if (ImGui::Button(Tr("Save", "Сохранить"), ImVec2(120.0f * Big(), 0))) done = true;
 			ImGui::SameLine();
-			if (ImGui::Button(Tr("Cancel", "Отмена"), ImVec2(120, 0))) cancel = true;
+			if (ImGui::Button(Tr("Cancel", "Отмена"), ImVec2(120.0f * Big(), 0))) cancel = true;
 			ImGui::SameLine(0, 24);
 			if (ImGui::Button(Tr("Automatic window", "Автоматическое окно"))) toAuto = true;
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Back to the window laid out by the settings (position, width, where the bag stands). Saved layouts stay in InventoryLayouts/.",
