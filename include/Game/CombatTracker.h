@@ -227,6 +227,7 @@ namespace Elerium::Game
 		std::vector<WorldActorInfo>      worldActors_;
 		std::vector<CompanionInfo>       companions_;
 		std::optional<WorldActorInfo>    activeBoss_;
+		std::chrono::steady_clock::time_point bossSince_{};  // when it became that one (game thread)
 		std::vector<FloatingDamagePopup> popups_;
 		std::vector<LootNotification>    notifications_;
 		HitMarkerState                   hitMarker_{};

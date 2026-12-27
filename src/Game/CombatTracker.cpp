@@ -389,6 +389,10 @@ namespace Elerium::Game
 				const auto  playerPos = player->GetPosition();
 				const float maxD2 = a_cfg.enemyBars.maxDistance * a_cfg.enemyBars.maxDistance;
 				float       bestBossScore = -1.0f;
+				// two bosses at once: the one shown stays while it is one; aiming at the other brings that up, not sooner
+				// than three seconds after the last change
+				const RE::FormID shownBoss = activeBoss_ ? activeBoss_->formId : 0;
+				const bool       settled = std::chrono::steady_clock::now() - bossSince_ > std::chrono::seconds(3);
 
 				if (a_collectBoss && pinnedBossId != 0) {
 					if (auto* pa = RE::TESForm::LookupByID<RE::Actor>(pinnedBossId); pa && !pa->IsDisabled() && !pa->IsDead()) {
@@ -468,7 +472,7 @@ namespace Elerium::Game
 					const float d2 = dx * dx + dy * dy + dz * dz;
 
 					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (6000.0f * 6000.0f)) {
-						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f);
+						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f) + (formId == shownBoss ? (settled ? 4000.0f : 1.0e6f) : 0.0f);
 						if (score > bestBossScore) {
 							bestBossScore = score;
 							WorldActorInfo b;
@@ -563,6 +567,7 @@ namespace Elerium::Game
 		if (needScan) {
 			worldActors_ = std::move(scannedWorld);
 			companions_ = std::move(scannedCompanions);
+			if (scannedBoss && (!activeBoss_ || activeBoss_->formId != scannedBoss->formId)) bossSince_ = std::chrono::steady_clock::now();
 			activeBoss_ = std::move(scannedBoss);
 			hasBossFast_.store(activeBoss_.has_value(), std::memory_order_release);
 			if (static RE::FormID s_last = 0; activeBoss_ && activeBoss_->formId != s_last) {
