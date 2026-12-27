@@ -621,7 +621,7 @@ namespace Elerium::UI
 			auto bag = [&]() {
 				ImGui::BeginChild("##invbag", ImVec2(cols.bag, availH), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 				RenderTabs(a_snap, true);
-				const float footerH = 26.0f;
+				const float footerH = std::floor(26.0f * Big());
 				const float gridH = ImGui::GetContentRegionAvail().y - footerH - sp;
 				RenderGrid(std::max(gridH + (MS().showFooter ? 0.0f : footerH), 60.0f));
 				if (MS().showFooter) RenderFooter(a_snap);
@@ -643,7 +643,7 @@ namespace Elerium::UI
 		}
 
 		const float topH = std::floor(availH * 0.54f);
-		const float colW = std::floor(std::clamp(availW * 0.31f, 200.0f, 330.0f));
+		const float colW = std::floor(std::clamp(availW * 0.31f, 200.0f, 330.0f * Big()));
 
 		auto rec = [&](InvBlock a_b) {
 			const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
@@ -668,7 +668,7 @@ namespace Elerium::UI
 		}
 		const ImVec2 bag0 = ImGui::GetCursorScreenPos();
 		RenderTabs(a_snap);
-		const float footerH = 26.0f;
+		const float footerH = std::floor(26.0f * Big());
 		const float gridH = ImGui::GetContentRegionAvail().y - footerH - sp;
 		RenderGrid(std::max(gridH + (MS().showFooter ? 0.0f : footerH), 60.0f));
 		if (MS().showFooter) RenderFooter(a_snap);

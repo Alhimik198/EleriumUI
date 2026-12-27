@@ -17,6 +17,7 @@
 #include "UI/Clock.h"
 #include "UI/EditorWindow.h"
 #include "UI/SettingsCenter.h"
+#include "UI/InventoryWindow.h"
 #include "UI/OverlayRenderer.h"
 #include "UI/ScreenElements.h"
 #include "UI/FastImGuiDX11.h"
@@ -34,6 +35,22 @@
 #include <fstream>
 #include <iostream>
 using namespace Elerium;
+namespace Elerium::UI
+{
+	struct BenchAccess
+	{
+		// the character's column, the sets' switchers and the bag's footer, as the window draws them
+		static void Character(float a_w)
+		{
+			auto* win = InventoryWindow::GetSingleton(); Game::InvSnapshot s; s.playerName = "Довакин"; s.raceName = "Норд"; s.level = 17; s.levelProgress = 0.4f; s.damageRight = 34; s.damageLeft = 12; s.armorRating = 118;
+			s.health = 230; s.healthMax = 320; s.magicka = 145; s.magickaMax = 250; s.stamina = 235; s.staminaMax = 280; s.carry = 287; s.carryMax = 300; s.gold = 12450; s.resist = { 10, 0, 50, 0, -25, 100 };
+			ImGui::SetNextWindowPos({ 60, 40 }); ImGui::SetNextWindowSize({ 1800, 1000 }); ImGui::Begin("Bench", nullptr, ImGuiWindowFlags_NoTitleBar);
+			win->RenderCharacterColumn(s, nullptr, a_w, 820); ImGui::SameLine(0, 40);
+			const ImVec2 p = ImGui::GetCursorScreenPos(); ImGui::GetWindowDrawList()->AddRect(p, { p.x + a_w * 1.6f, p.y + 820 }, IM_COL32(120, 100, 70, 255)); win->RenderLoadoutSwitchers(p, { p.x + a_w * 1.6f, p.y + 820 });
+			ImGui::SetCursorScreenPos({ 75, 900 }); ImGui::BeginChild("f", { a_w * 2.7f, 90 }); win->RenderFooter(s); ImGui::EndChild(); ImGui::End();
+		}
+	};
+}
 static LONG WINAPI Crash(EXCEPTION_POINTERS* e)
 {
 	std::cerr << "CRASH " << std::hex << e->ExceptionRecord->ExceptionCode << " at +" << (reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr))) << std::endl;
@@ -86,7 +103,9 @@ int main(int argc, char** argv)
 	SetUnhandledExceptionFilter(Crash);
 	(void)CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	g_main = GetCurrentThreadId(); std::thread(Watch).detach();
-	const UINT W = 1920, H = 1080;
+	// the screen: BENCH_SCREEN=3440x1440; 1920 x 1080 when not set
+	UINT W = 1920, H = 1080;
+	if (const char* s = std::getenv("BENCH_SCREEN")) (void)sscanf_s(s, "%ux%u", &W, &H);
 	ID3D11Device* dev{}; ID3D11DeviceContext* ctx{};
 	if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx))) return 1;
 	D3D11_TEXTURE2D_DESC td{ W, H, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0 };
@@ -241,6 +260,28 @@ int main(int argc, char** argv)
 				for (const bool h12 : { false, true }) std::cout << "CLOCK " << s << " -> " << UI::Clock::InDate(s, 23.95f, h12) << "\n";
 			}
 			std::cout << "CLOCK " << UI::Clock::Time(0.0f, true) << " | " << UI::Clock::Time(12.5f, true) << " | " << UI::Clock::Time(0.0f, false) << " | " << UI::Clock::Time(23.999f, false) << "\n";
+		}
+		else if (op == "character") {  // width name: made-up numbers
+			float w; std::string n; ss >> w >> n; UI::OverlayRenderer::GetSingleton()->RequestThemeApply();
+			const float sc = Core::ConfigManager::GetSingleton()->Get().uiScale; ImGui::GetStyle().FontSizeBase = 17.5f * sc;
+			for (int k = 0; k < 4; ++k) {
+				D3D11_VIEWPORT vp{ 0, 0, (float)W, (float)H, 0, 1 }; ctx->RSSetViewports(1, &vp); const float c[4]{ .05f, .05f, .05f, 1 }; ctx->OMSetRenderTargets(1, &rtv, nullptr); ctx->ClearRenderTargetView(rtv, c);
+				UI::FastImGuiDX11::NewFrame(); io.DisplaySize = { (float)W, (float)H }; io.DeltaTime = 1 / 60.f; ImGui::NewFrame(); UI::BenchAccess::Character(w); ImGui::Render(); UI::FastImGuiDX11::RenderDrawData(ImGui::GetDrawData());
+			}
+			ctx->CopyResource(st, rt); D3D11_MAPPED_SUBRESOURCE mp; ctx->Map(st, 0, D3D11_MAP_READ, 0, &mp);
+			std::ofstream o(n + ".raw", std::ios::binary); for (UINT r = 0; r < H; ++r) o.write((char*)mp.pData + r * mp.RowPitch, W * 4); ctx->Unmap(st, 0); ImGui::GetStyle().FontSizeBase = 17.5f;
+		}
+		else if (op == "gamesize") { int v; ss >> v; HUD::HudCanvasRenderer::GetSingleton()->ViewAtGameSize(v != 0); }
+		else if (op == "sizes") {
+			// what each widget grew by, and whether any two lie on each other that did not at 100 %, or hang over the edge
+			auto* c = HUD::HudCanvasRenderer::GetSingleton(); const auto p = eng->GetPresetCopy(); std::cout << "SIZES " << p.name;
+			struct B { std::string id; HUD::WidgetRect a, b; }; std::vector<B> all;
+			for (const auto& w : p.widgets) if (w.enabled) { const auto r = HUD::ComputeWidgetRect(w, io.DisplaySize, p.safeZoneMarginX, p.safeZoneMarginY); const auto pl = c->Scale().Of(w.id); all.push_back({ w.id, r, c->Scale().Seen(w, r) }); std::cout << " " << w.id << "=" << pl.k; }
+			std::cout << "\n"; auto hit = [](const HUD::WidgetRect& x, const HUD::WidgetRect& y) { return x.min.x < y.max.x && y.min.x < x.max.x && x.min.y < y.max.y && y.min.y < x.max.y; };
+			for (std::size_t i = 0; i < all.size(); ++i) {
+				const auto& x = all[i]; if (x.b.min.x < std::min(0.0f, x.a.min.x) || x.b.min.y < std::min(0.0f, x.a.min.y) || x.b.max.x > std::max(io.DisplaySize.x, x.a.max.x) || x.b.max.y > std::max(io.DisplaySize.y, x.a.max.y)) std::cout << "BAD over the edge: " << x.id << "\n";
+				for (std::size_t k = i + 1; k < all.size(); ++k) if (hit(x.b, all[k].b) && !hit(x.a, all[k].a)) std::cout << "BAD on each other: " << x.id << " " << all[k].id << "\n";
+			}
 		}
 		else if (op == "undo") { eng->Undo(); frame(); }
 		else if (op == "flush") { eng->FlushPresetIfDirty(); }

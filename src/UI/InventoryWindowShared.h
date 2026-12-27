@@ -86,6 +86,22 @@ namespace Elerium::UI
 			}
 		}
 
+		// How much larger than usual the words are ([General] ui_scale, the text size): heights that hold them grow along.
+		// 1 at the usual size and below it
+		inline float Big() { return std::max(1.0f, ImGui::GetFontSize() / 17.5f); }
+
+		// words in a_width: smaller letters when they do not fit (to 60 %), then cut at the end. a_align 0 left, 0.5, 1 right
+		inline void TextFit(ImDrawList* a_dl, ImVec2 a_pos, float a_width, float a_height, float a_align, ImU32 a_col, const char* a_txt)
+		{
+			const float  full = ImGui::GetFontSize();
+			const float  w = ImGui::CalcTextSize(a_txt).x;
+			const float  size = w > a_width && w > 0.0f ? std::max(full * 0.6f, std::floor(full * a_width / w)) : full;
+			const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, a_txt);
+			const ImVec2 p(a_pos.x + std::max(0.0f, a_width - ts.x) * a_align, a_pos.y + (a_height - ts.y) * 0.5f);
+			const ImVec4 clip(a_pos.x, a_pos.y - full, a_pos.x + a_width, a_pos.y + a_height + full);
+			a_dl->AddText(ImGui::GetFont(), size, p, a_col, a_txt, nullptr, 0.0f, ts.x > a_width + 0.5f ? &clip : nullptr);
+		}
+
 		inline void TextShadowed(ImDrawList* a_dl, ImVec2 a_pos, ImU32 a_col, const char* a_txt)
 		{
 			a_dl->AddText(ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), SkinIsLight() ? IM_COL32(255, 252, 244, 150) : IM_COL32(0, 0, 0, 200), a_txt);

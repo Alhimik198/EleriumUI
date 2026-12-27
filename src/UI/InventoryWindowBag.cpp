@@ -963,8 +963,9 @@ namespace Elerium::UI
 	void InventoryWindow::RenderTabs(const Game::InvSnapshot& a_snap, bool a_stacked)
 	{
 		auto*       dl = ImGui::GetWindowDrawList();
-		const float h = 34.0f;
-		const float buttonsW = 5 * (34.0f + 6.0f);
+		const float bw = std::floor(34.0f * Big());  // the buttons
+		const float h = bw;
+		const float buttonsW = 5 * (bw + 6.0f);
 		const float rightW = a_stacked ? 0.0f : 200.0f + buttonsW;
 		const float availW = ImGui::GetContentRegionAvail().x;
 		const float searchW = a_stacked ? std::max(80.0f, availW - buttonsW) : 194.0f;
@@ -986,7 +987,7 @@ namespace Elerium::UI
 				if (const bool l = Core::ConfigManager::GetSingleton()->Get().inventoryBagList; ListToggle("##invlist", l)) SetListView(0, !l);
 			}
 			ImGui::SameLine(0, 6);
-			if (ImGui::Button("⇅##invsort", ImVec2(34, 0))) ImGui::OpenPopup("##invsortpop");
+			if (ImGui::Button("⇅##invsort", ImVec2(bw, 0))) ImGui::OpenPopup("##invsortpop");
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s: %s", Tr("Sort", "Сортировка"), InventoryModel::SortName(sort_));
 			if (ImGui::BeginPopup("##invsortpop")) {
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Arrange this tab by:", "Упорядочить эту вкладку по:"));
@@ -1007,21 +1008,21 @@ namespace Elerium::UI
 			}
 			ImGui::SameLine(0, 6);
 			if ((Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active())) {
-				if (ImGui::Button("⚒##invcraft", ImVec2(34, 0))) page_ = Page::Craft;
+				if (ImGui::Button("⚒##invcraft", ImVec2(bw, 0))) page_ = Page::Craft;
 			} else {
 				const bool magicOn = page_.load() == Page::Magic && !TransferMode();
 				if (magicOn) Theme::PushActiveButtonStyle();
-				if (ImGui::Button("✦##invmagic", ImVec2(34, 0)) && !TransferMode()) page_ = magicOn ? Page::Items : Page::Magic;
+				if (ImGui::Button("✦##invmagic", ImVec2(bw, 0)) && !TransferMode()) page_ = magicOn ? Page::Items : Page::Magic;
 				if (magicOn) Theme::PopActiveButtonStyle();
 			}
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("%s", (Game::CraftModel::GetSingleton()->HasBench() || Game::TemperModel::GetSingleton()->Active() || Game::AlchemyModel::GetSingleton()->Active() || Game::EnchantModel::GetSingleton()->Active()) ? Tr("Back to the workbench", "Назад к верстаку") : Tr("Magic  (P)", "Магия  (P)"));
 			}
 			ImGui::SameLine(0, 6);
-			if (ImGui::Button("⚙##invcfg", ImVec2(34, 0))) openSettings_ = true;
+			if (ImGui::Button("⚙##invcfg", ImVec2(bw, 0))) openSettings_ = true;
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("Inventory settings", "Настройки инвентаря"));
 			ImGui::SameLine(0, 6);
-			if (ImGui::Button("✕##invclose", ImVec2(34, 0))) InventoryMenu::RequestClose();
+			if (ImGui::Button("✕##invclose", ImVec2(bw, 0))) InventoryMenu::RequestClose();
 		};
 		if (a_stacked) {
 			controls();
@@ -1204,7 +1205,8 @@ namespace Elerium::UI
 	void InventoryWindow::RenderFooter(const Game::InvSnapshot& a_snap)
 	{
 		auto*       dl = ImGui::GetWindowDrawList();
-		const float h = 26.0f;
+		const float h = std::floor(26.0f * Big());
+		const float is = std::floor(18.0f * Big()), iy = std::floor((h - is) * 0.5f);  // the pictures
 		const ImVec2 f0 = ImGui::GetCursorScreenPos();
 		const float  fw = ImGui::GetContentRegionAvail().x;
 		dl->AddRectFilled(f0, ImVec2(f0.x + fw, f0.y + h), SkinDark(18, 17, 16, 255), 3.0f);
@@ -1213,26 +1215,29 @@ namespace Elerium::UI
 
 		// gold
 		float x = f0.x + 8;
-		icons->DrawIcon(dl, HUD::IconId::Gold, ImVec2(x, f0.y + 4), ImVec2(x + 18, f0.y + 22), Col(kGoldText));
-		x += 24;
+		icons->DrawIcon(dl, HUD::IconId::Gold, ImVec2(x, f0.y + iy), ImVec2(x + is, f0.y + iy + is), Col(kGoldText));
+		x += is + 6;
 		const std::string gold = std::format("{}", a_snap.gold);
 		dl->AddText(ImVec2(x, f0.y + (h - ImGui::GetFontSize()) * 0.5f), SkinCol(Theme::kText), gold.c_str());
 		x += ImGui::CalcTextSize(gold.c_str()).x + 22;
 
 		// carry weight
-		icons->DrawIcon(dl, HUD::IconId::CarryWeight, ImVec2(x, f0.y + 4), ImVec2(x + 18, f0.y + 22), Col(ImVec4(0.8f, 0.78f, 0.72f, 1)));
-		x += 24;
-		const float barW = std::min(220.0f, fw * 0.30f);
+		icons->DrawIcon(dl, HUD::IconId::CarryWeight, ImVec2(x, f0.y + iy), ImVec2(x + is, f0.y + iy + is), Col(ImVec4(0.8f, 0.78f, 0.72f, 1)));
+		x += is + 6;
+		// the bar and the place to drop share what is left
+		const float left = std::max(80.0f, f0.x + fw - x - 14.0f);
+		const float dropW = std::min(170.0f * Big(), left * 0.55f);
+		const float barW = std::min({ 220.0f * Big(), fw * 0.30f, left - dropW });
 		const float frac = a_snap.carryMax > 0.0f ? std::clamp(a_snap.carry / a_snap.carryMax, 0.0f, 1.0f) : 0.0f;
 		const bool  over = a_snap.carry > a_snap.carryMax;
 		dl->AddRectFilled(ImVec2(x, f0.y + 6), ImVec2(x + barW, f0.y + h - 6), IM_COL32(8, 8, 8, 255), 3.0f);
 		dl->AddRectFilled(ImVec2(x, f0.y + 6), ImVec2(x + barW * frac, f0.y + h - 6), Col(over ? Theme::kBad : (frac > 0.85f ? Theme::kAmber : kFrame), 0.95f), 3.0f);
 		const std::string wt = std::format("{:.0f} / {:.0f}", a_snap.carry, a_snap.carryMax);
 		const ImVec2      wts = ImGui::CalcTextSize(wt.c_str());
-		TextShadowed(dl, ImVec2(x + (barW - wts.x) * 0.5f, f0.y + (h - wts.y) * 0.5f), IM_COL32_WHITE, wt.c_str());
+		if (wts.x > barW - 6.0f) TextFit(dl, ImVec2(x + 3, f0.y), barW - 6.0f, h, 0.5f, IM_COL32_WHITE, wt.c_str());
+		else TextShadowed(dl, ImVec2(x + (barW - wts.x) * 0.5f, f0.y + (h - wts.y) * 0.5f), IM_COL32_WHITE, wt.c_str());
 
 		// drop zone
-		const float dropW = 170.0f;
 		ImGui::SetCursorScreenPos(ImVec2(f0.x + fw - dropW - 3, f0.y + 3));
 		const ImVec2 d0 = ImGui::GetCursorScreenPos();
 		ImGui::InvisibleButton("##dropzone", ImVec2(dropW, h - 6));
@@ -1240,8 +1245,7 @@ namespace Elerium::UI
 		const bool  dragging = dropDrag && static_cast<Src>(dropDrag->src) != Src::Container;
 		dl->AddRect(d0, ImVec2(d0.x + dropW, d0.y + h - 6), Col(dragging ? Theme::kBad : Theme::kMuted, dragging ? 0.9f : 0.3f), 3.0f, 0, dragging ? 2.0f : 1.0f);
 		const char*  dlbl = Tr("Drop here to discard", "Сюда — выбросить");
-		const ImVec2 ts = ImGui::CalcTextSize(dlbl);
-		dl->AddText(ImVec2(d0.x + (dropW - ts.x) * 0.5f, d0.y + (h - 6 - ts.y) * 0.5f), Col(dragging ? Theme::kBad : Theme::kMuted), dlbl);
+		TextFit(dl, ImVec2(d0.x + 4, d0.y), dropW - 8, h - 6, 0.5f, Col(dragging ? Theme::kBad : Theme::kMuted), dlbl);
 		if (ImGui::BeginDragDropTarget()) {
 			if (const auto* pl = AcceptAnyDrag(); pl && static_cast<Src>(pl->src) != Src::Container) {
 				if (pl->group) DropGroup();

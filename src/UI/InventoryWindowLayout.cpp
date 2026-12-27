@@ -187,8 +187,8 @@ namespace Elerium::UI
 				case InvBlock::Bag:
 					{
 						const float sp = ImGui::GetStyle().ItemSpacing.y;
-						RenderTabs(a_snap, aw < 700.0f);
-						const float footerH = 26.0f;
+						RenderTabs(a_snap, aw < 700.0f * Big());
+						const float footerH = std::floor(26.0f * Big());
 						const float gridH = ImGui::GetContentRegionAvail().y - footerH - sp;
 						RenderGrid(std::max(gridH + (MS().showFooter ? 0.0f : footerH), 60.0f));
 						if (MS().showFooter) RenderFooter(a_snap);

@@ -6,8 +6,12 @@
 
 namespace Elerium::UI
 {
+	struct BenchAccess;  // tools/bench: parts of the window with a made-up character
+
 	class InventoryWindow
 	{
+		friend struct BenchAccess;
+
 	public:
 		// the inventory page of the settings (SettingsCenter): the window and its layout, the character, the bag, the icons
 		void DrawSettingsInventory();

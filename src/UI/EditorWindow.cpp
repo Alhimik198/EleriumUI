@@ -315,6 +315,13 @@ namespace Elerium::UI
 					ImGui::EndPopup();
 				}
 			}
+			// the HUD's size in the game: Studio lays it out at 100 %, where the places are kept
+			if (const float size = cm->GetHudScaleFast(); std::abs(size - 1.0f) > 0.004f) {
+				auto*             canvas = HUD::HudCanvasRenderer::GetSingleton();
+				const std::string label = std::format("HUD {:.0f} %", size * 100.0f);
+				nextButton(label.c_str());
+				if (Toggle(label.c_str(), canvas->AtGameSize(), Tr("Show the HUD at its size in the game. Widgets are moved at 100 %: press again.", "Показать HUD в размере, как в игре. Виджеты двигаются при 100 %: нажмите ещё раз."))) canvas->ViewAtGameSize(!canvas->AtGameSize());
+			}
 			nextButton(Tr("Settings", "Настройки"));
 			if (Toggle(Tr("Settings", "Настройки"), settingsOpen_, Tr("Everything besides the HUD: language, inventory, menus, keys...", "Всё, кроме HUD: язык, инвентарь, меню, клавиши..."))) {
 				settingsOpen_ = !settingsOpen_;

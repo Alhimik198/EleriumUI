@@ -65,7 +65,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
 | `skin` | `windows?`, `tab_menu?` ("" = as the windows), `hud?` | `windows`, `tab_menu`, `hud`, `window_skins`, `hud_skins` |
 | `bundle` | `set?` (an id) | `last` (parts may have been changed since), `message`, `bundles` |
-| `scale` | `set?` (0.6-2.5) | `scale`, `min`, `max` |
+| `scale` | `set?` (0.6-2.5, the windows), `hud?` (0.6-2, the whole HUD) | `scale`, `min`, `max`, `hud`, `hud_min`, `hud_max` |
 | `settings` | `name?`, `value?` | without a name `settings`, all of them; with one `name`, `value`, `before`, `exact` |
 | `feed` | `limit?` (1-100) | `total` (the last 100 are kept), `lines`, the newest first |
 
@@ -103,7 +103,8 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 ### widgets
 
 - A widget: `id`, `name`, `kind`, `enabled`, `visible` (drawn now, and not transparent), `why`, `alpha`, `rule` (when it is to be seen, in the player's language), `rect` [x, y, w, h] in
-  pixels of `screen`, `value`. The rect is there for a hidden or disabled one too: where it would be.
+  pixels of `screen`, `value`, `scale` (what it grew by: `hud_scale`, or as much of it as its part of
+  the screen has room for; 1 in Studio, which shows 100 %). The rect is there for a hidden or disabled one too: where it would be.
 - `value` of a bar: `label`, `text` (the words on it), `cur`, `max`, `pct`, `sample` (Studio's preview, not the game's values). Of the others: what they
   list (`markers`, `effects`, `lines`, `companions`, `gold`...). Quick slots and the performance panel: null.
 - `why`: `disabled`; the whole HUD is not drawn: `hud_off`, `elerium_window`, `wizard_open`, `hidden_by_plugin`, `not_drawn`; its own rule: `menu`, `dialogue`,

@@ -57,12 +57,17 @@ def run(script, lang, preset):
     if place.exists():
         shutil.rmtree(place)
     shutil.copytree(REPO / "data", place / "Data")
-    (place / "User").mkdir()
+    (place / "User" / "Presets").mkdir(parents=True)
+    # presets of one's own to look at: copies (BENCH_PRESETS=folder), never the files themselves
+    if os.environ.get("BENCH_PRESETS"):
+        for p in pathlib.Path(os.environ["BENCH_PRESETS"]).glob("*.json"):
+            shutil.copy(p, place / "User" / "Presets")
+    size = tuple(map(int, os.environ.get("BENCH_SCREEN", "1920x1080").split("x")))
     r = subprocess.run([str(OUT / "bench.exe"), str(script), lang, preset], cwd=place, capture_output=True, timeout=300)
     text = (r.stdout + r.stderr).decode("utf-8", "replace")
     for raw in place.glob("*.raw"):
         from PIL import Image
-        Image.frombytes("RGBA", (1920, 1080), raw.read_bytes()).convert("RGB").save(raw.with_suffix(".png"))
+        Image.frombytes("RGBA", size, raw.read_bytes()).convert("RGB").save(raw.with_suffix(".png"))
         raw.unlink()
     return script.name, r.returncode, text, place
 

@@ -1017,7 +1017,8 @@ namespace Elerium::HUD
 			const float top = (up ? a_max.y - h : a_min.y) + slide, bottom = top + h;
 
 			const ImU32 mid = ColWithAlpha(a_w.style.bgColor, alpha), none = ColWithAlpha(a_w.style.bgColor, 0.0f);
-			const float q0 = std::floor(a_min.x + (a_max.x - a_min.x) * 0.28f), q1 = std::floor(a_max.x - (a_max.x - a_min.x) * 0.28f);
+			const auto  whole = [](float a_x) { return HudScale::Pixel() == 1.0f ? std::floor(a_x) : HudScale::Snap(ImVec2(a_x, 0.0f)).x; };
+			const float q0 = whole(a_min.x + (a_max.x - a_min.x) * 0.28f), q1 = whole(a_max.x - (a_max.x - a_min.x) * 0.28f);
 			a_dl->AddRectFilledMultiColor(ImVec2(a_min.x, top), ImVec2(q0, bottom), none, mid, mid, none);
 			a_dl->AddRectFilled(ImVec2(q0, top), ImVec2(q1, bottom), mid);
 			a_dl->AddRectFilledMultiColor(ImVec2(q1, top), ImVec2(a_max.x, bottom), mid, none, none, mid);
@@ -1089,6 +1090,15 @@ namespace Elerium::HUD
 		const auto  pub = showcase_ ? showcase_ : engine->GetPublished();
 		if (!pub) return;
 
+		struct OwnFont
+		{
+			OwnFont() { ImGui::PushFont(nullptr, kFont); }
+			~OwnFont() { ImGui::PopFont(); }
+		} ownFont;
+		const bool atGameSize = !a_editorOpen || gameSize_ || std::chrono::steady_clock::now() < peekUntil_;
+		scale_.Prepare(*pub, a_displaySize, atGameSize ? Core::ConfigManager::GetSingleton()->GetHudScaleFast() : 1.0f, a_dt);
+		if (scale_.On() && a_editorOpen) a_canDragCanvas = false;
+
 		const HudPreset& preset = pub->preset;
 		const auto* cfgMgr = Core::ConfigManager::GetSingleton();
 		const bool  snapGrid = cfgMgr->IsSnapToGridFast();
@@ -1141,9 +1151,9 @@ namespace Elerium::HUD
 			const auto& w = preset.widgets[idx];
 			if (!w.enabled) continue;
 
-			const WidgetRect wr = ComputeWidgetRect(w, a_displaySize, preset.safeZoneMarginX, preset.safeZoneMarginY);
+			const WidgetRect wr = scale_.Local(w, ComputeWidgetRect(w, a_displaySize, preset.safeZoneMarginX, preset.safeZoneMarginY));
 			if (a_editorOpen) {
-				hitList_.push_back({ w.id, wr, w.locked });
+				hitList_.push_back({ w.id, scale_.Of(w.id).To(wr), w.locked });
 			}
 
 			float  curV = 0.0f, maxV = 100.0f, pct = 1.0f;
@@ -1339,7 +1349,8 @@ namespace Elerium::HUD
 				0.0f, 1.0f);
 			if (!showcase_) {
 				auto& d = drawn_[w.id];
-				d.rect = wr;
+				d.scale = scale_.Of(w.id).k;
+				d.rect = scale_.Of(w.id).To(wr);
 				d.alpha = drawAlpha;
 				d.hidden = hidden;
 				d.label = lBuf;
@@ -1355,6 +1366,7 @@ namespace Elerium::HUD
 			}
 			if (drawAlpha <= 0.01f && !a_editorOpen) continue;
 
+			scale_.Begin(bg, w, wr);
 			switch (w.kind) {
 			case WidgetKind::HealthBar:
 			case WidgetKind::MagickaBar:
@@ -1463,9 +1475,10 @@ namespace Elerium::HUD
 				DrawNotificationFeedWidget(bg, w, wr.min, wr.max, drawAlpha, tracker->GetNotificationsCopy(), preview);
 				break;
 			}
+			scale_.End();
 
 			// Visual editor wireframe + 8 handles
-			if (a_editorOpen) {
+			if (a_editorOpen && !scale_.On()) {
 				const bool isSel = (w.id == selectedId);
 				const ImU32 boxCol = isSel ? IM_COL32(60, 225, 255, 245) : IM_COL32(160, 185, 210, 95);
 				bg->AddRect(wr.min, wr.max, boxCol, 0.0f, 0, isSel ? 2.0f : 1.0f);

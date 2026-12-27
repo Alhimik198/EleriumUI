@@ -89,7 +89,7 @@ namespace Elerium::UI
 	{
 		const float  h = ImGui::GetFrameHeight();
 		const ImVec2 p0 = ImGui::GetCursorScreenPos();
-		const bool   clicked = ImGui::Button(a_id, ImVec2(34, 0));
+		const bool   clicked = ImGui::Button(a_id, ImVec2(std::floor(34.0f * Big()), 0));
 		const bool   hov = ImGui::IsItemHovered();
 		auto*        dl = ImGui::GetWindowDrawList();
 		const ImU32  c = Col(hov ? kGoldText : Theme::kText);

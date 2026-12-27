@@ -514,7 +514,8 @@ namespace Elerium::API::SpfBridge
 						{ "why", nullptr },
 						{ "alpha", 0.0 },
 						{ "rule", HUD::VisibilityModeName(w.visibility.mode) },
-						{ "rect", screen.x > 1.0f ? RectJson(HUD::ComputeWidgetRect(w, screen, preset.safeZoneMarginX, preset.safeZoneMarginY)) : json(nullptr) },
+						{ "rect", screen.x > 1.0f ? RectJson(canvas->Scale().Seen(w, HUD::ComputeWidgetRect(w, screen, preset.safeZoneMarginX, preset.safeZoneMarginY))) : json(nullptr) },
+						{ "scale", Num(canvas->Scale().Of(w.id).k) },
 						{ "value", nullptr }
 					};
 					const auto  it = canvas->LastDrawn().find(w.id);
@@ -934,12 +935,19 @@ namespace Elerium::API::SpfBridge
 				if (!it->is_number() || it->get<double>() < 0.6 || it->get<double>() > 2.5) Fail("bad_args", "'set' must be from 0.6 to 2.5");
 				set = it->get<float>();
 			}
-			return OnMain([set]() {
+			std::optional<float> hud;
+			if (const auto it = a_args.find("hud"); it != a_args.end() && !it->is_null()) {
+				if (!it->is_number() || it->get<double>() < 0.6 || it->get<double>() > 2.0) Fail("bad_args", "'hud' must be from 0.6 to 2");
+				hud = it->get<float>();
+			}
+			return OnMain([set, hud]() {
+				if (hud) Core::ConfigManager::GetSingleton()->Update([&](Core::PluginConfig& c) { c.hudScale = *hud; });
 				if (set) {
 					Core::ConfigManager::GetSingleton()->Update([&](Core::PluginConfig& c) { c.uiScale = *set; });
 					OverlayRenderer::GetSingleton()->RequestThemeApply();
 				}
-				return json{ { "scale", Num(Core::ConfigManager::GetSingleton()->Get().uiScale) }, { "min", 0.6 }, { "max", 2.5 } };
+				const auto cfg = Core::ConfigManager::GetSingleton()->Get();
+				return json{ { "scale", Num(cfg.uiScale) }, { "min", 0.6 }, { "max", 2.5 }, { "hud", Num(cfg.hudScale) }, { "hud_min", 0.6 }, { "hud_max", 2.0 } };
 			});
 		}
 
@@ -1073,7 +1081,7 @@ namespace Elerium::API::SpfBridge
 			{ "preset", "The HUD presets; switch to one.", R"({"set":"str?"})", &Preset },
 			{ "skin", "The skins of the windows, the Tab menu and the HUD; put one on.", R"({"windows":"str?","tab_menu":"str?","hud":"str?"})", &Skin },
 			{ "bundle", "The ready-made bundles; apply one.", R"({"set":"str?"})", &Bundle },
-			{ "scale", "The interface scale; set it.", R"({"set":"float?"})", &Scale },
+			{ "scale", "The size of the windows and of the HUD; set them.", R"({"set":"float?","hud":"float?"})", &Scale },
 			{ "settings", "Every setting of EleriumUI.ini, or one by name; change it.", R"({"name":"str?","value":"str?"})", &Settings },
 			{ "feed", "The last lines sent to the notification feed.", R"({"limit":"int?"})", &Feed },
 		};

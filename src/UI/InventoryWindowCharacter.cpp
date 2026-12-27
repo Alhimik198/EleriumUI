@@ -198,7 +198,7 @@ namespace Elerium::UI
 		const float  fs = ImGui::GetFontSize();
 
 		// --- level badge + name ---
-		const float  d = 21.0f;
+		const float  d = 21.0f * Big();
 		const ImVec2 c(o.x + d + 1, o.y + d + 1);
 		dl->AddQuadFilled(ImVec2(c.x, c.y - d), ImVec2(c.x + d, c.y), ImVec2(c.x, c.y + d), ImVec2(c.x - d, c.y), IM_COL32(16, 15, 14, 255));
 		dl->AddQuad(ImVec2(c.x, c.y - d), ImVec2(c.x + d, c.y), ImVec2(c.x, c.y + d), ImVec2(c.x - d, c.y), Col(kFrame), 1.5f);
@@ -216,8 +216,11 @@ namespace Elerium::UI
 		ImGui::TextColored(MS().title, "%s", name.c_str());
 		ImGui::PopFont();
 		ImGui::SetCursorScreenPos(ImVec2(tx, ImGui::GetCursorScreenPos().y - 2));
-		ImGui::TextColored(Theme::kMuted, "%s %u%s%s", Tr("Level", "Уровень"), static_cast<unsigned>(a_snap.level),
-			a_snap.raceName.empty() ? "" : "  ·  ", a_snap.raceName.c_str());
+		{
+			const std::string line = std::format("{} {}{}{}", Tr("Level", "Уровень"), a_snap.level, a_snap.raceName.empty() ? "" : "  ·  ", a_snap.raceName);
+			TextFit(dl, ImGui::GetCursorScreenPos(), o.x + cw - tx, fs, 0.0f, Col(Theme::kMuted), line.c_str());
+			ImGui::Dummy(ImVec2(1, fs));
+		}
 		// progress to the next level
 		{
 			const float y = o.y + d * 2 + 4;
@@ -235,12 +238,12 @@ namespace Elerium::UI
 		// --- headline stats ---
 		auto big = [&](HUD::IconId a_icon, const char* a_label, const std::string& a_value, const ImVec4& a_tint) {
 			const ImVec2 p = ImGui::GetCursorScreenPos();
-			const float  r = 17.0f;
+			const float  r = 17.0f * Big();
 			const ImVec2 cc(p.x + r + 2, p.y + r + 2);
 			dl->AddCircleFilled(cc, r, IM_COL32(20, 19, 18, 255), 24);
 			dl->AddCircle(cc, r, Col(kFrame, 0.8f), 24, 1.2f);
 			HUD::IconRenderer::GetSingleton()->DrawIcon(dl, a_icon, ImVec2(cc.x - r * 0.6f, cc.y - r * 0.6f), ImVec2(cc.x + r * 0.6f, cc.y + r * 0.6f), Col(a_tint));
-			dl->AddText(ImVec2(p.x + r * 2 + 12, p.y), SkinCol(MS().label), a_label);
+			TextFit(dl, ImVec2(p.x + r * 2 + 12, p.y), cw - r * 2 - 12, fs, 0.0f, SkinCol(MS().label), a_label);
 			dl->AddText(ImVec2(p.x + r * 2 + 12, p.y + fs + 1), Col(kGoldText), a_value.c_str());
 			ImGui::Dummy(ImVec2(cw, r * 2 + 8));
 		};
@@ -257,8 +260,8 @@ namespace Elerium::UI
 		ImGui::Dummy(ImVec2(cw, 8));
 		auto row = [&](const char* a_label, const std::string& a_value, const ImVec4& a_col) {
 			const ImVec2 p = ImGui::GetCursorScreenPos();
-			dl->AddText(ImVec2(p.x + 6, p.y), SkinCol(MS().label), a_label);
 			const ImVec2 ts = ImGui::CalcTextSize(a_value.c_str());
+			TextFit(dl, ImVec2(p.x + 6, p.y), std::max(20.0f, cw - ts.x - 20), fs, 0.0f, SkinCol(MS().label), a_label);
 			dl->AddText(ImVec2(p.x + cw - ts.x - 6, p.y), Col(SkinInk(a_col)), a_value.c_str());
 			ImGui::Dummy(ImVec2(cw, fs + 9));
 		};
@@ -284,7 +287,7 @@ namespace Elerium::UI
 			const bool hv = ImGui::IsItemHovered();
 			ImGui::PopID();
 			ImGui::RenderArrow(dl, ImVec2(p.x + 4, p.y + 4 + fs * 0.1f), hv ? Col(kGoldText) : SkinCol(MS().label), open ? ImGuiDir_Down : ImGuiDir_Right, 0.7f);
-			dl->AddText(ImVec2(p.x + 6 + fs, p.y + 3), hv ? Col(kGoldText) : SkinCol(MS().title), a_label);
+			TextFit(dl, ImVec2(p.x + 6 + fs, p.y + 3), cw - fs - 8, fs, 0.0f, hv ? Col(kGoldText) : SkinCol(MS().title), a_label);
 			return open;
 		};
 		// two label / value pairs a row
@@ -292,8 +295,8 @@ namespace Elerium::UI
 			const float  half = cw * 0.5f;
 			const ImVec2 p = ImGui::GetCursorScreenPos();
 			const float  x = p.x + (a_i % 2) * half;
-			dl->AddText(ImVec2(x + 6, p.y), SkinCol(MS().label), a_label);
 			const ImVec2 ts = ImGui::CalcTextSize(a_value.c_str());
+			TextFit(dl, ImVec2(x + 6, p.y), std::max(16.0f, half - ts.x - 18), fs, 0.0f, SkinCol(MS().label), a_label);
 			dl->AddText(ImVec2(x + half - ts.x - 8, p.y), Col(SkinInk(a_col)), a_value.c_str());
 			if (a_i % 2 == 1) ImGui::Dummy(ImVec2(cw, fs + 7));
 		};
@@ -720,8 +723,10 @@ namespace Elerium::UI
 			DrawItemImage(a_dl, *a_ghost, ImVec2(a_p0.x + pad, a_p0.y + pad), ImVec2(a_p1.x - pad, a_p1.y - pad), 0.28f, false);
 		} else if (a_label) {
 			const float  maxW = a_p1.x - a_p0.x - 4;
-			const ImVec2 ts = ImGui::CalcTextSize(a_label, nullptr, false, maxW);
-			a_dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(a_p0.x + std::max(2.0f, (a_p1.x - a_p0.x - ts.x) * 0.5f), a_p0.y + (a_p1.y - a_p0.y - ts.y) * 0.5f),
+			// a cell keeps its size: larger words get no larger than it has room for
+			const float  fz = Big() > 1.0f ? std::clamp((a_p1.x - a_p0.x) * 0.24f, 11.0f, ImGui::GetFontSize()) : ImGui::GetFontSize();
+			const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fz, FLT_MAX, maxW, a_label);
+			a_dl->AddText(ImGui::GetFont(), fz, ImVec2(a_p0.x + std::max(2.0f, (a_p1.x - a_p0.x - ts.x) * 0.5f), a_p0.y + (a_p1.y - a_p0.y - ts.y) * 0.5f),
 				Col(Theme::kMuted, SkinIsLight() ? 1.0f : 0.7f), a_label, nullptr, maxW);
 		}
 	}
@@ -1177,7 +1182,7 @@ namespace Elerium::UI
 	{
 		auto*       lo = Game::Loadouts::GetSingleton();
 		auto*       dl = ImGui::GetWindowDrawList();
-		const float h = 26.0f;
+		const float h = std::floor(26.0f * Big());
 		const float y = a_s1.y - h - 6.0f;
 		const float maxW = (a_s1.x - a_s0.x - 18.0f) * 0.5f;
 		auto pill = [&](Game::LoadoutRow a_row, float a_x, bool a_right, const char* a_label) {
@@ -1196,10 +1201,7 @@ namespace Elerium::UI
 			ImGui::InvisibleButton("##lname", ImVec2(w - 2 * h, h));
 			const bool hov = ImGui::IsItemHovered();
 			if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) ImGui::OpenPopup("##lokeys");
-			const ImVec2 ts = ImGui::CalcTextSize(txt.c_str());
-			dl->PushClipRect(ImVec2(p0.x + h, p0.y), ImVec2(p1.x - h, p1.y), true);
-			dl->AddText(ImVec2(p0.x + (w - ts.x) * 0.5f, p0.y + (h - ts.y) * 0.5f), Col(hov ? kGoldText : Theme::kText), txt.c_str());
-			dl->PopClipRect();
+			TextFit(dl, ImVec2(p0.x + h + 3, p0.y), std::max(10.0f, w - 2 * h - 6), h, 0.5f, Col(hov ? kGoldText : Theme::kText), txt.c_str());
 			if (hov) {
 				ImGui::BeginTooltip();
 				for (int i = 0; i < Game::Loadouts::Profiles(a_row); ++i) {
@@ -1228,17 +1230,17 @@ namespace Elerium::UI
 				for (int i = 0; i < Game::Loadouts::Profiles(a_row); ++i) {
 					const bool cur = i == act;
 					if (ImGui::Selectable(std::format("{} {}{}##lsel{}", a_label, i + 1, cur ? Tr("  (worn)", "  (надето)") : (lo->IsEmpty(a_row, i) ? Tr("  - empty", "  - пусто") : ""), i).c_str(),
-							cur, ImGuiSelectableFlags_DontClosePopups, ImVec2(170, 0))) {
+							cur, ImGuiSelectableFlags_DontClosePopups, ImVec2(170 * Big(), 0))) {
 						lo->RequestSelect(a_row, i);
 					}
-					ImGui::SameLine(185);
-					keyButton(base + i, 150);
+					ImGui::SameLine(185 * Big());
+					keyButton(base + i, 150 * Big());
 				}
 				ImGui::Separator();
 				ImGui::TextColored(Theme::kMuted, "%s", Tr("Previous / next:", "Пред. / след.:"));
-				keyButton(cyc + 1, 160);
+				keyButton(cyc + 1, 160 * Big());
 				ImGui::SameLine();
-				keyButton(cyc, 160);
+				keyButton(cyc, 160 * Big());
 				ImGui::EndPopup();
 			} else if (mineCapturing && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
 				// the popup closed while waiting for a key (the Sets tab has the same keys in a popup of its own:

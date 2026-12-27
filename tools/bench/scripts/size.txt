@@ -1,0 +1,62 @@
+frames 2
+click 1420 31
+move 600 500
+gamesize 1
+load BrassAutomaton
+spf scale {"hud":0.75}
+frames 20
+sizes
+shot BrassAutomaton_75
+spf scale {"hud":1.5}
+frames 20
+sizes
+shot BrassAutomaton_150
+spf scale {"hud":2.0}
+frames 20
+sizes
+shot BrassAutomaton_200
+load EleriumDefault
+spf scale {"hud":0.75}
+frames 20
+sizes
+shot EleriumDefault_75
+spf scale {"hud":1.5}
+frames 20
+sizes
+shot EleriumDefault_150
+spf scale {"hud":2.0}
+frames 20
+sizes
+shot EleriumDefault_200
+load DiabloOrbs
+spf scale {"hud":0.75}
+frames 20
+sizes
+shot DiabloOrbs_75
+spf scale {"hud":1.5}
+frames 20
+sizes
+shot DiabloOrbs_150
+spf scale {"hud":2.0}
+frames 20
+sizes
+shot DiabloOrbs_200
+load NordicForge
+spf scale {"hud":0.75}
+frames 20
+sizes
+shot NordicForge_75
+spf scale {"hud":1.5}
+frames 20
+sizes
+shot NordicForge_150
+spf scale {"hud":2.0}
+frames 20
+sizes
+shot NordicForge_200
+spf scale {"set":1}
+character 330 character_100
+spf scale {"set":1.5}
+character 330 character_150
+spf scale {"set":2}
+character 330 character_200

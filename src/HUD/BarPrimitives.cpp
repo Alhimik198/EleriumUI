@@ -1,5 +1,6 @@
 #include "HUD/BarPrimitives.h"
 #include "Core/Config.h"
+#include "HUD/HudScale.h"
 #include "HUD/TextureManager.h"
 
 #include <numbers>
@@ -222,8 +223,9 @@ namespace Elerium::HUD::BarPrimitives
 			const bool  dark = 0.30f * r + 0.59f * g + 0.11f * b < 70.0f;
 			// whole pixels: a part of one blurs small letters. The words themselves stand on one too, else the edge
 			// is thicker on one side
-			const float d = std::max(1.0f, std::round(a_fontSize * 0.055f));
-			a_pos = ImVec2(std::round(a_pos.x), std::round(a_pos.y));
+			const float px = HudScale::Pixel();
+			const float d = std::max(1.0f, std::round(a_fontSize * 0.055f / px)) * px;
+			a_pos = HudScale::Snap(a_pos);
 			const float whole = static_cast<float>(a_col >> 24) * edge;
 			const ImU32 base = dark ? IM_COL32(245, 240, 228, 0) : IM_COL32(4, 5, 8, 0);
 			const auto  at = [&](float a_x, float a_y, float a_part) {
@@ -235,6 +237,9 @@ namespace Elerium::HUD::BarPrimitives
 			}
 			at(0.0f, -d, 0.90f);
 			at(0.0f, d, 0.90f);
+		} else if (HudScale::Pixel() != 1.0f) {
+			a_pos = HudScale::Snap(a_pos);
+			if (a_shadow) a_dl->AddText(a_font, a_fontSize, ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), IM_COL32(0, 0, 0, (a_col >> 24) * 4 / 5), a_text);
 		} else if (a_shadow) {
 			const ImU32 shCol = IM_COL32(0, 0, 0, (a_col >> 24) * 4 / 5);
 			a_dl->AddText(a_font, a_fontSize, ImVec2(a_pos.x + 1.0f, a_pos.y + 1.0f), shCol, a_text);

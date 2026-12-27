@@ -34,5 +34,9 @@ A script is one word a line:
 | `loot ...`, `message ...` | a line in the feed: a thing picked up, a message of the game |
 | `notes`, `report` | made-up notes for Diagnostics; its report saved |
 | `spf name {json}` | a command of `docs/SPF_BRIDGE.md` (windows, HUD, settings), its answer printed; not those that need the game |
+| `gamesize 0/1`, `sizes` | the HUD at `hud_scale` in Studio; what each widget grew by, `BAD` where two lie on each other |
+| `character width name` | the character's column, the sets and the footer of the inventory, with made-up numbers |
 | `cfg`, `info`, `stages` | the settings, the preset, the drawing's stages printed |
 | `sleep ms` | waits |
+
+`BENCH_SCREEN=3440x1440` draws on another screen (1920x1080 when not set). `BENCH_PRESETS=folder` adds copies of the presets in it.

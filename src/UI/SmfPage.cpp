@@ -230,7 +230,14 @@ namespace Elerium::UI::Smf
 					s_edit = 0.0f;
 					Change([v](Cfg& c) { c.uiScale = v; }, After::Theme);
 				}
-				Tip(T("The text and controls of every Elerium window, and the text on the HUD. For a 4K screen: 150 - 200 %.", "Текст и элементы всех окон Elerium и текст на HUD. Для экрана 4K: 150 - 200 %."));
+				Tip(T("The text and controls of every Elerium window. For a 4K screen: 150 - 200 %.", "Текст и элементы всех окон Elerium. Для экрана 4K: 150 - 200 %."));
+				float hud = g_cfg.hudScale * 100.0f;
+				ImGui::SetNextItemWidth(260.0f);
+				if (ImGui::SliderFloat(Id(T("HUD size", "Размер HUD"), "hudscale").c_str(), &hud, 60.0f, 200.0f, "%.0f %%")) {
+					const float v = std::clamp(std::round(hud / 5.0f) * 0.05f, 0.6f, 2.0f);
+					Change([v](Cfg& c) { c.hudScale = v; });
+				}
+				Tip(T("Bars, gaps, pictures and words of the HUD together. Where there is no room a part of it grows less.", "Полоски, отступы, картинки и текст HUD вместе. Где места нет, часть HUD растёт меньше."));
 			}
 
 			Check("simple", T("Simple mode", "Простой режим"), &Cfg::simpleMode);

@@ -26,6 +26,7 @@
 - **The HUD's text has a dark edge** and reads on snow and sky (`[General] hud_text_outline`, 0 to 1, 0.7 by default; Settings > General). 0 leaves the widgets' own shadow as it was. Words on a dark panel of their own have none, and a dimmed bar's words dim less than the bar.
 - **Alchemy in the Elerium window is on by default** for new installs, after being tried in play (yours stays as you set it).
 - **No second question at the benches**: the game's "Do you want to create this item?" after every craft, improvement and potion is answered for you (`[Inventory] confirm_crafting = true` brings it back; Settings > Menus and looting). Enchanting and learning are asked in Elerium's own window, with the names of what is made, used up or destroyed.
+- **HUD size** (`[General] hud_scale`, 60 to 200 %, Settings > General): bars, gaps, pictures and words grow together, each part of the screen from its own edge, the bars over heads and the damage numbers too. Parts that would meet, or leave the screen, stop growing there. At 100 % nothing changes by a pixel. Studio lays the HUD out at 100 % and shows it at its size in the game by a button. The interface scale is for the windows alone now: the HUD's words no longer follow it.
 - **Crafting page**: groups and recipes that can be made come first, the first of them is chosen at once, and only the materials that are short are red (named first).
 - **"Hide all of them" leaves working menus alone**: scene menus (OStim), the choice of Better Third Person Selection, SkyParkour's prompt, menus with a cursor or a pause. They are marked (!) and can still be hidden one by one. Diagnostics tells of those hidden before, with a button that shows them.
 - **Diagnostics**: tells menus set to Elerium's from those really opened since the start; the report lists what is hidden by name and the six longest frames with their time and cause, and only DLLs among the plugins. Its files are read in the background.
@@ -39,6 +40,7 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **The character in the inventory at a large interface scale** (1.5 to 2): rows, the level, the sets' switchers and the bag's footer are as high as their words, and long words get smaller instead of being cut.
 - **Enchanting a second item without leaving the table**: after a weapon, armour and its enchantments stayed grey. What goes together is now told as the game tells it, with the kinds of armour an enchantment is for.
 - What the game says of an item learnt from is shown on the page, not in a box over it.
 - What the game says of a potion (made, effects learnt) is shown without its markup.

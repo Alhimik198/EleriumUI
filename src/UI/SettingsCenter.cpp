@@ -1,4 +1,5 @@
 #include "UI/SettingsCenter.h"
+#include "HUD/HudCanvasRenderer.h"
 #include "Core/Config.h"
 #include "Core/MainTask.h"
 #include "Core/PerfMonitor.h"
@@ -340,8 +341,17 @@ namespace Elerium::UI
 				Core::ConfigManager::GetSingleton()->FlushIfDirty();
 				OverlayRenderer::GetSingleton()->RequestThemeApply();
 			}
-			Help(Tr("The text and controls of every Elerium window, and the text on the HUD. For a 4K screen: 150 - 200 %.",
-				"Текст и элементы всех окон Elerium и текст на HUD. Для экрана 4K: 150 - 200 %."));
+			Help(Tr("The text and controls of every Elerium window. The HUD has a size of its own, below. For a 4K screen: 150 - 200 %.",
+				"Текст и элементы всех окон Elerium. У HUD свой размер, ниже. Для экрана 4K: 150 - 200 %."));
+			float hud = cfg.hudScale * 100.0f;
+			ImGui::SetNextItemWidth(230.0f * ImGui::GetFontSize() / 17.5f);
+			if (SI::SliderFloat(Tr("HUD size", "Размер HUD"), &hud, 60.0f, 200.0f, "%.0f %%")) {
+				const float v = std::round(hud / 5.0f) * 0.05f;
+				Core::ConfigManager::GetSingleton()->Update([v](Core::PluginConfig& c) { c.hudScale = v; });
+			}
+			if (ImGui::IsItemActive()) HUD::HudCanvasRenderer::GetSingleton()->PeekAtGameSize();
+			Help(Tr("Bars, gaps, pictures and words of the HUD together, each part of the screen from its own edge. Where two parts would meet, they stop growing. Places in Studio are kept as at 100 %.",
+				"Полоски, отступы, картинки и текст HUD вместе, каждая часть экрана от своего края. Где две части упёрлись бы друг в друга, они перестают расти. Места виджетов в Студии хранятся как при 100 %."));
 		}
 	}
 
@@ -432,9 +442,6 @@ namespace Elerium::UI
 		DrawLanguage();
 		ImGui::SeparatorText(Tr("Size and style", "Размер и стиль"));
 		DrawScale();
-		ImGui::AlignTextToFramePadding();
-		ImGui::Text("%s:", Tr("Window style", "Стиль окон"));
-		SI::Spot::Item(Tr("Window style", "Стиль окон"));
 		{
 			float edge = cfg.hudTextOutline * 100.0f;
 			ImGui::SetNextItemWidth(230.0f * ImGui::GetFontSize() / 17.5f);
@@ -443,6 +450,9 @@ namespace Elerium::UI
 			}
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("A dark edge around the words, so that they read on snow and sky.", "Тёмный край вокруг букв, чтобы их было видно на снегу и небе."));
 		}
+		ImGui::AlignTextToFramePadding();
+		ImGui::Text("%s:", Tr("Window style", "Стиль окон"));
+		SI::Spot::Item(Tr("Window style", "Стиль окон"));
 		ImGui::SameLine();
 		for (int t = 0; t < 2; ++t) {
 			if (t) ImGui::SameLine();
@@ -812,6 +822,7 @@ namespace Elerium::UI
 				c.timeFormat = d.timeFormat;
 				c.hudTextOutline = d.hudTextOutline;
 				c.uiScale = d.uiScale;
+				c.hudScale = d.hudScale;
 				c.pauseInEditor = d.pauseInEditor;
 				c.showGuides = d.showGuides;
 				c.gridSize = d.gridSize;

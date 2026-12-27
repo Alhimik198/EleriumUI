@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/CombatTracker.h"
+#include "HUD/HudScale.h"
 #include "HUD/HudTypes.h"
 
 namespace Elerium::Game
@@ -47,10 +48,17 @@ namespace Elerium::HUD
 			bool        bar{ false };
 			float       cur{ 0.0f }, max{ 0.0f }, pct{ 0.0f };
 			bool        sample{ false };    // Studio's sample values
+			float       scale{ 1.0f };      // of its part of the screen (hud_scale, or as much of it as there is room for)
 		};
 		const std::unordered_map<std::string, Drawn>& LastDrawn() const noexcept { return drawn_; }
 		bool DrawnLately() const { return std::chrono::steady_clock::now() - drawnAt_ < std::chrono::milliseconds(500); }
 		ImVec2                                        DrawnScreen() const noexcept { return drawnScreen_; }
+		const HudScale& Scale() const noexcept { return scale_; }
+		// Studio lays the HUD out at 100 %, where its places are kept; at its size in the game it is only looked at
+		void ViewAtGameSize(bool a_on) noexcept { gameSize_ = a_on; }
+		bool AtGameSize() const noexcept { return gameSize_; }
+		void PeekAtGameSize() { peekUntil_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(1200); }  // while the size is being set
+		static constexpr float kFont = 17.5f;  // the HUD's words are of its own size, not of the windows' (ui_scale)
 		// the setup wizard shows a preset with sample values (as Studio's preview, without its frames) -
 		// its own copy, not the active one; null = off. Render thread only.
 		void SetShowcase(std::shared_ptr<const PublishedPreset> a_pub) noexcept { showcase_ = std::move(a_pub); }
@@ -84,6 +92,9 @@ namespace Elerium::HUD
 		std::unordered_map<std::string, WidgetAnimState> animStates_;
 		std::vector<RenderedBounds>                      hitList_;
 		std::unordered_map<std::string, Drawn>           drawn_;
+		HudScale                                         scale_;
+		bool                                             gameSize_{ false };
+		std::chrono::steady_clock::time_point            peekUntil_{};
 		std::chrono::steady_clock::time_point            drawnAt_{};
 		ImVec2                                           drawnScreen_{};
 		std::shared_ptr<const PublishedPreset>           showcase_;

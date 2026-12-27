@@ -1,4 +1,6 @@
 #include "HUD/WorldHudRenderer.h"
+#include "HUD/HudCanvasRenderer.h"
+#include "Core/Config.h"
 #include "Game/CombatTracker.h"
 #include "Game/GameTelemetry.h"
 #include "HUD/BarPrimitives.h"
@@ -100,6 +102,7 @@ namespace Elerium::HUD
 		if (!a_previewMode && (!a_snap.inGame || a_snap.hideForMenu)) return;
 
 		elapsedSec_ += a_dt;
+		const float size = Core::ConfigManager::GetSingleton()->GetHudScaleFast();  // the whole HUD's; there is room enough here
 		auto* tracker = Game::CombatTracker::GetSingleton();
 		const CameraProj proj = a_snap.inGame
 		                            ? BuildCameraProj(RE::Main::WorldRootCamera(), a_displaySize.x, a_displaySize.y)
@@ -130,12 +133,12 @@ namespace Elerium::HUD
 			barCfg.style.enablePhantom = eb.showPhantomTrail;
 
 			ImFont*     font = ImGui::GetFont();
-			const float baseFont = ImGui::GetFontSize();
+			const float baseFont = HudCanvasRenderer::kFont * size;
 
 			const std::string bossTag = std::format("[{}] ", UI::Tr("Boss", "Босс"));
 			auto drawOneActorBar = [&](const Game::WorldActorInfo& a_act, ImVec2 a_headPx, float a_distScale) {
-				const float bw = eb.barWidth * a_distScale;
-				const float bh = eb.barHeight * a_distScale;
+				const float bw = eb.barWidth * a_distScale * size;
+				const float bh = eb.barHeight * a_distScale * size;
 				ImVec4 rect(a_headPx.x - bw * 0.5f, a_headPx.y - bh, a_headPx.x + bw * 0.5f, a_headPx.y);
 
 				// Vertical de-overlap with previously placed actor bars
@@ -143,7 +146,7 @@ namespace Elerium::HUD
 					bool hit = false;
 					for (const auto& pr : placedBarRects_) {
 						if (RectsOverlap(rect, pr)) {
-							const float shift = (rect.w - pr.y) + 18.0f;
+							const float shift = (rect.w - pr.y) + 18.0f * size;
 							rect.y -= shift;
 							rect.w -= shift;
 							hit = true;
@@ -286,7 +289,7 @@ namespace Elerium::HUD
 			const auto& fd = a_cfg.floatingDamage;
 			const auto  popups = tracker->GetPopupsCopy();
 			ImFont*     font = ImGui::GetFont();
-			const float baseFont = ImGui::GetFontSize();
+			const float baseFont = HudCanvasRenderer::kFont * size;
 
 			for (const auto& p : popups) {
 				ImVec2 screenAnchor{};

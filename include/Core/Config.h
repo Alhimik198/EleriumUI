@@ -11,7 +11,8 @@ namespace Elerium::Core
 		bool        trueHudBridge{ false };  // opt-in: wraps TrueHUD's interface (another DLL's vtable)  // with TrueHUD installed: its lock-on target, bosses, special bar in Elerium's HUD too
 		bool        pauseInEditor{ false };
 		bool          simpleMode{ false };  // the settings and Studio: only the main choices
-		float       uiScale{ 1.00f };
+		float       uiScale{ 1.00f };   // the windows
+		float       hudScale{ 1.00f };  // the whole HUD: bars, gaps, pictures and words (HUD::HudScale)
 		std::string language{ "en" };
 		float       hudTextOutline{ 0.7f };  // the dark edge around the HUD's words: 0 none (only the widget's shadow) .. 1
 		int         timeFormat{ 0 };  // the time of day: 0 by the language, 1 24 hours, 2 AM / PM
@@ -149,6 +150,7 @@ namespace Elerium::Core
 		bool  IsShowGuidesFast() const noexcept { return showGuidesFast_.load(std::memory_order_acquire); }
 		float GetGridSizeFast() const noexcept { return gridSizeFast_.load(std::memory_order_acquire); }
 		bool  IsInventory3DIconsFast() const noexcept { return icons3DFast_.load(std::memory_order_acquire); }
+		float GetHudScaleFast() const noexcept { return hudScaleFast_.load(std::memory_order_acquire); }
 		float GetHudTextOutlineFast() const noexcept { return outlineFast_.load(std::memory_order_acquire); }
 		bool  IsShowNewItemsFast() const noexcept { return showNewFast_.load(std::memory_order_acquire); }
 
@@ -178,6 +180,7 @@ namespace Elerium::Core
 		std::atomic<bool>                     icons3DFast_{ true };
 		std::atomic<bool>                     showNewFast_{ true };
 		std::atomic<float>                    outlineFast_{ 0.7f };
+		std::atomic<float>                    hudScaleFast_{ 1.0f };
 		std::atomic<bool>                     dirty_{ false };
 		std::chrono::steady_clock::time_point lastDirtyAt_{};
 	};

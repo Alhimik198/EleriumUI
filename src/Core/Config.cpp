@@ -162,6 +162,7 @@ namespace Elerium::Core
 			else if (key == "truehud_bridge_trial") loaded.trueHudBridge = ParseBool(val, loaded.trueHudBridge);
 			else if (key == "pause_in_editor") loaded.pauseInEditor = ParseBool(val, loaded.pauseInEditor);
 			else if (key == "ui_scale") TryParseFloatClamped(val, loaded.uiScale, 0.60f, 2.50f);
+			else if (key == "hud_scale") TryParseFloatClamped(val, loaded.hudScale, 0.60f, 2.00f);
 			else if (key == "language") {
 				const auto low = FormUtils::ToLower(val);
 				// en, ru (built in) or the code of a Lang/<code>.json file
@@ -399,6 +400,7 @@ namespace Elerium::Core
 		gridSizeFast_.store(a_cfg.gridSize, std::memory_order_release);
 		icons3DFast_.store(a_cfg.inventory3DIcons, std::memory_order_release);
 		showNewFast_.store(a_cfg.inventoryShowNew, std::memory_order_release);
+		hudScaleFast_.store(a_cfg.hudScale, std::memory_order_release);
 		outlineFast_.store(a_cfg.hudTextOutline, std::memory_order_release);
 	}
 
@@ -464,6 +466,8 @@ namespace Elerium::Core
 		   << "hearth_skin_applied = " << (cfg.hearthSkinApplied ? "true" : "false") << "\n"
 		   << "; false = the setup wizard opens at the main menu (Settings > General opens it any time)\n"
 		   << "setup_done = " << (cfg.setupDone ? "true" : "false") << "\n"
+		   << "; the size of the whole HUD, 0.6 .. 2 (ui_scale is for the windows); where there is no room a part of it grows less\n"
+		   << "hud_scale = " << std::format("{:.2f}", cfg.hudScale) << "\n"
 		   << "; a dark edge around the HUD's words, so that they read on snow and sky: 0 (none) .. 1\n"
 		   << "hud_text_outline = " << std::format("{:.2f}", cfg.hudTextOutline) << "\n"
 		   << "; the time of day: auto (AM / PM in English, else 24 hours), 24h or 12h\n"
