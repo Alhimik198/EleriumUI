@@ -392,7 +392,13 @@ namespace Elerium::Game
 				// two bosses at once: the one shown stays while it is one; aiming at the other brings that up, not sooner
 				// than three seconds after the last change
 				const RE::FormID shownBoss = activeBoss_ ? activeBoss_->formId : 0;
-				const bool       settled = std::chrono::steady_clock::now() - bossSince_ > std::chrono::seconds(3);
+				// The game's crosshair takes no flying dragon: looked at for a moment counts as aimed at (about 7 degrees).
+				RE::FormID lookedAt = 0;
+				float      nearest = 0.9925f;
+				const auto now = std::chrono::steady_clock::now();
+				const bool looked = lookedAt_ != 0 && now - lookedSince_ > std::chrono::milliseconds(600);
+				const auto* camera = RE::Main::WorldRootCamera();  // its first axis looks forward
+				const bool settled = now - bossSince_ > std::chrono::seconds(3);
 
 				if (a_collectBoss && pinnedBossId != 0) {
 					if (auto* pa = RE::TESForm::LookupByID<RE::Actor>(pinnedBossId); pa && !pa->IsDisabled() && !pa->IsDead()) {
@@ -471,8 +477,18 @@ namespace Elerium::Game
 					const float dz = actor->GetPositionZ() - playerPos.z;
 					const float d2 = dx * dx + dy * dy + dz * dz;
 
-					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (6000.0f * 6000.0f)) {
-						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f) + (formId == shownBoss ? (settled ? 3000.0f : 1.0e6f) : 0.0f);
+					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (formId == shownBoss ? 7000.0f * 7000.0f : 6000.0f * 6000.0f)) {  // some slack: a dragon circles
+						if (camera) {
+							auto        to = ComputeActorTorsoWorldPos(actor) - camera->world.translate;
+							const auto& m = camera->world.rotate.entry;
+							const float len = to.Length();
+							const float c = len > 1.0f ? (to.x * m[0][0] + to.y * m[1][0] + to.z * m[2][0]) / len : 0.0f;
+							if (c > nearest) {
+								nearest = c;
+								lookedAt = formId;
+							}
+						}
+						const float score = (hpMax * 0.01f) + (isCrosshair || (looked && formId == lookedAt_) ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f) + (formId == shownBoss ? (settled ? 3000.0f : 1.0e6f) : 0.0f);
 						if (score > bestBossScore) {
 							bestBossScore = score;
 							WorldActorInfo b;
@@ -543,6 +559,10 @@ namespace Elerium::Game
 					wi.isCrosshairTarget = isCrosshair;
 					wi.hasLos = hasLos;
 					scannedWorld.push_back(std::move(wi));
+				}
+				if (lookedAt != lookedAt_) {
+					lookedAt_ = lookedAt;
+					lookedSince_ = now;
 				}
 
 				if (scannedWorld.size() > static_cast<std::size_t>(a_cfg.enemyBars.maxBars)) {

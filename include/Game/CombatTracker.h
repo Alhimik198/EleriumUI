@@ -228,6 +228,8 @@ namespace Elerium::Game
 		std::vector<CompanionInfo>       companions_;
 		std::optional<WorldActorInfo>    activeBoss_;
 		std::chrono::steady_clock::time_point bossSince_{};  // when it became that one (game thread)
+		RE::FormID                            lookedAt_{ 0 };  // the boss in the middle of the view, and since when
+		std::chrono::steady_clock::time_point lookedSince_{};
 		std::vector<FloatingDamagePopup> popups_;
 		std::vector<LootNotification>    notifications_;
 		HitMarkerState                   hitMarker_{};
