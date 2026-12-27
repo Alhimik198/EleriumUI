@@ -17,8 +17,8 @@ namespace Elerium::Core
 		float       hudTextOutline{ 0.7f };  // the dark edge around the HUD's words: 0 none (only the widget's shadow) .. 1
 		int         timeFormat{ 0 };  // the time of day: 0 by the language, 1 24 hours, 2 AM / PM
 		bool        smfRussian{ false };  // the SKSE Menu Framework page in Russian (its font may lack Cyrillic: English by default)
-		std::string activePreset{ "EleriumDefault" };
-		std::string iconPack{ "BorealGlass" };  // IconPacks/<name>: comes before Icons/ ("" = none)
+		std::string activePreset{ "TavernEvening" };
+		std::string iconPack{ "CopperForge" };  // IconPacks/<name>: comes before Icons/ ("" = none)
 		int         themeParts{ 14 };  // what a theme changes (UI::Themes::Part): all but the widgets' places
 		std::string activeBundle;   // the last bundle applied (Bundles/<id>)
 		bool        studioOtherHuds{ false };  // Studio: show (and edit) other mods' HUD elements on the canvas
@@ -76,8 +76,8 @@ namespace Elerium::Core
 		bool          inventoryIconNormalize{ true };   // lift dark 3D icons towards inventoryIconBrightness
 		float         inventoryIconBrightness{ 0.34f };
 		// the look of the inventory / magic / crafting window
-		std::string   menuSkin{ "NordicForge" };          // MenuSkins/<name>.json: the look of the windows
-		std::string   tweenSkin{ "BrassAutomaton" };                 // the Tab menu's look from another MenuSkins/<name>.json; empty: the windows' skin
+		std::string   menuSkin{ "TavernEvening" };          // MenuSkins/<name>.json: the look of the windows
+		std::string   tweenSkin{ "TavernEvening" };                 // the Tab menu's look from another MenuSkins/<name>.json; empty: the windows' skin
 		int           inventoryPanelSide{ 0 };        // 0 right, 1 centre, 2 left
 		bool          inventoryBagList{ false };      // the bag as rows (name, type, weight, value...) instead of cells
 		bool          inventoryContainerList{ false };

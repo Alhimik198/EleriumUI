@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-27
 
 ### Added
+- **A new default look, *TavernEvening***: the HUD, the windows and the Tab menu in dark wood and warm gold, with the Copper Forge icons. For new installs only; yours stays as you set it. The old default is the preset *EleriumDefault*.
 - **3D icons in the HUD without opening the inventory first**: what is taken in hand, the arrows, a torch and the quick slots get their icon at once, made before all others; the square stays empty for that moment and the icon fades in, instead of a flat picture that changes. Spells, powers and shouts show the picture they have on the magic page. Long weapons lie across the square, and a faint light behind lifts dark steel off a dark plate.
 - **Themes**, the first page of the settings (its pictures are in the simple mode too): a click on a picture changes the whole look. Boxes over them say what to change - the places of the HUD's widgets (off to begin with), the HUD's colours, the windows, the icons. *Bring back what was* undoes the last changes one by one, after a restart too; *As it was at first* goes straight to the look before the first of them. The look you have can be saved as a theme of your own (a `.elerium` file). Below, the main colour, the background, the opacity and the text size of the windows and the HUD together, with a sample beside them; words are kept readable on whatever is chosen. None of it writes over your presets and skins or the ready-made ones: the changes go to copies, "Name (theme)". Chosen rows and buttons take the skin's colour in every window, Studio and the settings too (they were wine red on most skins). For scripts: `theme`.
 - A price in a cell is always seen whole: one too wide for it loses its coin, then gets smaller figures (the next cell used to cover its end). The chance to pick a pocket and the materials' numbers too.

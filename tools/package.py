@@ -39,7 +39,7 @@ RUNTIME = [
 
 SOURCE_DIRS = ['src', 'include', 'extern', 'cmake', 'config', 'tools', 'docs']
 SOURCE_FILES = ['CMakeLists.txt', 'CMakePresets.json', 'build.bat', 'LICENSE', 'README.md']
-SOURCE_SKIP = ['__pycache__', '*.pyc', 'build', 'build_*', 'dist', '.vs', '*.user']
+SOURCE_SKIP = ['__pycache__', '*.pyc', 'AUDIT_*', 'build', 'build_*', 'dist', '.vs', '*.user']
 
 README = """Elerium UI {version}
 =================
@@ -97,10 +97,13 @@ def version():
 def check_ini():
     """Every key the plugin writes must be in config/EleriumUI.ini (it is the shipped default)."""
     code = open(os.path.join(ROOT, 'src', 'Core', 'Config.cpp'), encoding='utf-8').read()
-    body = code[code.find('bool ConfigManager::Save()'):]
+    start = code.find('std::ostringstream ss;')
+    if start < 0:
+        sys.exit('check_ini: the writer of the settings was not found in Config.cpp')
+    body = code[start:]
     written = set(re.findall(r'"([a-z_0-9]+) = ', body))
     written |= {f'outfit_{i}' for i in range(1, 6)} | {f'weapon_{i}' for i in range(1, 11)}
-    written -= {'outfit_', 'weapon_', 'quick_'}
+    written -= {'outfit_', 'weapon_', 'quick_', 'personal'}  # personal marks a player's own file: a fresh one has none
     ini = set(re.findall(r'^([a-z_0-9]+)\s*=', open(INI, encoding='utf-8').read(), re.M))
     missing = sorted(written - ini)
     if missing:

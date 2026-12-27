@@ -1,4 +1,4 @@
-# Elerium UI v0.6.2
+# Elerium UI v0.7.0
 
 Universal, non-destructive **Skyrim SE/AE HUD Compositor, Extended Compass, 3D World Combat HUD, Public SDK & Live WYSIWYG Layout Studio** (SKSE64 C++23 / `CommonLibSSE-NG` / Ring-Buffered DX11 ImGui).
 
