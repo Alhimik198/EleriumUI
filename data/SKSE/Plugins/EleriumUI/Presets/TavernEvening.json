@@ -1,11 +1,10 @@
 {
   "activeSkin": "BaldursGate3_Tactician",
-  "author": "Elerium UI (presets 4)",
+  "author": "Elerium UI",
   "format": "EleriumUI-Preset",
   "name": "TavernEvening",
   "safeZoneMarginX": 0.0,
   "safeZoneMarginY": 0.0,
-  "savedAt": "2026-11-27 09:00:51",
   "sleepWait": {
     "allNumbers": false,
     "dayNight": true,
@@ -50,7 +49,8 @@
     "hideStamina": true,
     "hideStealth": false,
     "hideSubtitles": false,
-    "hideTutorials": false
+    "hideTutorials": false,
+    "hiddenExternal": []
   },
   "version": 3,
   "widgets": [
