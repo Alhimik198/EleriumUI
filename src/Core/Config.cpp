@@ -176,7 +176,10 @@ namespace Elerium::Core
 			} else if (key == "studio_other_huds") {
 				loaded.studioOtherHuds = ParseBool(val, loaded.studioOtherHuds);
 			} else if (key == "active_bundle") {
-				loaded.activeBundle = FormUtils::SanitizeFilename(val);
+				// "my:Name": a theme of the player's own
+				loaded.activeBundle = val.starts_with("my:") ? "my:" + FormUtils::SanitizeFilename(val.substr(3)) : FormUtils::SanitizeFilename(val);
+			} else if (key == "theme_parts") {
+				loaded.themeParts = std::clamp(std::atoi(val.c_str()), 0, 15);
 			} else if (key == "active_preset" && !val.empty()) {
 				loaded.activePreset = FormUtils::SanitizeFilename(val);
 			} else if (key == "ui_theme") {
@@ -459,6 +462,8 @@ namespace Elerium::Core
 		   << "icon_pack = " << cfg.iconPack << "\n"
 		   << "; the last bundle applied in Studio > Presets and looks > Ready-made bundles (Bundles/<id>/bundle.json)\n"
 		   << "active_bundle = " << cfg.activeBundle << "\n"
+		   << "; what choosing a theme changes, added up: 1 the places of the HUD's widgets, 2 the HUD's colours, 4 the windows, 8 the icons\n"
+		   << "theme_parts = " << cfg.themeParts << "\n"
 		   << "; Studio: frames of other mods' HUD elements on the canvas, to move / scale them\n"
 		   << "studio_other_huds = " << (cfg.studioOtherHuds ? "true" : "false") << "\n"
 		   << "; hearth = the inventory's warm dark look for every window, slate = the old cyan look\n"

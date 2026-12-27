@@ -52,7 +52,7 @@ game's inventory, container and trade menus, so their Scaleform lists are gone b
 ## Windows, HUD and settings
 
 What a tester or a script needs to see and drive Elerium's own windows, which are drawn with ImGui and have no Scaleform to read.
-`preset`, `skin`, `bundle`, `scale` and `settings` change the player's own settings and are **kept**, as if set in the window:
+`preset`, `skin`, `bundle`, `theme`, `scale` and `settings` change the player's own settings and are **kept**, as if set in the window:
 read the value first and put it back. A change to a ready-made preset (a HUD skin too) makes the player's copy "<name> (mine)".
 
 | Command | Arguments | Answer |
@@ -65,6 +65,7 @@ read the value first and put it back. A change to a ready-made preset (a HUD ski
 | `preset` | `set?` | `active`, `ready_made`, `based_on`, `presets` [`name`, `ready_made`] |
 | `skin` | `windows?`, `tab_menu?` ("" = as the windows), `hud?` | `windows`, `tab_menu`, `hud`, `window_skins`, `hud_skins` |
 | `bundle` | `set?` (an id) | `last` (parts may have been changed since), `message`, `bundles` |
+| `theme` | `do?` (`list`, `apply`, `back`, `again`, `save`, `tune`), `id?`, `parts?` (`"layout+colours+windows+icons"`; without it what is ticked), `name?`, `accent?`, `background?` (`"#RRGGBB"`), `opacity?` (0.3-1), `text?` (0.8-1.3) | `ok`, `message`, `last`, `parts`, `back` and `again` (what they would undo, or null), `themes` [`id`, `name`, `mine`] |
 | `scale` | `set?` (0.6-2.5, the windows), `hud?` (0.6-2, the whole HUD) | `scale`, `min`, `max`, `hud`, `hud_min`, `hud_max` |
 | `settings` | `name?`, `value?` | without a name `settings`, all of them; with one `name`, `value`, `before`, `exact` |
 | `feed` | `limit?` (1-100) | `total` (the last 100 are kept), `lines`, the newest first |

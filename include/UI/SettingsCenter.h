@@ -16,6 +16,7 @@ namespace Elerium::UI
 		Advanced,     // the icons' upkeep, files, the profiler, the SDK
 		Diagnostics,  // what is wrong and why; a report to a file
 		Simple,       // the simple mode: the style, the size, what is on the screen
+		Themes,       // the whole look by a picture; the first in the list
 		COUNT
 	};
 
@@ -56,7 +57,7 @@ namespace Elerium::UI
 		void KeyButton(int a_id, std::uint32_t a_cur, bool a_combo, bool a_canClear, const char* a_unset,
 			std::function<void(std::uint32_t)> a_set, float a_width = 220.0f);
 
-		SettingsPage page_{ SettingsPage::General };
+		SettingsPage page_{ SettingsPage::Themes };
 		std::string  search_;
 		int          capturing_{ -1 };
 		float        scaleEdit_{ 0.0f };  // the interface scale while its slider is dragged; 0: not

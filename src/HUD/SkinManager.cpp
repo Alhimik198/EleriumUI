@@ -555,15 +555,10 @@ namespace Elerium::HUD
 		return true;
 	}
 
-	bool SkinManager::SaveSkinFromPreset(std::string_view a_name, const HudPreset& a_preset, std::string& a_outMsg)
+	SkinPack SkinManager::SkinOf(const HudPreset& a_preset)
 	{
-		const std::string clean = FormUtils::SanitizeFilename(a_name);
-		if (clean.empty()) {
-			a_outMsg = "Empty skin name.";
-			return false;
-		}
 		SkinPack s;
-		s.name = clean;
+		s.name = a_preset.activeSkin;
 		s.author = a_preset.author.empty() ? "User" : a_preset.author;
 		s.description = std::format("Extracted from preset '{}'", a_preset.name);
 
@@ -607,6 +602,18 @@ namespace Elerium::HUD
 				s.neutralEnd = w.style.fillColorEnd;
 			}
 		}
+		return s;
+	}
+
+	bool SkinManager::SaveSkinFromPreset(std::string_view a_name, const HudPreset& a_preset, std::string& a_outMsg)
+	{
+		const std::string clean = FormUtils::SanitizeFilename(a_name);
+		if (clean.empty()) {
+			a_outMsg = "Empty skin name.";
+			return false;
+		}
+		SkinPack s = SkinOf(a_preset);
+		s.name = clean;
 
 		if (!FormUtils::WriteTextFileAtomic(UserFiles::Own(UserFiles::Json("Skins", clean)), SkinToJson(s).dump(2))) {
 			a_outMsg = "Failed to write skin pack file.";

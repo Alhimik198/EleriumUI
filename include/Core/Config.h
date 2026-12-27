@@ -19,6 +19,7 @@ namespace Elerium::Core
 		bool        smfRussian{ false };  // the SKSE Menu Framework page in Russian (its font may lack Cyrillic: English by default)
 		std::string activePreset{ "EleriumDefault" };
 		std::string iconPack{ "BorealGlass" };  // IconPacks/<name>: comes before Icons/ ("" = none)
+		int         themeParts{ 14 };  // what a theme changes (UI::Themes::Part): all but the widgets' places
 		std::string activeBundle;   // the last bundle applied (Bundles/<id>)
 		bool        studioOtherHuds{ false };  // Studio: show (and edit) other mods' HUD elements on the canvas
 		// 0 = Hearth (the inventory's warm dark look, for every window), 1 = Slate (the old cyan look)

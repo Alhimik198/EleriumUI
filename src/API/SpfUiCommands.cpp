@@ -27,6 +27,7 @@
 #include "UI/OverlayRenderer.h"
 #include "UI/SettingsCenter.h"
 #include "UI/SetupWizard.h"
+#include "UI/Themes.h"
 #include "UI/UiItems.h"
 #include "Utils/FormUtils.h"
 
@@ -83,7 +84,7 @@ namespace Elerium::API::SpfBridge
 
 		// ------------------------------------------------------------------ page
 
-		constexpr const char* kSections[] = { "general", "inventory", "menus", "look", "keys", "advanced", "diagnostics", "simple" };
+		constexpr const char* kSections[] = { "general", "inventory", "menus", "look", "keys", "advanced", "diagnostics", "simple", "themes" };
 		static_assert(std::size(kSections) == static_cast<std::size_t>(SettingsPage::COUNT));
 		constexpr const char* kViews[] = { "presets", "widget", "elements", "world" };
 
@@ -918,6 +919,7 @@ namespace Elerium::API::SpfBridge
 		{
 			const auto set = Text(a_args, "set");
 			return OnMain([set]() {
+				if (set) UI::Themes::GetSingleton()->Remember(*set);
 				const std::string msg = set ? ApplyBundle(*set) : std::string{};
 				json              list = json::array();
 				for (const auto& b : UI::BundleManager::GetSingleton()->List()) {
@@ -925,6 +927,73 @@ namespace Elerium::API::SpfBridge
 				}
 				// "last": parts of it may have been changed since
 				return json{ { "active", OrNull(UI::BundleManager::GetSingleton()->Current().empty() ? nullptr : UI::BundleManager::GetSingleton()->Current().c_str()) }, { "last", Core::ConfigManager::GetSingleton()->Get().activeBundle }, { "message", msg }, { "bundles", std::move(list) } };
+			});
+		}
+
+		// "#RRGGBB"
+		std::optional<ImVec4> Colour(const json& a_args, const char* a_name)
+		{
+			const auto text = Text(a_args, a_name);
+			if (!text) return std::nullopt;
+			std::uint32_t rgb = 0;
+			const char*   end = text->data() + text->size();
+			if (text->size() != 7 || (*text)[0] != '#' || std::from_chars(text->data() + 1, end, rgb, 16).ptr != end) Fail("bad_args", std::format("'{}' must be \"#RRGGBB\"", a_name));
+			return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f);
+		}
+
+		json ThemeCommand(const json& a_args, std::size_t)
+		{
+			using UI::Themes;
+			const auto action = Text(a_args, "do").value_or("list");
+			const auto id = Text(a_args, "id").value_or(""), name = Text(a_args, "name").value_or("");
+			const auto accent = Colour(a_args, "accent"), back = Colour(a_args, "background");
+			const auto number = [&](const char* a_k, double a_lo, double a_hi) -> std::optional<float> {
+				const auto it = a_args.find(a_k);
+				if (it == a_args.end() || it->is_null()) return std::nullopt;
+				if (!it->is_number() || it->get<double>() < a_lo || it->get<double>() > a_hi) Fail("bad_args", std::format("'{}' must be from {} to {}", a_k, a_lo, a_hi));
+				return it->get<float>();
+			};
+			const auto opacity = number("opacity", 0.3, 1.0), text = number("text", 0.8, 1.3);
+			int        parts = -1;
+			if (const auto p = Text(a_args, "parts")) {
+				parts = 0;
+				std::istringstream in(FormUtils::ToLower(*p));
+				for (std::string one; std::getline(in, one, '+');) parts |= 1 << IndexOf(Themes::kPartKeys, FormUtils::Trim(one), "parts");
+			}
+			static constexpr const char* kDo[] = { "list", "apply", "back", "again", "save", "tune" };
+			(void)IndexOf(kDo, action, "do");
+			return OnMain([=]() {
+				auto*       t = Themes::GetSingleton();
+				std::string msg;
+				bool        ok = true;
+				if (action == "apply") {
+					if (std::ranges::find(t->List(), id, &Themes::Look::id) == t->List().end()) Fail("no_such", std::format("there is no theme '{}'", id));
+					ok = t->Apply(id, parts >= 0 ? parts : Core::ConfigManager::GetSingleton()->Get().themeParts, msg);
+				} else if (action == "back" || action == "again") {
+					if ((action == "back" ? t->BackTo() : t->AgainTo()).empty()) Fail("not_available", "nothing to bring back");
+					ok = action == "back" ? t->Back(msg) : t->Again(msg);
+				} else if (action == "save") {
+					if (FormUtils::Trim(name).empty()) Fail("bad_args", "'name' is missing");
+					ok = t->SaveMine(name, msg);
+				} else if (action == "tune") {
+					auto now = Themes::Current();
+					if (accent) now.accent = *accent;
+					if (back) now.back = *back;
+					if (opacity) now.opacity = *opacity;
+					if (text) now.text = *text;
+					t->Remember("tune");
+					t->Set(now);
+				}
+				json list = json::array();
+				for (const auto& x : t->List()) list.push_back({ { "id", x.id }, { "name", x.name }, { "mine", x.mine } });
+				const auto back_ = t->BackTo(), again_ = t->AgainTo();
+				const auto cfg = Core::ConfigManager::GetSingleton()->Get();
+				json       on = json::array();
+				for (int i = 0; i < 4; ++i) {
+					if (cfg.themeParts & (1 << i)) on.push_back(Themes::kPartKeys[i]);
+				}
+				return json{ { "ok", ok }, { "message", msg }, { "last", cfg.activeBundle }, { "parts", std::move(on) }, { "back", back_.empty() ? json(nullptr) : json(back_) }, { "again", again_.empty() ? json(nullptr) : json(again_) },
+					{ "themes", std::move(list) } };
 			});
 		}
 
@@ -1081,6 +1150,8 @@ namespace Elerium::API::SpfBridge
 			{ "preset", "The HUD presets; switch to one.", R"({"set":"str?"})", &Preset },
 			{ "skin", "The skins of the windows, the Tab menu and the HUD; put one on.", R"({"windows":"str?","tab_menu":"str?","hud":"str?"})", &Skin },
 			{ "bundle", "The ready-made bundles; apply one.", R"({"set":"str?"})", &Bundle },
+			{ "theme", "Themes: list, apply (all of one or parts), back, again, save the look in use, tune the colours.",
+				R"({"do":"str?","id":"str?","parts":"str?","name":"str?","accent":"str?","background":"str?","opacity":"float?","text":"float?"})", &ThemeCommand },
 			{ "scale", "The size of the windows and of the HUD; set them.", R"({"set":"float?","hud":"float?"})", &Scale },
 			{ "settings", "Every setting of EleriumUI.ini, or one by name; change it.", R"({"name":"str?","value":"str?"})", &Settings },
 			{ "feed", "The last lines sent to the notification feed.", R"({"limit":"int?"})", &Feed },

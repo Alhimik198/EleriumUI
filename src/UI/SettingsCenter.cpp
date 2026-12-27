@@ -1,4 +1,5 @@
 #include "UI/SettingsCenter.h"
+#include "UI/Themes.h"
 #include "HUD/HudCanvasRenderer.h"
 #include "Core/Config.h"
 #include "Core/MainTask.h"
@@ -50,6 +51,7 @@ namespace Elerium::UI
 			switch (a_p) {
 			case SettingsPage::Simple: return Tr("Main", "Главное");
 			case SettingsPage::General: return Tr("General", "Общее");
+			case SettingsPage::Themes: return Tr("Themes", "Темы");
 			case SettingsPage::Inventory: return Tr("Inventory", "Инвентарь");
 			case SettingsPage::Menus: return Tr("Menus and looting", "Меню и лут");
 			case SettingsPage::Look: return Tr("Look of the windows", "Вид окон");
@@ -64,6 +66,7 @@ namespace Elerium::UI
 		{
 			switch (a_p) {
 			case SettingsPage::Simple: return Tr("The style, the size and what is on the screen. Everything else is under Advanced on the left.", "Стиль, размер и что видно на экране. Всё остальное - слева, в «Расширенных».");
+			case SettingsPage::Themes: return Tr("The whole look by a picture. What you had can always be brought back.", "Весь вид одним нажатием на картинку. Прежний всегда можно вернуть.");
 			case SettingsPage::General: return Tr("The language, the size of everything, the setup wizard, the HUD editor.", "Язык, размер всего интерфейса, мастер настройки, редактор HUD.");
 			case SettingsPage::Inventory: return Tr("The window, the character in the middle, the bag, the icons.", "Окно, персонаж в центре, сумка, значки.");
 			case SettingsPage::Menus: return Tr("Which of the game's menus Elerium replaces. Off: the game's own menu.", "Какие меню игры заменяет Elerium. Выкл: родное меню игры.");
@@ -81,9 +84,11 @@ namespace Elerium::UI
 		{
 			switch (a_p) {
 			case SettingsPage::General:
-				return { TrP("UI Language", "Язык интерфейса"), TrP("Interface scale", "Масштаб интерфейса"), TrP("Window style", "Стиль окон"), TrP("Setup wizard...", "Мастер настройки..."),
+				return { TrP("UI Language", "Язык интерфейса"), TrP("Interface scale", "Масштаб интерфейса"), TrP("HUD size", "Размер HUD"), TrP("Outline of the HUD's text", "Обводка текста HUD"), TrP("The time of day", "Время суток"), TrP("Window style", "Стиль окон"), TrP("Setup wizard...", "Мастер настройки..."),
 					TrP("Pause game while editor is open", "Пауза мира при открытом редакторе"), TrP("Show magnetic alignment guides", "Показывать линии выравнивания"),
 					TrP("Snap Grid Step (px)", "Шаг сетки (px)") };
+			case SettingsPage::Themes:
+				return { TrP("My themes", "Мои темы"), TrP("Main colour", "Основной цвет"), TrP("Background", "Фон"), TrP("Opacity", "Непрозрачность"), TrP("Text size", "Размер текста"), TrP("Bring back what was", "Вернуть, как было") };
 			case SettingsPage::Inventory:
 				return { TrP("Layout", "Макет"), TrP("Move the blocks with the mouse...", "Двигать блоки мышкой..."), TrP("Position", "Положение"), TrP("The bag", "Сумка"),
 					TrP("Height", "Высота"), TrP("Width", "Ширина"), TrP("Loot / magic pane", "Панель лута / магии"), TrP("Background opacity", "Непрозрачность фона"), TrP("Text size", "Размер текста"),
@@ -120,7 +125,7 @@ namespace Elerium::UI
 			}
 		}
 
-		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced && a_p != SettingsPage::Diagnostics && a_p != SettingsPage::Simple; }
+		bool CanReset(SettingsPage a_p) { return a_p != SettingsPage::Look && a_p != SettingsPage::Advanced && a_p != SettingsPage::Diagnostics && a_p != SettingsPage::Simple && a_p != SettingsPage::Themes; }
 
 		void Help(const char* a_text)
 		{
@@ -155,7 +160,9 @@ namespace Elerium::UI
 		const float u = ImGui::GetFontSize() / 17.5f;
 		const auto& screen = ImGui::GetIO().DisplaySize;
 		ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(560.0f * u, screen.x), std::min(360.0f * u, screen.y)), screen);
-		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(MS().panelBg.x, MS().panelBg.y, MS().panelBg.z, 0.97f));
+		// the settings themselves are dark: round them a light skin would be a pale frame
+		const auto ground = SkinIsLight() ? ImGui::GetStyleColorVec4(ImGuiCol_WindowBg) : MS().panelBg;
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(ground.x, ground.y, ground.z, 0.97f));
 		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(MS().frame.x, MS().frame.y, MS().frame.z, 0.7f));
 		const bool shown = ImGui::Begin(Tr("Elerium settings###EleriumSettingsCenter", "Настройки Elerium###EleriumSettingsCenter"), &a_open,
 			ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
@@ -180,7 +187,7 @@ namespace Elerium::UI
 				ImGui::SetTooltip("%s", Tr("Only the main choices, here and in Studio. Nothing you have set is lost.", "Только главное, здесь и в Студии. Ваши настройки не теряются."));
 			}
 		}
-		if (!simple && page_ == SettingsPage::Simple) page_ = SettingsPage::General;
+		if (!simple && page_ == SettingsPage::Simple) page_ = SettingsPage::Themes;
 		ImGui::Spacing();
 		const std::wstring q = Lower(search_);
 		bool anyShown = false;
@@ -192,7 +199,10 @@ namespace Elerium::UI
 			if (!q.empty() || page_ != SettingsPage::Simple) ImGui::SetNextItemOpen(true);
 			folded = !ImGui::CollapsingHeader(Tr("Advanced###advpages", "Расширенные###advpages"));
 		}
-		for (int i = 0; i < static_cast<int>(SettingsPage::COUNT) && !folded; ++i) {
+		constexpr int kPages = static_cast<int>(SettingsPage::COUNT);
+		for (int n = 0; n < kPages && !folded; ++n) {
+			// Themes first, the rest as they are numbered
+			const int  i = n == 0 ? static_cast<int>(SettingsPage::Themes) : n - 1;
 			const auto p = static_cast<SettingsPage>(i);
 			if (p == SettingsPage::Simple) continue;
 			const bool pageHit = Lower(PageName(p)).find(q) != std::wstring::npos;
@@ -207,20 +217,20 @@ namespace Elerium::UI
 			ImGui::PushID(i);
 			if (ImGui::Selectable(PageName(p), page_ == p, 0, ImVec2(0, ImGui::GetFontSize() * 1.5f))) SetPage(p);
 			ImGui::Indent(10.0f);
-			for (std::size_t n = 0; n < hits.size(); ++n) {
+			for (std::size_t k = 0; k < hits.size(); ++k) {
 				// a setting found: its page, scrolled to it
-				ImGui::PushID(static_cast<int>(n));
+				ImGui::PushID(static_cast<int>(k));
 				const ImVec2 at = ImGui::GetCursorPos();
 				const float  wrap = ImGui::GetContentRegionAvail().x;
-				const float  hgt = ImGui::CalcTextSize(hits[n].c_str(), nullptr, false, wrap).y;
+				const float  hgt = ImGui::CalcTextSize(hits[k].c_str(), nullptr, false, wrap).y;
 				if (ImGui::Selectable("##hit", false, 0, ImVec2(0, hgt))) {
 					SetPage(p);
-					SI::Spot::Show(hits[n]);
+					SI::Spot::Show(hits[k]);
 				}
 				const ImVec2 next = ImGui::GetCursorPos();
 				ImGui::SetCursorPos(at);
 				ImGui::PushTextWrapPos(at.x + wrap);
-				ImGui::TextColored(Theme::kMuted, "%s", hits[n].c_str());
+				ImGui::TextColored(Theme::kMuted, "%s", hits[k].c_str());
 				ImGui::PopTextWrapPos();
 				ImGui::SetCursorPos(next);
 				ImGui::Dummy(ImVec2(0, 0));
@@ -263,6 +273,7 @@ namespace Elerium::UI
 		switch (page_) {
 		case SettingsPage::Simple: DrawSimple(false); break;
 		case SettingsPage::General: DrawGeneral(); break;
+		case SettingsPage::Themes: Themes::GetSingleton()->DrawPage(); break;
 		case SettingsPage::Inventory: InventoryWindow::GetSingleton()->DrawSettingsInventory(); break;
 		case SettingsPage::Menus: DrawMenus(); break;
 		case SettingsPage::Look: DrawLook(); break;
@@ -365,7 +376,7 @@ namespace Elerium::UI
 
 	void SettingsCenter::OpenFirstPage()
 	{
-		SetPage(Core::ConfigManager::GetSingleton()->Get().simpleMode ? SettingsPage::Simple : SettingsPage::General);
+		SetPage(Core::ConfigManager::GetSingleton()->Get().simpleMode ? SettingsPage::Simple : SettingsPage::Themes);
 	}
 
 	void SettingsCenter::DrawElements()
@@ -416,7 +427,7 @@ namespace Elerium::UI
 		auto*      cm = Core::ConfigManager::GetSingleton();
 		const auto cfg = cm->Get();
 		ImGui::SeparatorText(Tr("Style", "Стиль"));
-		BundleManager::GetSingleton()->DrawTiles();
+		Themes::GetSingleton()->DrawTiles(true);
 		ImGui::SeparatorText(Tr("Size", "Размер"));
 		DrawScale();
 		ImGui::SeparatorText(Tr("What to show", "Что показывать"));
@@ -729,9 +740,15 @@ namespace Elerium::UI
 		if (ImGui::BeginTabBar("##setwin")) {
 			if (tab(Tr("Window skin", "Скин окна"))) {
 				ImGui::PushStyleColor(ImGuiCol_Text, Theme::kMuted);
-				ImGui::TextWrapped("%s", Tr("The look of the inventory, magic, crafting, trade and loot windows. Open the inventory to see it live (its gear > Skin > Edit the skin).",
-					"Вид окон инвентаря, магии, крафта, торговли и лута. Откройте инвентарь, чтобы видеть вживую (шестерёнка > Скин > Настроить скин)."));
+				ImGui::TextWrapped("%s", Tr("The look of the inventory, magic, crafting, trade and loot windows.", "Вид окон инвентаря, магии, крафта, торговли и лута."));
 				ImGui::PopStyleColor();
+				{
+					const auto   cfg = Core::ConfigManager::GetSingleton()->Get();
+					const ImVec2 p = ImGui::GetCursorScreenPos();
+					const float  sw = std::min(ImGui::GetContentRegionAvail().x, 360.0f * ImGui::GetFontSize() / 17.5f), sh = std::floor(sw * 0.62f);
+					Themes::DrawSample(ImGui::GetWindowDrawList(), p, ImVec2(p.x + sw, p.y + sh), Themes::InUse(), cfg.inventoryPanelOpacity, cfg.inventoryFontScale);
+					ImGui::Dummy(ImVec2(sw, sh));
+				}
 				ImGui::BeginChild("##menuskin", ImVec2(0, 0));
 				MenuSkinManager::GetSingleton()->DrawEditor();
 				ImGui::EndChild();

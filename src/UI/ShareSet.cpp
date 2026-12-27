@@ -8,6 +8,7 @@
 #include "UI/MenuSkin.h"
 #include "UI/OverlayRenderer.h"
 #include "UI/Theme.h"
+#include "UI/Themes.h"
 #include "Utils/FormUtils.h"
 #include "Utils/UserFiles.h"
 
@@ -144,8 +145,17 @@ namespace Elerium::UI
 		return true;
 	}
 
-	bool ShareSet::Import(const std::filesystem::path& a_file, std::string& a_msg)
+	const std::vector<ShareSet::Entry>& ShareSet::Files(bool a_rescan)
 	{
+		if (a_rescan || !scanned_) Scan();
+		return list_;
+	}
+
+	bool ShareSet::Read(const std::filesystem::path& a_file, nlohmann::json& a_out) { return ReadJson(a_file, a_out) && Str(a_out, "format") == "EleriumSet"; }
+
+	bool ShareSet::Import(const std::filesystem::path& a_file, std::string& a_msg, int a_parts)
+	{
+		const bool layout = a_parts & Themes::kLayout, colours = a_parts & Themes::kColours, windows = a_parts & Themes::kWindows, icons = a_parts & Themes::kIcons;
 		Json j;
 		if (!ReadJson(a_file, j) || Str(j, "format") != "EleriumSet") {
 			a_msg = Tr("This is not a set of Elerium UI.", "Это не набор Elerium UI.");
@@ -171,8 +181,18 @@ namespace Elerium::UI
 		// --- the HUD: read as a preset first, so that nothing broken gets a file. The skin's colours are in the
 		// preset already; its file goes along to be chosen for other presets.
 		std::string name;
-		if (Json f = body("hudSkin", name); f.is_object() && !Place("Skins", name, std::move(f)).empty()) HUD::SkinManager::GetSingleton()->InvalidateSkinList();
-		if (Json f = body("hudPreset", name); f.is_object()) {
+		if (Json f = body("hudSkin", name); (layout || colours) && f.is_object() && !Place("Skins", name, std::move(f)).empty()) HUD::SkinManager::GetSingleton()->InvalidateSkinList();
+		if (Json f = body("hudPreset", name); colours && !layout && f.is_object()) {
+			// its colours only, on the widgets there are
+			try {
+				const auto skin_ = HUD::SkinManager::SkinOf(HUD::PresetFromJson(f, CleanName(name)));
+				engine->WithPresetWrite([&](HUD::HudPreset& p) { HUD::SkinManager::GetSingleton()->ApplySkinToPreset(p, skin_); });
+			} catch (const Json::exception& e) {
+				logger::warn("[Sets] the preset of '{}': {}", FormUtils::PathToUtf8(a_file.filename()), e.what());
+				fail(Tr("the HUD's colours", "цвета HUD"));
+			}
+		}
+		if (Json f = body("hudPreset", name); layout && f.is_object()) {
 			bool ok = false;
 			try {
 				auto p = HUD::PresetFromJson(f, CleanName(name));
@@ -208,15 +228,19 @@ namespace Elerium::UI
 			MenuSkin probe;
 			return !placed.empty() && MenuSkinManager::Peek(placed, probe) ? placed : std::string{};
 		};
-		if (j.contains("menuSkin")) {
+		if (windows && j.contains("menuSkin")) {
 			if (const auto n = skin("menuSkin"); n.empty() || !ms->Load(n)) fail(Tr("the window skin", "скин окон"));
 		}
-		if (j.contains("tweenSkin")) {
+		if (!windows) {
+			// they stay
+		} else if (j.contains("tweenSkin")) {
 			if (const auto n = skin("tweenSkin"); n.empty() || !ms->LoadTween(n)) fail(Tr("the Tab menu's skin", "скин меню Tab"));
 		} else {
 			ms->LoadTween({});
 		}
-		if (Json f = body("inventoryLayout", name); f.is_object()) {
+		if (!layout) {
+			// the inventory's blocks stay where they are too
+		} else if (Json f = body("inventoryLayout", name); f.is_object()) {
 			const auto placed = Place("InventoryLayouts", name, std::move(f));
 			bool       ok = false;
 			InvLayout  probe;
@@ -233,7 +257,7 @@ namespace Elerium::UI
 		} else {
 			cm->Update([](Core::PluginConfig& c) { c.inventoryLayout.clear(); });
 		}
-		if (const auto pack = FormUtils::SanitizeFilename(Str(j, "iconPack")); !j.contains("iconPack")) {
+		if (const auto pack = FormUtils::SanitizeFilename(Str(j, "iconPack")); !icons || !j.contains("iconPack")) {
 			// says nothing of it: the icons stay
 		} else if (pack.empty()) {
 			BundleManager::SetIconPack("");
@@ -243,9 +267,9 @@ namespace Elerium::UI
 			fail(std::format("{} '{}'", Tr("the icon pack", "пакет значков"), pack).c_str());
 		}
 		const int style = j.contains("windowStyle") && j["windowStyle"].is_number_integer() && j["windowStyle"].get<int>() == 1 ? 1 : 0;
-		cm->Update([style](Core::PluginConfig& c) {
-			c.uiTheme = style;
-			c.activeBundle.clear();
+		cm->Update([&](Core::PluginConfig& c) {
+			if (windows) c.uiTheme = style;
+			c.activeBundle = "my:" + FormUtils::PathToUtf8(a_file.stem());
 		});
 		OverlayRenderer::GetSingleton()->RequestThemeApply();
 		cm->FlushIfDirty();
@@ -322,6 +346,7 @@ namespace Elerium::UI
 			ImGui::PopID();
 			if (use) {
 				const auto file = e.file;
+				Themes::GetSingleton()->Remember(e.name);
 				bad_ = !Import(file, msg_);
 				break;
 			}

@@ -158,6 +158,13 @@ namespace Elerium::UI
 		const std::string&       TweenSkinName() const noexcept { return tweenName_; }  // empty: the windows' one
 		void                     DrawTweenEditor();                      // Studio -> The Tab menu: which skin, its "tween" group
 		static void              DeriveTween(MenuSkin& a_s);            // the Tab menu's look from the skin's own colours
+		static bool              Parse(const nlohmann::json& a_j, MenuSkin& a_out);  // a skin's file, from elsewhere
+		nlohmann::json           InUse() const;                          // the windows' skin as it is now, saved or not
+		// a skin by its name, looking as a_file says: when that file says otherwise by now, to a copy
+		bool                     Put(std::string_view a_name, const nlohmann::json& a_file);
+		// all of a skin's colours from two: the main one and the background, light or dark; words stay readable
+		static void              Recolour(MenuSkin& a_s, const ImVec4& a_accent, const ImVec4& a_back);
+		void                     RecolourInUse(const ImVec4& a_accent, const ImVec4& a_back);  // to a copy ("Name (theme)")
 		static MenuSkin          BuiltIn(std::string_view a_name);     // Hearth, Stone, Minimal, Slate
 		static bool              IsBuiltIn(std::string_view a_name);
 		void                     InvalidateList() { cacheValid_ = false; }  // files were added

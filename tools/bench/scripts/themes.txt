@@ -1,0 +1,50 @@
+frames 5
+click 1220 31
+page 8
+frames 20
+sleep 1500
+frames 10
+shot themes
+spf theme
+cfg
+spf theme {"do":"apply","id":"ParchmentInk"}
+info
+cfg
+sleep 1200
+frames 10
+shot parchment
+spf theme {"do":"apply","id":"BorealGlass","parts":"layout"}
+info
+cfg
+spf theme {"do":"save","name":"Моя первая"}
+spf theme {"do":"tune","accent":"#3AA0FF","background":"#101820","opacity":0.7,"text":1.2}
+info
+cfg
+frames 10
+shot tuned
+spf theme {"do":"back"}
+spf theme {"do":"back"}
+spf theme {"do":"back"}
+info
+cfg
+spf theme {"do":"again"}
+info
+cfg
+spf theme {"do":"apply","id":"my:Моя первая","parts":"layout+colours+windows+icons"}
+info
+cfg
+frames 10
+shot mine
+spf theme {"do":"back"}
+spf theme {"do":"apply","id":"nobody"}
+spf theme {"do":"tune","accent":"red"}
+spf theme {"do":"apply","id":"BorealGlass","parts":"hat"}
+info
+cfg
+simple 1
+page 7
+sleep 800
+frames 10
+shot simple
+flush
+sleep 500

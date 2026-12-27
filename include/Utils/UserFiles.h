@@ -19,6 +19,7 @@ namespace Elerium::UserFiles
 
 	// the *.json files of a folder in both places, without the extension; each name once, sorted
 	std::vector<std::string> Names(std::string_view a_sub);
+	bool                     IsShipped(const std::filesystem::path& a_rel);  // a file the mod came with
 	bool                     Exists(const std::filesystem::path& a_rel);  // in either place
 	bool                     Erase(const std::filesystem::path& a_rel);   // from both
 

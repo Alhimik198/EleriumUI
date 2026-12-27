@@ -24,11 +24,10 @@ namespace Elerium::UI
 
 		void                           Preload();  // the lists of Studio read in the background, once, at start
 		const std::vector<BundleInfo>& List(bool a_rescan = false);
-		bool                           Apply(const BundleInfo& a_b, std::string& a_msg);
+		bool                           Apply(const BundleInfo& a_b, std::string& a_msg, int a_parts = 15);  // Themes::Part
 		std::string                    Current();  // the last one applied, while its preset (or a copy of it) and window skin are in use; else empty
 		static std::vector<std::string> IconPacks();       // folders under IconPacks/
 		static void                     SetIconPack(std::string_view a_pack);  // "" = Icons/ as it is
-		void                            DrawTiles();       // the simple mode: a picture and a name each, a click applies
 		void                            DrawPanel();       // Studio: the list, apply, the icon pack
 
 	private:

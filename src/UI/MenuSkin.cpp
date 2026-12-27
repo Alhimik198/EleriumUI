@@ -1,4 +1,5 @@
 #include "UI/MenuSkin.h"
+#include "UI/Themes.h"
 #include "Core/Config.h"
 #include "HUD/HudLayoutEngine.h"
 #include "HUD/SkinManager.h"
@@ -387,6 +388,154 @@ namespace Elerium::UI
 		if (Core::ConfigManager::GetSingleton()->Get().menuSkin != name) Core::ConfigManager::GetSingleton()->Update([name](Core::PluginConfig& c) { c.menuSkin = name; });
 		logger::info("[MenuSkin] window skin '{}'.", name);
 		return true;
+	}
+
+	bool MenuSkinManager::Parse(const nlohmann::json& a_j, MenuSkin& a_out)
+	{
+		if (!a_j.is_object()) return false;
+		try {
+			MenuSkin s;
+			FromJson(a_j, s);
+			if (!a_j.contains("tween")) DeriveTween(s);
+			a_out = std::move(s);
+			return true;
+		} catch (const nlohmann::json::exception&) {
+			return false;
+		}
+	}
+
+	nlohmann::json MenuSkinManager::InUse() const { return ToJson(g_skin); }
+
+	bool MenuSkinManager::Put(std::string_view a_name, const nlohmann::json& a_file)
+	{
+		const std::string name = FormUtils::SanitizeFilename(std::string(a_name));
+		MenuSkin          want;
+		const bool        told = Parse(a_file, want);
+		const bool        there = Load(name);
+		want.name = name;
+		if (there && (!told || ToJson(g_skin) == ToJson(want))) return true;
+		if (!told || name.empty()) return there;
+		g_skin = std::move(want);
+		std::string m;
+		return Save(there && !Themes::IsCopy(name) ? Themes::CopyName("MenuSkins", name) : name, m);  // changed by hand since: that stays
+	}
+
+	namespace
+	{
+		float Lum(const ImVec4& a_c)
+		{
+			const auto f = [](float x) { return x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f); };
+			return 0.2126f * f(a_c.x) + 0.7152f * f(a_c.y) + 0.0722f * f(a_c.z);
+		}
+		float Contrast(const ImVec4& a_a, const ImVec4& a_b)
+		{
+			const float a = Lum(a_a), b = Lum(a_b);
+			return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+		}
+		// a word's colour moved towards white or black until it reads on a_back
+		ImVec4 Reads(ImVec4 a_c, const ImVec4& a_back, float a_need)
+		{
+			const ImVec4 to = Lum(a_back) > 0.18f ? ImVec4(0, 0, 0, 1) : ImVec4(1, 1, 1, 1);
+			a_c.w = 1.0f;
+			// on the right side of it too: black on a dark grey fails where the panel is darker still
+			const auto wrong = [&]() { return to.x > 0.5f ? Lum(a_c) < Lum(a_back) : Lum(a_c) > Lum(a_back); };
+			for (int i = 0; i < 50 && (wrong() || Contrast(a_c, a_back) < a_need); ++i) a_c = Mix(a_c, to, 0.06f);
+			return a_c;
+		}
+		// a background moved towards a_base until a_word reads on it
+		ImVec4 Under(ImVec4 a_c, const ImVec4& a_base, const ImVec4& a_word, float a_need)
+		{
+			for (int i = 0; i < 50 && Contrast(a_c, a_word) < a_need; ++i) a_c = Mix(a_c, a_base, 0.08f);
+			return a_c;
+		}
+	}
+
+	void MenuSkinManager::Recolour(MenuSkin& a_s, const ImVec4& a_accent, const ImVec4& a_back)
+	{
+		auto&        s = a_s;
+		ImVec4       bg(a_back.x, a_back.y, a_back.z, 1.0f);
+		// neither white nor black reads on a middle grey: a little darker or lighter then
+		for (const bool down = Lum(bg) < 0.20f; Lum(bg) > 0.12f && Lum(bg) < 0.30f;) bg = Mix(bg, down ? ImVec4(0, 0, 0, 1) : ImVec4(1, 1, 1, 1), 0.04f);
+		const ImVec4 ac(a_accent.x, a_accent.y, a_accent.z, 1.0f), black(0, 0, 0, 1), white(1, 1, 1, 1);
+		const bool   light = Lum(bg) > 0.18f;
+		const ImVec4 up = light ? black : white;
+		const auto   alpha = [](ImVec4 c, float a) { c.w = a; return c; };
+		s.panelBg = bg;
+		s.paneBg = alpha(Mix(bg, black, light ? 0.05f : 0.35f), 0.90f);
+		s.popupTop = alpha(Mix(bg, up, 0.04f), 0.99f);
+		s.popupBottom = alpha(Mix(bg, black, light ? 0.06f : 0.25f), 0.99f);
+		s.stageTop = Mix(bg, up, 0.06f);
+		s.stageBottom = Mix(bg, black, light ? 0.18f : 0.25f);
+		s.worldDim = alpha(Mix(bg, black, 0.35f), s.worldDim.w);
+		s.worldDimFar = alpha(Mix(bg, black, 0.20f), s.worldDimFar.w);
+		// words, on the darkest (lightest) thing they may lie on
+		const ImVec4 hard = light ? s.popupBottom : s.popupTop;
+		s.title = Reads(Mix(bg, up, 0.94f), hard, 7.0f);
+		s.label = Reads(Mix(bg, up, 0.84f), hard, 5.5f);
+		s.desc = Reads(Mix(bg, up, 0.74f), hard, 4.8f);
+		s.effect = Reads(Mix(Mix(bg, up, 0.80f), ImVec4(0.45f, 0.62f, 1.0f, 1), 0.18f), hard, 4.8f);
+		s.gold = Reads(ac, hard, 3.6f);
+		s.good = Reads(ImVec4(0.45f, 0.85f, 0.50f, 1), hard, 3.4f);
+		s.bad = Reads(ImVec4(0.95f, 0.36f, 0.32f, 1), hard, 3.4f);
+		s.magicka = Reads(ImVec4(0.35f, 0.58f, 1.0f, 1), hard, 3.4f);
+		s.enchanted = Reads(ImVec4(0.36f, 0.62f, 1.0f, 1), hard, 3.0f);
+		s.quest = Reads(ImVec4(1.0f, 0.78f, 0.30f, 1), hard, 3.0f);
+		s.stolen = s.bad;
+		s.worn = s.good;
+		s.canDrop = s.gold;
+		s.frame = Mix(bg, s.gold, 0.55f);
+		s.cellTop = Mix(bg, up, light ? 0.05f : 0.07f);
+		s.cellTopHover = Mix(bg, up, light ? 0.10f : 0.13f);
+		s.cellBottom = Mix(bg, black, light ? 0.10f : 0.30f);
+		s.cellEdge = Mix(bg, s.frame, 0.45f);
+		s.cellEdgeHover = Mix(s.frame, s.gold, 0.4f);
+		s.questTop = Mix(bg, s.quest, 0.42f);
+		s.questBottom = Mix(bg, s.quest, 0.18f);
+		s.questEdge = s.quest;
+		s.magicTop = Mix(bg, s.enchanted, 0.36f);
+		s.magicBottom = Mix(bg, s.enchanted, 0.14f);
+		s.magicEdge = s.enchanted;
+		s.slotTop = Mix(bg, ac, 0.28f);
+		s.slotTopHover = Mix(bg, ac, 0.38f);
+		s.slotBottom = Mix(bg, ac, 0.12f);
+		s.slotEdge = Mix(s.frame, s.gold, 0.4f);
+		s.emptyTop = Under(s.cellTop, bg, s.label, 4.6f);
+		s.emptyTopHover = s.cellTopHover;
+		s.emptyBottom = Under(s.cellBottom, bg, s.label, 4.6f);
+		s.emptyEdge = s.cellEdge;
+		s.spellTop = s.magicTop;
+		s.spellBottom = s.magicBottom;
+		s.spellEdge = s.magicEdge;
+		s.quickBg = alpha(bg, 0.88f);
+		s.quickEdge = alpha(s.frame, 0.80f);
+		s.spellCellTop = Mix(s.cellTop, s.enchanted, 0.06f);
+		s.spellCellBottom = Mix(s.cellBottom, s.enchanted, 0.04f);
+		s.tabTop = Mix(bg, ac, 0.42f);
+		s.tabBottom = Mix(bg, ac, 0.22f);
+		s.tabEdge = s.gold;
+		s.tabText = Reads(s.title, s.tabTop, 5.2f);
+		{
+			const ImVec4 away = Lum(s.tabText) > Lum(s.tabTop) ? black : white;
+			s.tabTop = Under(s.tabTop, away, s.tabText, 4.6f);
+			s.tabBottom = Under(s.tabBottom, away, s.tabText, 4.6f);
+		}
+		s.tabIdleTop = Mix(bg, up, 0.06f);
+		s.tabIdleBottom = Mix(bg, black, light ? 0.04f : 0.15f);
+		s.tabIdleText = s.desc;
+		s.select = Under(Mix(bg, ac, 0.40f), bg, s.label, 4.8f);
+		DeriveTween(s);
+		// the plates of the Tab menu, lighter and darker than the panel
+		s.tweenText = Reads(s.tweenText, s.tweenPlateTop, 5.0f);
+		s.tweenPlateBottom = alpha(Under(alpha(s.tweenPlateBottom, 1.0f), bg, s.tweenText, 5.6f), 0.92f);
+	}
+
+	void MenuSkinManager::RecolourInUse(const ImVec4& a_accent, const ImVec4& a_back)
+	{
+		Recolour(g_skin, a_accent, a_back);
+		std::string name = g_skin.name;
+		if (!Themes::IsCopy(name)) name = Themes::CopyName("MenuSkins", name);
+		std::string m;
+		Save(name, m);
 	}
 
 	bool MenuSkinManager::Save(std::string_view a_name, std::string& a_msg)

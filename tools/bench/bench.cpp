@@ -283,6 +283,9 @@ int main(int argc, char** argv)
 				for (std::size_t k = i + 1; k < all.size(); ++k) if (hit(x.b, all[k].b) && !hit(x.a, all[k].a)) std::cout << "BAD on each other: " << x.id << " " << all[k].id << "\n";
 			}
 		}
+		else if (op == "skinfile") {  // the windows' skin in use, into a file
+			std::string t; std::getline(ss >> std::ws, t); std::ofstream(FormUtils::Utf8ToPath(t), std::ios::binary) << UI::MenuSkinManager::GetSingleton()->InUse().dump(1);
+		}
 		else if (op == "undo") { eng->Undo(); frame(); }
 		else if (op == "flush") { eng->FlushPresetIfDirty(); }
 		else if (op == "info") {

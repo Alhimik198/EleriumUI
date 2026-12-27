@@ -6,6 +6,7 @@
 #include "HUD/TextureManager.h"
 #include "UI/Localization.h"
 #include "UI/MenuSkin.h"
+#include "UI/Themes.h"
 #include "UI/Theme.h"
 #include "Utils/FormUtils.h"
 #include "UI/WheelCombo.h"
@@ -149,11 +150,17 @@ namespace Elerium::UI
 		Core::ConfigManager::GetSingleton()->Update([pack](Core::PluginConfig& c) { c.iconPack = pack; });
 	}
 
-	bool BundleManager::Apply(const BundleInfo& a_b, std::string& a_msg)
+	bool BundleManager::Apply(const BundleInfo& a_b, std::string& a_msg, int a_parts)
 	{
 		std::string parts;
 		bool        ok = true;
-		if (!a_b.hudPreset.empty()) {
+		if ((a_parts & Themes::kColours) && !(a_parts & Themes::kLayout) && !a_b.hudSkin.empty()) {
+			// its colours on the widgets there are
+			std::string m;
+			if (HUD::HudLayoutEngine::GetSingleton()->ApplySkinPack(a_b.hudSkin, m)) parts += Tr("HUD colours ", "цвета HUD ");
+			else ok = false;
+		}
+		if ((a_parts & Themes::kLayout) && !a_b.hudPreset.empty()) {
 			std::string m;
 			if (auto* engine = HUD::HudLayoutEngine::GetSingleton(); engine->LoadPreset(a_b.hudPreset, m)) {
 				parts += Tr("HUD ", "HUD ");
@@ -166,7 +173,7 @@ namespace Elerium::UI
 						}
 					}, false);
 				}
-				if (!a_b.hudSkin.empty() && !FormUtils::IEquals(skinNow, a_b.hudSkin)) {
+				if ((a_parts & Themes::kColours) && !a_b.hudSkin.empty() && !FormUtils::IEquals(skinNow, a_b.hudSkin)) {
 					std::string sm;
 					if (!engine->ApplySkinPack(a_b.hudSkin, sm)) logger::warn("[Bundles] '{}': skin: {}", a_b.id, sm);
 				}
@@ -175,11 +182,11 @@ namespace Elerium::UI
 				logger::warn("[Bundles] '{}': preset: {}", a_b.id, m);
 			}
 		}
-		if (!a_b.menuSkin.empty()) {
+		if ((a_parts & Themes::kWindows) && !a_b.menuSkin.empty()) {
 			if (MenuSkinManager::GetSingleton()->Load(a_b.menuSkin)) parts += Tr("windows ", "окна ");
 			else ok = false;
 		}
-		if (!a_b.iconPack.empty() && Exists(Root() / "IconPacks" / a_b.iconPack)) {
+		if ((a_parts & Themes::kIcons) && !a_b.iconPack.empty() && Exists(Root() / "IconPacks" / a_b.iconPack)) {
 			SetIconPack(a_b.iconPack);
 			parts += Tr("icons ", "значки ");
 		}
@@ -201,54 +208,6 @@ namespace Elerium::UI
 			if (!pub || (!FormUtils::IEquals(pub->preset.name, it->hudPreset) && !FormUtils::IEquals(pub->preset.basedOn, it->hudPreset))) return {};
 		}
 		return it->id;
-	}
-
-	void BundleManager::DrawTiles()
-	{
-		const auto& list = List();
-		const auto  active = Current();
-		const bool  ru = Ru();
-		const float gap = ImGui::GetStyle().ItemSpacing.x;
-		const float avail = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ScrollbarSize;
-		const int   cols = std::max(2, static_cast<int>((avail + gap) / (150.0f * ImGui::GetFontSize() / 17.5f + gap)));
-		const float w = std::floor((avail - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols));
-		const ImVec2 pic(w, std::floor(w * 9.0f / 16.0f));
-		const float  text = ImGui::GetTextLineHeight();
-		const float  tile = pic.y + text + 6.0f;
-		const BundleInfo* chosen = nullptr;
-		if (ImGui::BeginChild("##tiles", ImVec2(0.0f, (tile + ImGui::GetStyle().ItemSpacing.y) * 2.3f), ImGuiChildFlags_ResizeY)) {
-			int i = 0;
-			for (const auto& b : list) {
-				if (i++ % cols) ImGui::SameLine();
-				ImGui::PushID(b.id.c_str());
-				const ImVec2 p = ImGui::GetCursorScreenPos();
-				if (ImGui::InvisibleButton("##tile", ImVec2(w, tile))) chosen = &b;
-				const bool hov = ImGui::IsItemHovered(), on = b.id == active;
-				auto*      dl = ImGui::GetWindowDrawList();
-				const ImVec2 q(p.x + pic.x, p.y + pic.y);
-				dl->AddRectFilled(p, q, IM_COL32(12, 11, 10, 220), 3.0f);
-				if (const auto tex = b.preview.empty() ? HUD::CachedTexture{} : HUD::TextureManager::GetSingleton()->GetIfReady(b.preview); tex.srv) dl->AddImage(tex.texId, p, q);
-				ImVec4 edge = on || hov ? Theme::kAccent : Theme::kMuted;
-				edge.w = on ? 1.0f : hov ? 0.8f : 0.3f;
-				dl->AddRect(p, q, ImGui::ColorConvertFloat4ToU32(edge), 3.0f, 0, on ? 2.5f : 1.0f);
-				const char* name = ru ? b.nameRu.c_str() : b.nameEn.c_str();
-				dl->PushClipRect(ImVec2(p.x, q.y), ImVec2(q.x, p.y + tile + 2.0f), true);
-				dl->AddText(ImVec2(p.x + 2.0f, q.y + 3.0f), ImGui::ColorConvertFloat4ToU32(on ? Theme::kAccent : Theme::kText), name);
-				dl->PopClipRect();
-				if (hov) {
-					ImGui::BeginTooltip();
-					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
-					ImGui::TextUnformatted(name);
-					ImGui::TextColored(Theme::kMuted, "%s", ru ? b.descRu.c_str() : b.descEn.c_str());
-					ImGui::PopTextWrapPos();
-					ImGui::EndTooltip();
-				}
-				ImGui::PopID();
-			}
-		}
-		ImGui::EndChild();
-		if (chosen) Apply(*chosen, msg_);
-		if (!msg_.empty()) ImGui::TextColored(Theme::kGood, "%s", msg_.c_str());
 	}
 
 	void BundleManager::DrawPanel()
@@ -298,7 +257,10 @@ namespace Elerium::UI
 			for (const auto& t : b.tags) tags += (tags.empty() ? "" : ", ") + t;
 			if (!tags.empty() || !b.author.empty()) ImGui::TextColored(Theme::kMuted, "%s%s%s", tags.c_str(), tags.empty() || b.author.empty() ? "" : "  ·  ", b.author.c_str());
 			for (const auto& m : b.missing) ImGui::TextColored(Theme::kBad, "%s %s", Tr("missing:", "нет файла:"), m.c_str());
-			if (ImGui::Button(Tr("Apply", "Применить"))) Apply(b, msg_);
+			if (ImGui::Button(Tr("Apply", "Применить"))) {
+				Themes::GetSingleton()->Remember(ru ? b.nameRu : b.nameEn);
+				Apply(b, msg_);
+			}
 			ImGui::EndGroup();
 			ImGui::EndGroup();
 			ImGui::Separator();

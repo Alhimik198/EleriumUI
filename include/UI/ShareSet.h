@@ -13,15 +13,20 @@ namespace Elerium::UI
 		static ShareSet* GetSingleton();
 
 		bool Export(std::string_view a_name, std::string& a_msg);
-		bool Import(const std::filesystem::path& a_file, std::string& a_msg);
+		// a_parts: Themes::Part, what of it to take
+		bool Import(const std::filesystem::path& a_file, std::string& a_msg, int a_parts = 15);
 		void DrawPanel();
 
-	private:
 		struct Entry
 		{
 			std::filesystem::path file;
 			std::string           name, author, date, preset;
 		};
+		const std::vector<Entry>& Files(bool a_rescan);
+		void                      Rescan() { scanned_ = false; }
+		static bool               Read(const std::filesystem::path& a_file, nlohmann::json& a_out);  // a set, as it is
+
+	private:
 		ShareSet() = default;
 		void Scan();
 

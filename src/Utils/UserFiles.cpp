@@ -64,7 +64,7 @@ namespace Elerium::UserFiles
 			return {};
 		}
 
-		bool IsShipped(std::string_view a_rel)
+		bool ShippedName(std::string_view a_rel)
 		{
 			return std::ranges::any_of(kShippedFiles, [&](std::string_view s) { return FormUtils::IEquals(s, a_rel); });
 		}
@@ -130,6 +130,12 @@ namespace Elerium::UserFiles
 		return out;
 	}
 
+	bool IsShipped(const fs::path& a_rel)
+	{
+		const auto rel = FormUtils::PathToUtf8(a_rel.generic_wstring());
+		return ShippedName(rel.substr(0, rel.rfind('.')));
+	}
+
 	bool Exists(const fs::path& a_rel)
 	{
 		std::error_code ec;
@@ -140,8 +146,7 @@ namespace Elerium::UserFiles
 	{
 		std::error_code ec;
 		const bool      a = fs::remove(Root() / a_rel, ec);
-		auto            rel = FormUtils::PathToUtf8(a_rel.generic_wstring());
-		const bool      b = !IsShipped(rel.substr(0, rel.rfind('.'))) && fs::remove(ModRoot() / a_rel, ec);  // never what the mod came with
+		const bool      b = !IsShipped(a_rel) && fs::remove(ModRoot() / a_rel, ec);  // never what the mod came with
 		return a || b;
 	}
 
@@ -171,7 +176,7 @@ namespace Elerium::UserFiles
 			std::vector<std::string> names;
 			CollectJson(ModRoot() / sub, names);
 			for (const auto& n : names) {
-				if (!IsShipped(std::format("{}/{}", sub, n))) take(Json(sub, n));
+				if (!ShippedName(std::format("{}/{}", sub, n))) take(Json(sub, n));
 			}
 		}
 		for (const char* f : { "doll_layout.json", "craft_favorites.json", "AutoProfiles.json", "survival_needs.json", "EleriumUI_UI.ini" }) take(f);

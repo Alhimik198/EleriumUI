@@ -61,6 +61,7 @@ namespace Elerium::HUD
 		void                     EnsureBuiltInSkinsExist();
 		bool                     LoadSkin(std::string_view a_name, SkinPack& a_out) const;
 		bool                     SaveSkinFromPreset(std::string_view a_name, const HudPreset& a_preset, std::string& a_outMsg);
+		static SkinPack          SkinOf(const HudPreset& a_preset);  // the look its bars have, as a skin
 		void                     ApplySkinToPreset(HudPreset& a_preset, const SkinPack& a_skin) const;
 		static void              ApplySkinToWidget(HudWidgetConfig& a_w, const SkinPack& a_skin);
 		std::vector<std::string> ListSkins() const;
