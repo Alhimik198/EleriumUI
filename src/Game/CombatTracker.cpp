@@ -397,7 +397,15 @@ namespace Elerium::Game
 				float      nearest = 0.9925f;
 				const auto now = std::chrono::steady_clock::now();
 				const bool looked = lookedAt_ != 0 && now - lookedSince_ > std::chrono::milliseconds(600);
-				const auto* camera = RE::Main::WorldRootCamera();  // its first axis looks forward
+				auto*       camera = RE::Main::WorldRootCamera();
+				// forward: the depth row of the matrix the bars over heads are placed by
+				RE::NiPoint3 forward;
+				if (camera) {
+					const auto& row = camera->GetRuntimeData().worldToCam[3];
+					forward = { row[0], row[1], row[2] };
+					if (const float len = forward.Length(); len > 1.0e-4f) forward /= len;
+					else camera = nullptr;
+				}
 				const bool settled = now - bossSince_ > std::chrono::seconds(3);
 
 				if (a_collectBoss && pinnedBossId != 0) {
@@ -480,9 +488,8 @@ namespace Elerium::Game
 					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (formId == shownBoss ? 7000.0f * 7000.0f : 6000.0f * 6000.0f)) {  // some slack: a dragon circles
 						if (camera) {
 							auto        to = ComputeActorTorsoWorldPos(actor) - camera->world.translate;
-							const auto& m = camera->world.rotate.entry;
 							const float len = to.Length();
-							const float c = len > 1.0f ? (to.x * m[0][0] + to.y * m[1][0] + to.z * m[2][0]) / len : 0.0f;
+							const float c = len > 1.0f ? to.Dot(forward) / len : 0.0f;
 							if (c > nearest) {
 								nearest = c;
 								lookedAt = formId;
