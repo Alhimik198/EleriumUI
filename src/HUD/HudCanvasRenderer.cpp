@@ -111,6 +111,26 @@ namespace Elerium::HUD
 		{
 			const BarPrimitives::TextOnPanel plate(a_w.style.bgColor, a_alpha * 0.85f);
 			const float round = (a_w.barShape == BarShape::Rounded) ? a_w.style.rounding : 0.0f;
+			if (a_count > 0) {
+				// no larger than the effects there are, at the side it is anchored to
+				const ImVec2 room(a_max.x - a_min.x, a_max.y - a_min.y);
+				ImVec2       need = room;
+				const int    n = static_cast<int>(a_count);
+				if (a_w.itemOpts.displayMode == DisplayMode::IconOnly) {
+					const float tile = std::clamp(a_w.itemOpts.iconSize * a_w.scale, 18.0f, 52.0f);
+					const int   cols = std::clamp(static_cast<int>((room.x - 4.0f) / (tile + 6.0f)), 1, n);
+					need = { 6.0f + static_cast<float>(cols) * (tile + 6.0f), 2.0f + static_cast<float>((n + cols - 1) / cols) * (tile + 10.0f) };
+				} else {
+					const float fs = ImGui::GetFontSize() * std::clamp(a_w.style.fontScale * a_w.scale * 0.88f, 0.55f, 2.0f);
+					const float ico = a_w.itemOpts.displayMode != DisplayMode::TextOnly ? std::clamp(a_w.itemOpts.iconSize * a_w.scale, 12.0f, 26.0f) : 0.0f;
+					need.y = 12.0f + static_cast<float>(n) * std::max(fs + 8.0f, ico + 6.0f);
+				}
+				need = { std::min(need.x, room.x), std::min(need.y, room.y) };
+				const int a = static_cast<int>(a_w.anchor);
+				a_min.x += (room.x - need.x) * 0.5f * static_cast<float>(a % 3);
+				a_min.y += (room.y - need.y) * 0.5f * static_cast<float>(a / 3);
+				a_max = { a_min.x + need.x, a_min.y + need.y };
+			}
 			a_dl->AddRectFilled(a_min, a_max, ColWithAlpha(a_w.style.bgColor, a_alpha * 0.85f), round);
 			if (a_w.style.borderThickness > 0.05f) {
 				a_dl->AddRect(a_min, a_max, ColWithAlpha(a_w.style.borderColor, a_alpha), round, 0, a_w.style.borderThickness);

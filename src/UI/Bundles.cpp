@@ -166,7 +166,9 @@ namespace Elerium::UI
 				parts += Tr("HUD ", "HUD ");
 				// a bundle may pair the preset with another HUD skin or compass marker set than its own
 				const std::string skinNow = engine->GetPresetCopy().activeSkin;
-				if (!a_b.compassSet.empty()) {
+				std::string    aside;
+				const bool     differs = std::ranges::any_of(engine->GetPresetCopy().widgets, [&](const HUD::HudWidgetConfig& w) { return w.kind == HUD::WidgetKind::CompassStrip && w.compassOpts.markerSet != a_b.compassSet; });
+				if (!a_b.compassSet.empty() && differs && Themes::OwnPresetAside(aside)) {
 					engine->WithPresetWrite([&](HUD::HudPreset& p) {
 						for (auto& w : p.widgets) {
 							if (w.kind == HUD::WidgetKind::CompassStrip) w.compassOpts.markerSet = a_b.compassSet;
@@ -175,6 +177,7 @@ namespace Elerium::UI
 				}
 				if ((a_parts & Themes::kColours) && !a_b.hudSkin.empty() && !FormUtils::IEquals(skinNow, a_b.hudSkin)) {
 					std::string sm;
+					Themes::OwnPresetAside(sm);
 					if (!engine->ApplySkinPack(a_b.hudSkin, sm)) logger::warn("[Bundles] '{}': skin: {}", a_b.id, sm);
 				}
 			} else {

@@ -161,13 +161,22 @@ namespace Elerium::UI
 		return c;
 	}
 
-	SkinScope::SkinScope() : on_(SkinIsLight())
+	SkinScope::SkinScope(bool a_light) : on_(a_light || !SkinIsLight())
 	{
 		if (!on_) return;
 		const auto& s = MS();
 		auto&       c = ImGui::GetStyle().Colors;
 		for (const auto* t : ThemeColours()) theme_.push_back(*t);
 		style_.assign(std::begin(c), std::end(c));
+		if (!SkinIsLight()) {
+			// the general colours suit a dark skin; what is chosen has the skin's own (it was wine red on all of them)
+			Theme::kSelect = ImVec4(s.select.x, s.select.y, s.select.z, 1.0f);
+			Theme::kSelectHover = Between(s.select, ImVec4(1, 1, 1, 1), 0.10f);
+			for (const auto i : { ImGuiCol_Header, ImGuiCol_HeaderActive, ImGuiCol_TabSelected }) c[i] = Theme::kSelect;
+			for (const auto i : { ImGuiCol_HeaderHovered, ImGuiCol_TabHovered }) c[i] = Theme::kSelectHover;
+			c[ImGuiCol_TitleBgActive] = Between(s.select, ImVec4(0, 0, 0, 1), 0.60f);
+			return;
+		}
 		Theme::kText = s.label;
 		Theme::kMuted = Between(s.label, s.panelBg, 0.28f);
 		Theme::kAccent = Theme::kAccentHover = Theme::kAccentActive = s.gold;
@@ -404,6 +413,7 @@ namespace Elerium::UI
 		}
 	}
 
+	nlohmann::json MenuSkinManager::AsJson(const MenuSkin& a_s) { return ToJson(a_s); }
 	nlohmann::json MenuSkinManager::InUse() const { return ToJson(g_skin); }
 
 	bool MenuSkinManager::Put(std::string_view a_name, const nlohmann::json& a_file)

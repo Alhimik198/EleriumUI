@@ -46,12 +46,16 @@ namespace Elerium::UI
 		std::string BackTo() const;                // what "bring back" would undo; empty: nothing
 		std::string AgainTo() const;
 		bool Back(std::string& a_msg);
+		bool First(std::string& a_msg);  // to what was before the first change of all
+		bool HasFirst() const { return before_.size() > 1; }
 		bool Again(std::string& a_msg);  // what was brought back put on again
 
 		// What a theme or a change of colours writes to is never the player's own file: a copy, "Name (theme)", which
 		// the next ones go on using.
 		static bool        IsCopy(std::string_view a_name);
-		static std::string CopyName(std::string_view a_sub, std::string_view a_base);  // a free one
+		// a free one, or one made here before that nobody has changed by hand since
+		static std::string CopyName(std::string_view a_sub, std::string_view a_base);
+		static bool        OwnPresetAside(std::string& a_msg);  // before a change to the preset in use: go on with a copy
 
 		struct Tune
 		{
@@ -73,13 +77,17 @@ namespace Elerium::UI
 		void  Read();
 		void  Write() const;
 		Json  Now(const std::string& a_what) const;
-		static bool OwnPresetAside(std::string& a_msg);  // the preset in use is the player's: go on with a copy
 		bool  PutOn(const Json& a_j);
 		bool  Swap(std::vector<Json>& a_from, std::vector<Json>& a_to, std::string& a_msg);
 
 		std::vector<Look> list_;
 		bool               scanned_{ false }, read_{ false };
-		std::vector<Json>  before_, after_;  // the newest last
+		std::vector<Json>  before_, after_;  // the newest last; the first of before_ is never dropped
+		// what the copies looked like when they were made or changed here: "Presets/Name" -> fingerprints
+		std::map<std::string, std::vector<std::string>> made_;
+		bool               KnownCopy(const std::string& a_key, const Json& a_body);
+		bool               OnlyOurs();  // the copies in use, if any, are as they were left here
+		void               Mark();
 		std::string        msg_, name_, erase_;
 		bool               bad_{ false };
 		Tune               edit_{};

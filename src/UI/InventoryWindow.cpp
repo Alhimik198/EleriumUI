@@ -566,8 +566,8 @@ namespace Elerium::UI
 
 		const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
 		ImGui::PushStyleColor(ImGuiCol_Button, kTabActive);
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.64f, 0.16f, 0.11f, 1.0f));
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.40f, 0.08f, 0.06f, 1.0f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Theme::kSelectHover);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, Theme::kSelect);
 		ImGui::BeginDisabled(barterWhy != nullptr);
 		const bool confirm = (ImGui::Button(std::format("{} ({})##qok", verb, dropCount_).c_str(), ImVec2(half, 30)) ||
 		                      (keys && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || ImGui::IsKeyPressed(ImGuiKey_E, false)))) &&

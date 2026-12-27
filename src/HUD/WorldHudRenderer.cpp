@@ -135,12 +135,31 @@ namespace Elerium::HUD
 			ImFont*     font = ImGui::GetFont();
 			const float baseFont = HudCanvasRenderer::kFont * size;
 
+			std::vector<ImVec4> hudBars;  // where the HUD drew them in the last frame
+			for (const auto& w : HudLayoutEngine::GetSingleton()->GetPublished()->preset.widgets) {
+				if (!w.enabled || (w.kind != WidgetKind::TargetBar && w.kind != WidgetKind::BossBar)) continue;
+				const auto& all = HudCanvasRenderer::GetSingleton()->LastDrawn();
+				const auto  it = all.find(w.id);
+				if (it == all.end() || it->second.alpha < 0.05f) continue;
+				const auto& r = it->second.rect;
+				const float words = w.textLayout == TextLayout::Above ? 22.0f * it->second.scale : 0.0f;
+				hudBars.emplace_back(r.min.x, r.min.y - words, r.max.x, r.max.y);
+			}
+
 			const std::string bossTag = std::format("[{}] ", UI::Tr("Boss", "Босс"));
 			auto drawOneActorBar = [&](const Game::WorldActorInfo& a_act, ImVec2 a_headPx, float a_distScale) {
 				const float bw = eb.barWidth * a_distScale * size;
 				const float bh = eb.barHeight * a_distScale * size;
 				ImVec4 rect(a_headPx.x - bw * 0.5f, a_headPx.y - bh, a_headPx.x + bw * 0.5f, a_headPx.y);
 
+				// a near enemy's bar at the top of the screen goes under the target's and the boss's
+				for (const auto& hb : hudBars) {
+					const float words = (eb.showName || eb.showLevel ? 18.0f : 2.0f) * size;
+					if (!RectsOverlap(ImVec4(rect.x, rect.y - words, rect.z, rect.w), hb)) continue;
+					const float shift = hb.w + words + 4.0f - rect.y;
+					rect.y += shift;
+					rect.w += shift;
+				}
 				// Vertical de-overlap with previously placed actor bars
 				for (int iter = 0; iter < 4; ++iter) {
 					bool hit = false;

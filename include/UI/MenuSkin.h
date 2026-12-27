@@ -159,6 +159,7 @@ namespace Elerium::UI
 		void                     DrawTweenEditor();                      // Studio -> The Tab menu: which skin, its "tween" group
 		static void              DeriveTween(MenuSkin& a_s);            // the Tab menu's look from the skin's own colours
 		static bool              Parse(const nlohmann::json& a_j, MenuSkin& a_out);  // a skin's file, from elsewhere
+		static nlohmann::json    AsJson(const MenuSkin& a_s);
 		nlohmann::json           InUse() const;                          // the windows' skin as it is now, saved or not
 		// a skin by its name, looking as a_file says: when that file says otherwise by now, to a copy
 		bool                     Put(std::string_view a_name, const nlohmann::json& a_file);
@@ -184,14 +185,14 @@ namespace Elerium::UI
 
 	// Is the window skin a light one (dark words on paper)? What the windows draw in colours of their own is dark:
 	// SkinDark() gives those fills, or the skin's own light one; SkinScope makes the general colours (text, muted,
-	// fields, buttons) the skin's while a window is drawn. Dark skins are not touched by either.
+	// fields, buttons) the skin's while a window is drawn; on a dark skin only what is chosen takes the skin's colour.
 	bool  SkinIsLight();
 	ImU32 SkinDark(int a_r, int a_g, int a_b, int a_a);
 	ImVec4 SkinInk(const ImVec4& a_c);  // a word's or a mark's own bright colour, darkened until it reads on a light skin
 	class SkinScope
 	{
 	public:
-		SkinScope();
+		explicit SkinScope(bool a_light = true);  // false: Studio and the settings, dark on every skin: a dark one's selection only
 		~SkinScope();
 		SkinScope(const SkinScope&) = delete;
 		SkinScope& operator=(const SkinScope&) = delete;

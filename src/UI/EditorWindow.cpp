@@ -1,4 +1,5 @@
 #include "UI/EditorWindow.h"
+#include "UI/MenuSkin.h"
 #include "Core/Config.h"
 #include "Core/SessionManager.h"
 #include "Game/VanillaHudSuppressor.h"
@@ -167,6 +168,7 @@ namespace Elerium::UI
 
 	void EditorWindow::Render()
 	{
+		const SkinScope chosen(false);
 		auto* engine = HUD::HudLayoutEngine::GetSingleton();
 		auto* canvas = HUD::HudCanvasRenderer::GetSingleton();
 		RenderExternalFrames();

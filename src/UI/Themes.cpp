@@ -106,7 +106,8 @@ namespace Elerium::UI
 		return Json{
 			{ "what", a_what },
 			{ "when", FormUtils::FormatTimestampNow() },
-			{ "preset", { { "name", preset.name }, { "stock", preset.stock }, { "file", HUD::PresetToJson(preset) } } },
+			// a ready-made one is always as its file is
+			{ "preset", { { "name", preset.name }, { "stock", preset.stock }, { "file", preset.stock ? Json{} : HUD::PresetToJson(preset) } } },
 			{ "skin", { { "name", cfg.menuSkin }, { "file", ms->InUse() } } },
 			{ "tween", cfg.tweenSkin },
 			{ "layout", cfg.inventoryLayout },
@@ -132,18 +133,26 @@ namespace Elerium::UI
 		};
 		take("before", before_);
 		take("after", after_);
+		if (const auto it = j.is_object() ? j.find("made") : j.end(); it != j.end() && it->is_object()) {
+			for (const auto& [k, v] : it->items()) {
+				if (!v.is_array()) continue;
+				for (const auto& p : v) {
+					if (p.is_string()) made_[k].push_back(p.get<std::string>());
+				}
+			}
+		}
 	}
 
 	void Themes::Write() const
 	{
-		FormUtils::WriteTextFileAtomicAsync(UserFiles::Own("theme_history.json"), Json{ { "before", before_ }, { "after", after_ } }.dump(-1, ' ', false, Json::error_handler_t::replace));
+		FormUtils::WriteTextFileAtomicAsync(UserFiles::Own("theme_history.json"), Json{ { "before", before_ }, { "after", after_ }, { "made", made_ } }.dump(-1, ' ', false, Json::error_handler_t::replace));
 	}
 
 	void Themes::Remember(const std::string& a_what)
 	{
 		Read();
 		before_.push_back(Now(a_what));
-		if (before_.size() > kKept) before_.erase(before_.begin());
+		if (before_.size() > kKept) before_.erase(before_.begin() + 1);
 		after_.clear();
 		Write();
 	}
@@ -166,6 +175,49 @@ namespace Elerium::UI
 		return std::regex_search(a_name.begin(), a_name.end(), re);
 	}
 
+	namespace
+	{
+		std::string Print(nlohmann::json a_j)
+		{
+			// whose it is and other mods' elements aside
+			for (const char* k : { "name", "author", "savedAt", "basedOn", "stock", "vanillaHud" }) a_j.erase(k);
+			std::uint64_t h = 14695981039346656037ull;
+			for (const unsigned char c : a_j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)) h = (h ^ c) * 1099511628211ull;
+			return std::format("{:016x}", h);
+		}
+	}
+
+	bool Themes::KnownCopy(const std::string& a_key, const Json& a_body)
+	{
+		Read();
+		const auto it = made_.find(a_key);
+		return it != made_.end() && std::ranges::find(it->second, Print(a_body)) != it->second.end();
+	}
+
+	bool Themes::OnlyOurs()
+	{
+		const auto preset = HUD::HudLayoutEngine::GetSingleton()->GetPresetCopy();
+		const auto skin = Core::ConfigManager::GetSingleton()->Get().menuSkin;
+		return (!IsCopy(preset.name) || KnownCopy("Presets/" + preset.name, HUD::PresetToJson(preset))) &&
+		       (!IsCopy(skin) || KnownCopy("MenuSkins/" + skin, MenuSkinManager::GetSingleton()->InUse()));
+	}
+
+	void Themes::Mark()
+	{
+		const auto put = [&](const std::string& a_key, const Json& a_body) {
+			auto&      all = made_[a_key];
+			const auto p = Print(a_body);
+			if (std::ranges::find(all, p) != all.end()) return;
+			all.push_back(p);
+			if (all.size() > 40) all.erase(all.begin());
+		};
+		const auto preset = HUD::HudLayoutEngine::GetSingleton()->GetPresetCopy();
+		const auto skin = Core::ConfigManager::GetSingleton()->Get().menuSkin;
+		if (IsCopy(preset.name)) put("Presets/" + preset.name, HUD::PresetToJson(preset));
+		if (IsCopy(skin)) put("MenuSkins/" + skin, MenuSkinManager::GetSingleton()->InUse());
+		Write();
+	}
+
 	std::string Themes::CopyName(std::string_view a_sub, std::string_view a_base)
 	{
 		static const std::regex own(R"( \((mine|моя)( [0-9]+)?\)$)");  // "Name (mine)" becomes "Name (theme)"
@@ -173,6 +225,17 @@ namespace Elerium::UI
 		for (int i = 1;; ++i) {
 			const auto name = std::format("{} ({}{})", base, Tr("theme", "тема"), i > 1 ? std::format(" {}", i) : std::string{});
 			if (i > 999 || !UserFiles::Exists(UserFiles::Json(a_sub, name))) return name;
+			// one of ours, untouched: used again, or every try-out would leave one more
+			Json body;
+			if (a_sub == "Presets") {
+				HUD::HudPreset p;
+				std::string    m;
+				if (HUD::HudLayoutEngine::GetSingleton()->PeekPreset(name, p, m)) body = HUD::PresetToJson(p);
+			} else {
+				MenuSkin s;
+				if (MenuSkinManager::Peek(name, s)) body = MenuSkinManager::AsJson(s);
+			}
+			if (!body.is_null() && GetSingleton()->KnownCopy(std::format("{}/{}", a_sub, name), body)) return name;
 		}
 	}
 
@@ -180,7 +243,7 @@ namespace Elerium::UI
 	{
 		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
 		const auto now = engine->GetPresetCopy();
-		if (now.stock || IsCopy(now.name)) return true;  // a ready-made one makes its copy itself
+		if (!now.stock && IsCopy(now.name)) return true;
 		return engine->SavePreset(CopyName("Presets", now.name), a_msg);
 	}
 
@@ -255,7 +318,7 @@ namespace Elerium::UI
 		a_from.pop_back();
 		const auto what = Str(was, "what");
 		a_to.push_back(Now(what));  // so that this can be taken back too
-		if (a_to.size() > kKept) a_to.erase(a_to.begin());
+		if (a_to.size() > kKept) a_to.erase(a_to.begin() + (&a_to == &before_ ? 1 : 0));
 		const bool ok = PutOn(was);
 		Write();
 		Core::ConfigManager::GetSingleton()->FlushIfDirty();
@@ -263,6 +326,13 @@ namespace Elerium::UI
 		a_msg = ok ? std::string(Tr("Brought back.", "Возвращено.")) : std::string(Tr("Brought back in part: some files are gone.", "Возвращено частично: части файлов уже нет."));
 		logger::info("[Themes] back over '{}': {}.", what, ok ? "all" : "in part");
 		return ok;
+	}
+
+	bool Themes::First(std::string& a_msg)
+	{
+		Read();
+		if (before_.size() > 1) before_.erase(before_.begin() + 1, before_.end());
+		return Swap(before_, after_, a_msg);
 	}
 
 	bool Themes::Back(std::string& a_msg) { return Swap(before_, after_, a_msg); }
@@ -283,6 +353,7 @@ namespace Elerium::UI
 			return false;
 		}
 		const Look t = *it;
+		const bool ours = OnlyOurs();
 		Remember(t.name);
 		editing_ = tuned_ = false;
 		auto*      engine = HUD::HudLayoutEngine::GetSingleton();
@@ -299,9 +370,10 @@ namespace Elerium::UI
 			if (a_parts & kWindows) MenuSkinManager::GetSingleton()->LoadTween({});  // the Tab menu goes with the windows
 		}
 		// its places, but the colours there were
-		if ((a_parts & kLayout) && !(a_parts & kColours)) {
+		if ((a_parts & kLayout) && !(a_parts & kColours) && OwnPresetAside(a_msg)) {
 			engine->WithPresetWrite([&](HUD::HudPreset& p) { HUD::SkinManager::GetSingleton()->ApplySkinToPreset(p, colours); });
 		}
+		if (ours) Mark();  // changes by hand in a copy: that one is the player's now
 		Core::ConfigManager::GetSingleton()->FlushIfDirty();
 		return ok;
 	}
@@ -341,6 +413,7 @@ namespace Elerium::UI
 
 	void Themes::Set(const Tune& a_t)
 	{
+		const bool ours = OnlyOurs();
 		const auto was = Current();
 		const auto differs = [](const ImVec4& a, const ImVec4& b) { return std::abs(a.x - b.x) + std::abs(a.y - b.y) + std::abs(a.z - b.z) > 0.004f; };
 		const bool colours = differs(was.accent, a_t.accent) || differs(was.back, a_t.back);
@@ -386,6 +459,7 @@ namespace Elerium::UI
 			c.inventoryFontScale = std::clamp(a_t.text, 0.8f, 1.3f);
 			c.activeBundle.clear();  // no longer that theme
 		});
+		if (ours) Mark();
 		Core::ConfigManager::GetSingleton()->FlushIfDirty();
 	}
 
@@ -545,6 +619,11 @@ namespace Elerium::UI
 		if (ImGui::Button(Tr("Bring back what was", "Вернуть, как было"))) bad_ = !Back(msg_);
 		ImGui::EndDisabled();
 		if (!back.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s: %s", Tr("As it was before", "Как было до"), back.c_str());
+		if (HasFirst()) {
+			ImGui::SameLine();
+			if (ImGui::Button(Tr("As it was at first", "Как было в самом начале"))) bad_ = !First(msg_);
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", Tr("The look before the first theme or change of colours.", "Вид до первой темы и первой смены цветов."));
+		}
 		if (!again.empty()) {
 			ImGui::SameLine();
 			if (ImGui::Button(Tr("Put it on again", "Надеть снова"))) bad_ = !Again(msg_);

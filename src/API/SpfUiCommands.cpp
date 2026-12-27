@@ -960,7 +960,7 @@ namespace Elerium::API::SpfBridge
 				std::istringstream in(FormUtils::ToLower(*p));
 				for (std::string one; std::getline(in, one, '+');) parts |= 1 << IndexOf(Themes::kPartKeys, FormUtils::Trim(one), "parts");
 			}
-			static constexpr const char* kDo[] = { "list", "apply", "back", "again", "save", "tune" };
+			static constexpr const char* kDo[] = { "list", "apply", "back", "first", "again", "save", "tune" };
 			(void)IndexOf(kDo, action, "do");
 			return OnMain([=]() {
 				auto*       t = Themes::GetSingleton();
@@ -972,6 +972,9 @@ namespace Elerium::API::SpfBridge
 				} else if (action == "back" || action == "again") {
 					if ((action == "back" ? t->BackTo() : t->AgainTo()).empty()) Fail("not_available", "nothing to bring back");
 					ok = action == "back" ? t->Back(msg) : t->Again(msg);
+				} else if (action == "first") {
+					if (t->BackTo().empty()) Fail("not_available", "nothing to bring back");
+					ok = t->First(msg);
 				} else if (action == "save") {
 					if (FormUtils::Trim(name).empty()) Fail("bad_args", "'name' is missing");
 					ok = t->SaveMine(name, msg);
