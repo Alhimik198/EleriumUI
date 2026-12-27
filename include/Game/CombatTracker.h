@@ -137,7 +137,9 @@ namespace Elerium::Game
 		bool PushMessage(std::string a_text, float a_durationSec, std::optional<ImVec4> a_color);
 		void PushGameMessage(std::string_view a_text, std::string_view a_added);
 		void SpawnExternalDamage(RE::NiPoint3 a_worldPos, float a_amount, DamageKind a_kind, bool a_isCrit, RE::FormID a_targetId);
-		static bool IsBoss(RE::Actor* a_actor);  // game thread
+		static bool IsBoss(RE::Actor* a_actor) { return BossBecause(a_actor) != nullptr; }  // game thread
+		static const char* BossBecause(RE::Actor* a_actor);  // what makes it one; null: it is none
+		static bool IsDragon(RE::Actor* a_actor);
 		void SetPinnedBossActor(RE::FormID a_formId, std::string a_labelOverride);
 		void ClearPinnedBossActor();
 

@@ -44,6 +44,7 @@
 - The plain names of widgets (Health, Stamina...) are in the UI's language, on the HUD too; names of your own stay as written.
 
 ### Fixed
+- **The boss bar for dragons**: they were not taken for dragons, so it never came up for one.
 - **The character in the inventory at a large interface scale** (1.5 to 2): rows, the level, the sets' switchers and the bag's footer are as high as their words, and long words get smaller instead of being cut.
 - **Enchanting a second item without leaving the table**: after a weapon, armour and its enchantments stayed grey. What goes together is now told as the game tells it, with the kinds of armour an enchantment is for.
 - What the game says of an item learnt from is shown on the page, not in a box over it.

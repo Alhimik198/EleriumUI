@@ -40,14 +40,33 @@ namespace Elerium::Game
 	// Who gets the boss bar: a dragon, the actor a dungeon marks as its boss, a named enemy of its own.
 	// Not by level (a guard is far above a new character) and not a townsperson: whoever a hold's
 	// crimes are reported to is no boss, however unique or essential.
-	bool CombatTracker::IsBoss(RE::Actor* a_actor)
+	// By the keyword itself, on the actor, its race or its base: RE's IsDragon() asks the game's list of default
+	// objects for it, and with it a dragon got no boss bar on 1.6.1170.
+	bool CombatTracker::IsDragon(RE::Actor* a_actor)
 	{
 		if (!a_actor) return false;
-		if (a_actor->IsDragon()) return true;
-		constexpr RE::FormID kBossRefType = 0x000130F7;  // Skyrim.esm: LocationRefType "Boss"
-		if (const auto* x = a_actor->extraList.GetByType<RE::ExtraLocationRefType>(); x && x->locRefType && x->locRefType->GetFormID() == kBossRefType) return true;
+		static RE::BGSKeyword* const keyword = []() {
+			auto* k = RE::TESForm::LookupByID<RE::BGSKeyword>(0x00035D59);  // Skyrim.esm: ActorTypeDragon
+			if (!k || k->formEditorID != "ActorTypeDragon"sv) {
+				if (auto* named = RE::TESForm::LookupByEditorID<RE::BGSKeyword>("ActorTypeDragon")) k = named;
+			}
+			if (!k) logger::warn("[CombatTracker] no keyword ActorTypeDragon: dragons get no boss bar.");
+			return k;
+		}();
+		if (!keyword) return false;
+		const auto* race = a_actor->GetRace();
 		const auto* npc = a_actor->GetActorBase();
-		return npc && npc->IsUnique() && !a_actor->GetCrimeFaction() && !a_actor->IsPlayerTeammate();
+		return (race && race->HasKeyword(keyword)) || (npc && npc->HasKeyword(keyword)) || a_actor->HasKeyword(keyword);
+	}
+
+	const char* CombatTracker::BossBecause(RE::Actor* a_actor)
+	{
+		if (!a_actor) return nullptr;
+		if (IsDragon(a_actor)) return "a dragon";
+		constexpr RE::FormID kBossRefType = 0x000130F7;  // Skyrim.esm: LocationRefType "Boss"
+		if (const auto* x = a_actor->extraList.GetByType<RE::ExtraLocationRefType>(); x && x->locRefType && x->locRefType->GetFormID() == kBossRefType) return "the boss of its place";
+		const auto* npc = a_actor->GetActorBase();
+		return npc && npc->IsUnique() && !a_actor->GetCrimeFaction() && !a_actor->IsPlayerTeammate() ? "a named enemy" : nullptr;
 	}
 
 	CombatTracker* CombatTracker::GetSingleton()
@@ -449,7 +468,7 @@ namespace Elerium::Game
 					const float d2 = dx * dx + dy * dy + dz * dz;
 
 					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (6000.0f * 6000.0f)) {
-						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (actor->IsDragon() ? 1000.0f : 0.0f);
+						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f);
 						if (score > bestBossScore) {
 							bestBossScore = score;
 							WorldActorInfo b;
@@ -546,6 +565,11 @@ namespace Elerium::Game
 			companions_ = std::move(scannedCompanions);
 			activeBoss_ = std::move(scannedBoss);
 			hasBossFast_.store(activeBoss_.has_value(), std::memory_order_release);
+			if (static RE::FormID s_last = 0; activeBoss_ && activeBoss_->formId != s_last) {
+				s_last = activeBoss_->formId;
+				const char* why = BossBecause(RE::TESForm::LookupByID<RE::Actor>(s_last));
+				logger::info("[CombatTracker] the boss bar shows '{}' ({:08X}): {}.", activeBoss_->name, s_last, why ? why : "asked for by a mod");
+			}
 			hasCompanionsFast_.store(!companions_.empty(), std::memory_order_release);
 		}
 

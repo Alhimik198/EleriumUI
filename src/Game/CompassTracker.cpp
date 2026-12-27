@@ -1,4 +1,5 @@
 #include "Utils/CameraHeading.h"
+#include "Game/CombatTracker.h"
 #include "Game/CompassTracker.h"
 #include "UI/Localization.h"
 #include "API/EleriumApiServer.h"
@@ -337,7 +338,7 @@ namespace Elerium::Game
 						const float dz = apos.z - playerPos.z;
 						if ((dx * dx + dy * dy + dz * dz) > maxED2) continue;
 
-						const bool boss = actor->IsDragon() || actor->IsEssential() ||
+						const bool boss = CombatTracker::IsDragon(actor) || actor->IsEssential() ||
 						                  (actor->GetLevel() >= player->GetLevel() + 8);
 						pushProjected(
 							boss ? CompassMarkerKind::EnemyBoss : CompassMarkerKind::EnemyHostile,
