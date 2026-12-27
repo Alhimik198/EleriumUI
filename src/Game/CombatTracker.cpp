@@ -472,7 +472,7 @@ namespace Elerium::Game
 					const float d2 = dx * dx + dy * dy + dz * dz;
 
 					if (a_collectBoss && isBoss && isHostile && isInCombat && d2 < (6000.0f * 6000.0f)) {
-						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f) + (formId == shownBoss ? (settled ? 4000.0f : 1.0e6f) : 0.0f);
+						const float score = (hpMax * 0.01f) + (isCrosshair ? 5000.0f : 0.0f) + (IsDragon(actor) ? 1000.0f : 0.0f) + (formId == shownBoss ? (settled ? 3000.0f : 1.0e6f) : 0.0f);
 						if (score > bestBossScore) {
 							bestBossScore = score;
 							WorldActorInfo b;
