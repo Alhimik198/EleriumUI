@@ -13,9 +13,11 @@ namespace Elerium::Game
 	public:
 		static VanillaHudSuppressor* GetSingleton();
 
-		void ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled);
-		// everything as it was before we touched it, then forgotten (a load, the HUD closing)
-		void ResetCache();
+		// Each frame, from the main thread: what should be hidden and moved. The clips themselves are touched a
+		// little later, on the thread that advances the movies (Core::QueueUiTask).
+		void Update(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled);
+		// everything as it was before we touched it, then forgotten (a load): at the same safe moment
+		void RequestReset();
 		// what the game writes in its corner goes to Elerium's feed while that stands in its place
 		void InstallMessageHook();
 		// the HUD movie closing (main menu, quitting) drops the clips held from it while it still exists
@@ -57,6 +59,10 @@ namespace Elerium::Game
 
 	private:
 		VanillaHudSuppressor() = default;
+		void PostWork();
+		void Work();
+		void Apply(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled);
+		void ResetCache();  // under workLock_
 		void PutBack();
 		void Watch(RE::GFxMovieView* a_hud, const HUD::VanillaHudFlags& a_eff);
 		void Scan(RE::GFxMovieView* a_hud);
@@ -81,6 +87,17 @@ namespace Elerium::Game
 		static void ShowSlot(CachedSlot& a_slot);
 		static void FindClips(RE::GFxValue& a_root, std::span<const char* const> a_paths, CachedSlot& a_slot);
 
+		// what the main thread asked for last
+		std::mutex                         wantedLock_;
+		HUD::VanillaHudFlags               wanted_{};        // guarded by wantedLock_
+		bool                               wantedMaster_{ false };  // the same
+		bool                               haveWanted_{ false };    // the same
+		std::atomic<bool>                  resetWanted_{ false };
+		std::atomic<bool>                  workQueued_{ false };  // one task at a time, however long a loading is
+		// Held while the clips and all below are used: by the task, and by the HUD menu's closing, which comes from
+		// elsewhere and can't wait. Taken outside of SafeStage (see there).
+		std::recursive_mutex               workLock_;
+
 		RE::GFxMovieView*                  lastMovie_{ nullptr };
 		HUD::VanillaHudFlags               lastApplied_{};
 		bool                               hasApplied_{ false };
@@ -96,7 +113,7 @@ namespace Elerium::Game
 		std::atomic<int>                   watchLeft_{ 0 };
 		std::atomic<bool>                  watchNew_{ false };
 		std::atomic<bool>                  hideAgain_{ false };
-		std::vector<Watched>               watch_;      // main thread only
+		std::vector<Watched>               watch_;      // guarded by workLock_
 		std::optional<std::vector<Watched>> watchDone_;  // guarded by scanLock_
 		mutable std::mutex                 scanLock_;
 		std::vector<ExternalElement>       scan_;

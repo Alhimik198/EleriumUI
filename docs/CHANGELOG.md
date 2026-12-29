@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Hiding and moving parts of the HUD no longer touches its movie while the game is advancing it on another thread. The two at once could damage the movie: a rare crash or freeze, now or later, with another HUD mod's name in the report. It is done on the game's own thread for the movies now, right before they are advanced.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

@@ -38,4 +38,20 @@ namespace Elerium::Core
 			}
 		});
 	}
+
+	void QueueUiTask(std::function<void()> a_fn, std::source_location a_loc)
+	{
+		auto* tasks = SKSE::GetTaskInterface();
+		if (!a_fn || !tasks) return;
+		tasks->AddUITask([fn = std::move(a_fn), file = a_loc.file_name(), line = a_loc.line()]() {
+			Utils::LogThreadOnce("a queued task for the menus' movies");
+			try {
+				fn();
+			} catch (const std::exception& e) {
+				logger::error("[UiTask] {}:{} threw: {}", file, line, e.what());
+			} catch (...) {
+				logger::error("[UiTask] {}:{} threw an unknown exception", file, line);
+			}
+		});
+	}
 }

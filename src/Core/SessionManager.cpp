@@ -99,7 +99,7 @@ namespace Elerium::Core
 			SetGamePaused(false);
 		}
 		UI::OverlayRenderer::GetSingleton()->ResetGameControlsOnLoad();
-		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::VanillaHudSuppressor::GetSingleton()->RequestReset();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
 		Game::GameEvents::GetSingleton()->Clear();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();
@@ -117,7 +117,7 @@ namespace Elerium::Core
 
 	void SessionManager::OnPostLoadGame()
 	{
-		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::VanillaHudSuppressor::GetSingleton()->RequestReset();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();
 		Game::DataBindingProvider::GetSingleton()->InvalidateRuntimeCaches();
 		Game::ConditionEvaluator::GetSingleton()->InvalidateCaches();
@@ -138,7 +138,7 @@ namespace Elerium::Core
 		Game::InventoryModel::GetSingleton()->ResetSession();
 		HUD::ItemCapture::GetSingleton()->OnRevert();
 		HUD::IconPrewarm::OnRevert();
-		Game::VanillaHudSuppressor::GetSingleton()->ResetCache();
+		Game::VanillaHudSuppressor::GetSingleton()->RequestReset();
 		Game::CombatTracker::GetSingleton()->ResetOnLoad();
 		Game::GameEvents::GetSingleton()->Clear();
 		Game::CompassTracker::GetSingleton()->ResetOnLoad();

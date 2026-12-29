@@ -1,5 +1,6 @@
 #include "Game/VanillaHudSuppressor.h"
 #include "Core/Config.h"
+#include "Core/MainTask.h"
 #include "Game/CombatTracker.h"
 #include "HUD/HudLayoutEngine.h"
 #include "Utils/SafeStage.h"
@@ -275,8 +276,11 @@ namespace Elerium::Game
 			RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_e, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
 			{
 				if (a_e && !a_e->opening && a_e->menuName == RE::HUDMenu::MENU_NAME) {
-					// the movie is still alive here: let go of its clips now, not after it is gone
-					VanillaHudSuppressor::GetSingleton()->ResetCache();
+					// the movie is still alive here: let go of its clips now, not after it is gone. The game itself
+					// takes the menu apart at this moment, so its movie is not being advanced
+					auto*            self = VanillaHudSuppressor::GetSingleton();
+					std::scoped_lock lk(self->workLock_);
+					self->ResetCache();
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
@@ -707,7 +711,46 @@ namespace Elerium::Game
 		}
 	}
 
-	void VanillaHudSuppressor::ApplyOnMainThread(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled)
+	void VanillaHudSuppressor::Update(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled)
+	{
+		{
+			std::scoped_lock lk(wantedLock_);
+			if (!haveWanted_ || wanted_ != a_flags) wanted_ = a_flags;
+			wantedMaster_ = a_masterHudEnabled;
+			haveWanted_ = true;
+		}
+		PostWork();
+	}
+
+	void VanillaHudSuppressor::RequestReset()
+	{
+		resetWanted_.store(true, std::memory_order_release);
+		PostWork();
+	}
+
+	void VanillaHudSuppressor::PostWork()
+	{
+		if (!SKSE::GetTaskInterface() || workQueued_.exchange(true, std::memory_order_acq_rel)) return;
+		Core::QueueUiTask([]() { GetSingleton()->Work(); });
+	}
+
+	void VanillaHudSuppressor::Work()
+	{
+		workQueued_.store(false, std::memory_order_release);  // first: what is asked for from here on gets a task of its own
+		HUD::VanillaHudFlags flags;
+		bool                 master = false, have = false;
+		{
+			std::scoped_lock lk(wantedLock_);
+			flags = wanted_;
+			master = wantedMaster_;
+			have = haveWanted_;
+		}
+		std::scoped_lock lk(workLock_);
+		if (resetWanted_.exchange(false, std::memory_order_acq_rel)) ResetCache();
+		if (have) Apply(flags, master);
+	}
+
+	void VanillaHudSuppressor::Apply(const HUD::VanillaHudFlags& a_flags, bool a_masterHudEnabled)
 	{
 		auto* ui = RE::UI::GetSingleton();
 		if (!ui) return;

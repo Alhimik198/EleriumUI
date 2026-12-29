@@ -714,7 +714,7 @@ namespace Elerium::UI
 		// Lock-free fast exit when completely disabled
 		if (!editorOpen && !hudEnabled && !self->IsInventoryOpen() && !self->IsSetupOpen() && Core::ConfigManager::GetSingleton()->Get().lootMode != 2) {
 			if (onMain) {
-				Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread({}, false);
+				Game::VanillaHudSuppressor::GetSingleton()->Update({}, false);
 				LootPanel::GetSingleton()->ApplyQuickLootMode();  // [Loot] mode changed while nothing else runs
 			}
 			if (self->imguiInitialized_ && self->saveIniRequested_.exchange(false, std::memory_order_acq_rel) && self->imguiContext_) {
@@ -744,7 +744,7 @@ namespace Elerium::UI
 				last = now;
 			};
 			Game::VanillaHudSuppressor::GetSingleton()->SetMeasuring(editorOpen && Core::ConfigManager::GetSingleton()->Get().studioOtherHuds);
-			Game::VanillaHudSuppressor::GetSingleton()->ApplyOnMainThread(pub->preset.vanillaHud, hudEnabled);
+			Game::VanillaHudSuppressor::GetSingleton()->Update(pub->preset.vanillaHud, hudEnabled);
 			part(0);
 			auto* tel = Game::GameTelemetry::GetSingleton();
 			tel->CollectOnMainThread(pub->preset, editorOpen);
