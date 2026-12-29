@@ -44,7 +44,11 @@ namespace Elerium::Core
 		auto* tasks = SKSE::GetTaskInterface();
 		if (!a_fn || !tasks) return;
 		tasks->AddUITask([fn = std::move(a_fn), file = a_loc.file_name(), line = a_loc.line()]() {
-			Utils::LogThreadOnce("a queued task for the menus' movies");
+			// the main thread while the game loads, a worker of its own while it is played: each is told once
+			static std::atomic<std::uint32_t> s_last{ 0 };
+			if (const std::uint32_t id = ::GetCurrentThreadId(); s_last.exchange(id, std::memory_order_relaxed) != id) {
+				Utils::LogThreadOnce(id == Utils::MainThreadId().load() ? "a task for the menus' movies (loading)" : "a task for the menus' movies (in play)");
+			}
 			try {
 				fn();
 			} catch (const std::exception& e) {
