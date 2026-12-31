@@ -4,6 +4,7 @@
 
 ### Fixed
 - Hiding and moving parts of the HUD no longer touches its movie while the game is advancing it on another thread. The two at once could damage the movie: a rare crash or freeze, now or later, with another HUD mod's name in the report. It is done on the game's own thread for the movies now, right before they are advanced.
+- The *Soul Bestiary* tab (with Soul Collector installed) was missing in layouts saved before the tabs, the default *Elerium* among them.
 
 ## [0.7.0] - 2026-12-27
 

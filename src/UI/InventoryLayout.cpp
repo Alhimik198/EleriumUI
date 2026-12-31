@@ -146,7 +146,7 @@ namespace Elerium::UI
 		} else if (!t0) {
 			l.tabs[0] = static_cast<std::uint8_t>(kAllTabs & ~l.tabs[1]);  // only the second panel's tabs given: the panel has the rest
 		}
-		if (t0 || t1) {
+		{
 			// a tab newer than the layout (the soul bestiary) goes to the first panel, unless the file hides it
 			std::uint8_t hidden = 0;
 			if (j.contains("hiddenTabs") && j["hiddenTabs"].is_array()) {
